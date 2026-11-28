@@ -5,8 +5,8 @@
 **Projeto:** Vibe Coding Auditor\
 **Branch de referência:** `main`\
 **Data da referência:** 27/11/2026\
-**Atualização de status:** 28/11/2026 — Etapas 6.0, 6.1, 6.2, 6.3, 6.4.0, 6.4.1 e 6.5 concluídas; 6.0–6.4.1 publicadas em `main` (`ece58fe`, `426e125`, `5087fc4`, `8499680`, `072b948`); Etapa 6.5 pronta para publicação no commit `feat: autoauditoria multi-stack da Etapa 6.5`; 6.6–6.8 pendentes\
-**Status deste documento:** plano em execução; subetapas 6.0–6.5 implementadas, aprovadas e verificadas; continue a partir da Etapa 6.6
+**Atualização de status:** 28/11/2026 — Etapas 6.0 a 6.5 concluídas e publicadas em `main` (`ece58fe`, `426e125`, `5087fc4`, `8499680`, `072b948`, `61df914`); Etapa 6.6 concluída e pronta para publicação; 6.7–6.8 pendentes\
+**Status deste documento:** plano em execução; subetapas 6.0–6.6 implementadas, aprovadas e verificadas; continue a partir da Etapa 6.7
 **Público-alvo:** OpenCode e desenvolvedor responsável pelo projeto
 
 > As seções 2.1 e 2.2 descrevem o estado de referência de 27/11/2026, antes das alterações. Os itens que foram superados estão registrados como concluídos nas seções 5 e no `docs/ROADMAP.md`; as limitações ainda vigentes permanecem explícitas.
@@ -407,26 +407,28 @@ Incluir no plano de autoauditoria:
 
 ### Tarefas
 
-- [ ] Reexecutar `npm audit` para desktop e extensão em separado.
-- [ ] Classificar cada alerta por pacote direto/transitivo, severidade, alcance (produção/desenvolvimento) e correção disponível.
-- [ ] Não usar contagens históricas como estado atual.
-- [ ] Atualizar somente dependências cuja correção seja justificada e compatível; revisar diffs de lockfiles.
-- [ ] Não usar `npm audit fix --force`.
-- [ ] Avaliar o toolchain Rust fixado no CI (atualmente o workflow consultado fixa Rust 1.98.1) e decidir se permanece ou é atualizado; a atualização precisa de baseline integral.
-- [ ] Conferir versões de Node e Actions em todos os workflows; atualizar somente após testar compatibilidade.
-- [ ] Corrigir avisos de Actions depreciadas encontrados no baseline.
-- [ ] Verificar permissões mínimas de `GITHUB_TOKEN` nos workflows.
-- [ ] Garantir que logs e artefatos E2E não exponham caminhos privados, conteúdo de projeto ou segredos.
-- [ ] Avaliar matriz de verificação Linux/macOS para Rust e frontend, sem prometer E2E desktop nessas plataformas nesta etapa.
-- [ ] Manter E2E Windows enquanto plataforma de referência para o instalador inicial.
+- [x] Reexecutar `npm audit` para desktop e extensão em separado.
+- [x] Classificar cada alerta por pacote direto/transitivo, severidade, alcance (produção/desenvolvimento) e correção disponível.
+- [x] Não usar contagens históricas como estado atual.
+- [x] Atualizar somente dependências cuja correção seja justificada e compatível; revisar diffs de lockfiles. Nenhuma dependência ou lockfile mudou: as correções oferecidas são majors/downgrades sem baseline compatível.
+- [x] Não usar `npm audit fix --force`.
+- [x] Avaliar o toolchain Rust fixado no CI e decidir se permanece ou é atualizado; a atualização precisa de baseline integral. Decisão: manter `1.98.1`.
+- [x] Conferir versões de Node e Actions em todos os workflows; atualizar somente após testar compatibilidade. Node `24.22.3`; Actions nas versões mais recentes consultadas em 28/11/2026.
+- [x] Corrigir avisos de Actions depreciadas encontrados no baseline. `cache@v6.1.0` e `upload-artifact@v7.0.2` passam a usar Node 24.
+- [x] Verificar permissões mínimas de `GITHUB_TOKEN` nos workflows.
+- [x] Garantir que logs e artefatos E2E não exponham caminhos privados, conteúdo de projeto ou segredos.
+- [x] Avaliar matriz de verificação Linux/macOS para Rust e frontend, sem prometer E2E desktop nessas plataformas nesta etapa. Decisão: diferir para 6.7/6.8; Windows continua a referência.
+- [x] Manter E2E Windows enquanto plataforma de referência para o instalador inicial.
 
 ### Critérios de aceite
 
-- [ ] Todos os alerts atuais estão classificados e documentados.
-- [ ] Correções não introduzem breaking changes não revisadas.
-- [ ] CI passa com toolchain explicitamente fixado.
-- [ ] Workflows têm permissões mínimas e nenhum segredo nos logs.
-- [ ] Se a matriz multiplataforma for aprovada, cada sistema executa apenas verificações para as quais seus pré-requisitos estão configurados.
+- [x] Todos os alertas atuais estão classificados e documentados.
+- [x] Correções não introduzem breaking changes não revisadas.
+- [x] Verificações locais passam com toolchain explicitamente fixado; execução remota do CI pendente.
+- [x] Workflows têm permissões mínimas e nenhum segredo nos logs.
+- [x] Se a matriz multiplataforma for aprovada, cada sistema executa apenas verificações para as quais seus pré-requisitos estão configurados. Matriz não aprovada nesta etapa.
+
+**Resultado 6.6:** Inventário completo, classificação e decisões em `docs/validation/etapa-6/seguranca-ci.md`. Dependências e lockfiles inalterados; CI ajustado para Node `24.22.3`, `checkout@v7.0.1`, `setup-node@v7.1.0`, `cache@v6.1.0`, `upload-artifact@v7.0.2` e gate `npm audit --omit=dev` para os dois projetos.
 
 ## Etapa 6.7 — Empacotamento e estratégia de instalação
 

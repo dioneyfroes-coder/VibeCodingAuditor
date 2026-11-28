@@ -14,17 +14,17 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7.0.1
 
       - name: Fixar Rust 1.98.1
         run: |
           rustup toolchain install 1.98.1 --profile minimal --component rustfmt --component clippy
           rustup override set 1.98.1
 
-      - name: Configurar Node 24.19.0
-        uses: actions/setup-node@v5
+      - name: Configurar Node 24.22.3
+        uses: actions/setup-node@v7.1.0
         with:
-          node-version: '24.19.0'
+          node-version: '24.22.3'
           cache: npm
           cache-dependency-path: |
             apps/desktop/package-lock.json
@@ -37,6 +37,15 @@ jobs:
       - name: Instalar dependências da extensão
         working-directory: extensions/vscode
         run: npm ci
+
+      # Auditoria de produção: os alertas dev-only conhecidos não bloqueiam o CI.
+      - name: Auditar dependências de produção da desktop
+        working-directory: apps/desktop
+        run: npm audit --omit=dev
+
+      - name: Auditar dependências de produção da extensão
+        working-directory: extensions/vscode
+        run: npm audit --omit=dev
 
       - name: Verificar formatação Rust
         run: cargo fmt --check
@@ -73,17 +82,17 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7.0.1
 
       - name: Fixar Rust 1.98.1
         run: |
           rustup toolchain install 1.98.1 --profile minimal
           rustup override set 1.98.1
 
-      - name: Configurar Node 24.19.0
-        uses: actions/setup-node@v5
+      - name: Configurar Node 24.22.3
+        uses: actions/setup-node@v7.1.0
         with:
-          node-version: '24.19.0'
+          node-version: '24.22.3'
           cache: npm
           cache-dependency-path: |
             apps/desktop/package-lock.json
@@ -104,14 +113,14 @@ jobs:
         run: npm --prefix apps/desktop run tauri build
 
       - name: Cache do host VS Code
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0
         with:
           path: extensions/vscode/.vscode-test
           key: vscode-e2e-${{ env.VCA_VSCODE_VERSION }}-${{ runner.os }}
 
       - name: Cache do tauri-driver
         id: cache-tauri-driver
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0
         with:
           path: C:\Users\runneradmin\.cargo\bin\tauri-driver.exe
           key: tauri-driver-2.1.0-${{ runner.os }}
@@ -145,7 +154,7 @@ jobs:
 
       - name: Cache do MSEdgeDriver
         id: cache-msedgedriver
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0
         with:
           path: ${{ runner.temp }}\vca-msedgedriver
           key: msedgedriver-${{ steps.webview2.outputs.version }}-${{ runner.os }}
@@ -181,7 +190,7 @@ jobs:
 
       - name: Publicar artefatos de falha
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: e2e-windows-falhas
           path: |

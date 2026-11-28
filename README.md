@@ -2,7 +2,7 @@
 
 Ferramenta local para comparar a arquitetura pretendida de um projeto com a arquitetura realmente implementada. Cada achado deve apontar a regra violada, os arquivos envolvidos e, quando possível, as linhas relevantes. O contrato arquitetural (`auditor.toml`) pertence ao usuário e é versionado junto ao projeto auditado.
 
-**Status atual:** Etapas 0–3 e a fase inicial 4–10 concluídas; na nova fase, a Etapa 4 (descoberta e Architecture Builder) e a Etapa 5 (suíte E2E) foram concluídas em 27/11/2026, com ajustes posteriores de nome da CLI, visibilidade da extensão e interface já validados. A Etapa 6 está em andamento: o baseline 6.0 está em [docs/validation/etapa-6/baseline.md](docs/validation/etapa-6/baseline.md), a reconciliação documental 6.1 foi aplicada e a descoberta de manifests multi-ecossistema 6.2, a resolução determinística 6.3, o contrato v3 (6.4.0 proposta aprovada e 6.4.1 implementado) e a autoauditoria multi-stack 6.5 foram concluídos; o relatório de evidências está em [docs/validation/etapa-6/autoauditoria.md](docs/validation/etapa-6/autoauditoria.md). As subetapas 6.6–6.8 permanecem planejadas.
+**Status atual:** Etapas 0–3 e a fase inicial 4–10 concluídas; na nova fase, a Etapa 4 (descoberta e Architecture Builder) e a Etapa 5 (suíte E2E) foram concluídas em 27/11/2026, com ajustes posteriores de nome da CLI, visibilidade da extensão e interface já validados. A Etapa 6 está em andamento: o baseline 6.0 está em [docs/validation/etapa-6/baseline.md](docs/validation/etapa-6/baseline.md), a reconciliação documental 6.1 foi aplicada e a descoberta de manifests multi-ecossistema 6.2, a resolução determinística 6.3, o contrato v3 (6.4.0 proposta aprovada e 6.4.1 implementado), a autoauditoria multi-stack 6.5 e a segurança/CI 6.6 foram concluídos. Os relatórios estão em [docs/validation/etapa-6/autoauditoria.md](docs/validation/etapa-6/autoauditoria.md) e [docs/validation/etapa-6/seguranca-ci.md](docs/validation/etapa-6/seguranca-ci.md). As subetapas 6.7–6.8 permanecem planejadas.
 
 A validação automatizada está registrada em [docs/validation/etapa-4](docs/validation/etapa-4) e no run `46067832029` ([E2E Windows](https://github.com/dioneyfroes-coder/VibeCodingAuditor/actions/runs/46067832029)); o usuário confirmou em 27/11/2026 a validação manual do desktop com os projetos VibeCodingAuditor e BackBet e, após reinstalação do `.vsix` e ajuste do `vibeCodingAuditor.cliPath` para `vibe-coding-auditor-cli`, confirmou a validação da extensão na host real do VS Code (descoberta sem `auditor.toml` sem violações de conformidade, status/resumo de descoberta e auditoria com contrato exibindo diagnósticos no Problems). A CLI cria um modelo de `auditor.toml`, inventaria arquivos, imprime o grafo de dependências, aplica regras determinísticas, gera relatórios em texto, JSON ou Markdown e registra execuções em SQLite. A aplicação desktop e a extensão VS Code reutilizam o mesmo núcleo. Regras personalizadas, sugestões com IA e auditoria agendada ficam fora desta fase por decisão registrada. Detalhes das fases anteriores em [docs/validation/etapa-3](docs/validation/etapa-3).
 
@@ -57,6 +57,15 @@ No Windows, com a pasta do projeto sincronizada pelo OneDrive, o Cargo pode emit
 ```sh
 cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings
 ```
+
+Auditoria local de dependências de produção, também executada no CI:
+
+```sh
+npm --prefix apps/desktop audit --omit=dev
+npm --prefix extensions/vscode audit --omit=dev
+```
+
+O CI Windows fixa Rust `1.98.1`, Node `24.22.3` e as Actions `checkout@v7.0.1`, `setup-node@v7.1.0`, `cache@v6.1.0` e `upload-artifact@v7.0.2`. Os alertas `npm audit` de ferramentas de desenvolvimento estão classificados no relatório da Etapa 6.6; nenhum `npm audit fix --force` foi usado e nenhuma dependência ou lockfile foi alterado nessa etapa.
 
 ## Contrato arquitetural
 

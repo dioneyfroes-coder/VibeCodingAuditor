@@ -120,7 +120,7 @@ Nenhum artefato de build local foi publicado como release oficial.
 ## 6. Limitações e pendências
 
 - A validação foi feita na máquina de desenvolvimento; não houve VM limpa sem repositório, Rust ou Node.
-- O fluxo completo do desktop instalado, a gravação pelo Builder após diff e a persistência após reinício permanecem no checklist da Etapa 6.8.
+- O fluxo completo do desktop instalado foi exercitado pelo E2E; a gravação pelo Builder após diff e confirmação separada foi validada em 28/11/2026 (seção 9 de `fechamento.md`). A persistência após reinício permanece no checklist local.
 - A resolução da CLI instalada pela extensão foi validada por teste determinístico e pelo E2E da extensão, mas não em host limpo com apenas o `.vsix` e o instalador NSIS.
 - Atualização entre versões e remoção explícita de dados do usuário não foram exercitadas; somente a preservação padrão foi confirmada.
 - O workflow de release não foi executado remotamente; sua sintaxe YAML foi validada, mas a geração e publicação por tag ainda dependem da Etapa 6.8.

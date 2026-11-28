@@ -60,6 +60,14 @@ export async function clickAndSettle(label) {
   );
 }
 
+/// Clica em um botão específico sem exigir que todos os demais estejam habilitados.
+/// O assistente mantém "Voltar" desabilitado na primeira etapa por desenho.
+export async function clickEnabled(label) {
+  const target = await button(label);
+  await target.waitForEnabled({ timeout: 20_000 });
+  await target.click();
+}
+
 /// Troca a raiz pelo campo de texto, equivalente à seleção de pasta sem diálogo nativo.
 export async function setProjectRoot(root) {
   const inputs = await $$('input');

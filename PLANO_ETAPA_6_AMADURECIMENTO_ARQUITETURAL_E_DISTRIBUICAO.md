@@ -470,7 +470,7 @@ Antes de alterar `tauri.conf.json`, decidir e registrar:
 - [x] Instalação em Windows limpo/VM — fora de escopo por decisão `E6.9`; a evidência local é a instalação silenciosa em diretório isolado e o E2E no app instalado.
 - [x] Abrir o desktop e selecionar um projeto sem contrato — E2E automatizado aprovado no app instalado; o usuário informou teste manual local.
 - [x] Executar descoberta e verificar ausência de violações de conformidade indevidas — E2E do desktop instalado e da CLI instalada aprovados.
-- [ ] Criar `auditor.toml` pelo Builder, revisar diff e confirmar gravação — permanece pendente.
+- [x] Criar `auditor.toml` pelo Builder, revisar diff e confirmar gravação — E2E aprovado em 28/11/2026 no app instalado; o contrato foi gravado em diretório temporário somente após a segunda confirmação.
 - [x] Rodar auditoria de conformidade no desktop instalado — E2E aprovado e CLI instalada validada no fixture `clean`.
 - [x] Instalar a extensão `.vsix` e confirmar a resolução da CLI instalada — extensão `0.6.0-rc.1` instalada no perfil e E2E aprovado com a CLI do instalador; host limpo fora de escopo (decisão `E6.9`).
 - [x] Abrir projeto sem contrato pela extensão e verificar canal de saída/status — E2E aprovado no host real do VS Code.

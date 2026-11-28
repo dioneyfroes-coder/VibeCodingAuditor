@@ -85,7 +85,7 @@ O ZIP da CLI e o `SHA256SUMS.txt` definitivos são produzidos pelo job `build` d
 ## 6. Limitações que permanecem
 
 - Instalação em VM, Docker ou host limpo e versões Linux ficam fora de escopo (decisão `E6.9`); a evidência é a instalação silenciosa em diretório isolado e o E2E no Windows 11 local.
-- O E2E automatizado já cobre o desktop instalado e a extensão instalada (seção 8). Inspeção visual local, criação de `auditor.toml` pelo Builder após diff confirmado e persistência do histórico após reinício ficam registradas para fase posterior; não bloqueiam a Etapa 6 aceita em 28/11/2026.
+- O E2E automatizado cobre o desktop instalado, a extensão instalada (seção 8) e a criação de `auditor.toml` pelo Builder após diff e confirmação separada (seção 9). Inspeção visual local e persistência do histórico após reinício ficam registradas para fase posterior; não bloqueiam a Etapa 6 aceita em 28/11/2026.
 - Atualização entre versões e remoção explícita de dados pelo desinstalador não foram exercitadas; apenas a preservação padrão foi comprovada.
 - O instalador não é assinado e pode disparar SmartScreen. O ícone é técnico e substituível.
 - Node local é `24.19.0`; a versão fixada `24.22.3` foi exercitada no CI remoto. `gh auth status` local não está autenticado; as consultas remotas foram feitas com o token já armazenado pelo Git (`git credential fill`), e o workflow usa `GITHUB_TOKEN`.
@@ -146,6 +146,22 @@ O runner E2E resolve a fixture do contrato como `extension.extensionPath/../../t
 
 A primeira tentativa de instalação usou `extensions\...` em vez de `extensions\vscode\...` e falhou com `ENOENT` antes de qualquer instalação; a tentativa correta terminou com código `0`. A pasta órfã `dioneyfroes-coder.vibe-coding-auditor-0.1.0`, sem registro no `extensions.json`, foi removida do perfil. Nenhuma regra, contrato, dependência ou arquivo do repositório foi alterado.
 
-## 9. Estado
+## 9. Validação pós-fechamento — Builder no app instalado
 
-Etapas 6.0 a 6.8 concluídas e publicadas. O usuário aceitou explicitamente a candidata `0.6.0-rc.1` em 28/11/2026, encerrando a Etapa 6 (decisão `E6.10`) sem criar a tag estável. Host limpo, VM, Docker e versões Linux permanecem fora de escopo por decisão `E6.9`. Inspeção visual local, Builder após diff confirmado, persistência após reinício, atualização entre versões e remoção explícita de dados ficam registradas como limitações para fase posterior, não como bloqueio desta etapa. Se houver correção, a próxima candidata será `0.6.0-rc.2`; a estável `0.6.0` depende de nova decisão e tag.
+Executada em 28/11/2026 na máquina de desenvolvimento, ainda no Windows 11 local. Nenhum `auditor.toml` versionado foi criado ou alterado: o spec usa um diretório temporário fora do repositório e o remove ao final.
+
+| Item | Valor |
+|---|---|
+| Aplicação | `%TEMP%\vca-instalacao-teste\auditor-desktop.exe`, candidata `0.6.0-rc.1` |
+| Configuração | `VCA_APP_BINARY` aponta a suíte versionada para o executável instalado; sem a variável, continua usando `target/release/auditor-desktop.exe` |
+| Comando | `npm --prefix apps/desktop run test:e2e`, com `TAURI_DRIVER_PATH`, `VCA_EDGEDRIVER_DIR` e `VCA_APP_BINARY` definidos para os caminhos locais |
+| Resultado | código `0`; `Spec Files: 2 passed, 2 total`; `6 passing`; WebView2 `158.0.4370.45` |
+| Cenário novo | percorre as dez etapas do assistente em projeto vazio, valida o rascunho, exibe o diff de criação, exige clique em “Criar contrato” e só grava após “Confirmar gravação” |
+
+O spec verifica que `auditor.toml` não existe depois da revisão do diff nem depois da primeira confirmação. Somente após a confirmação final ele espera o arquivo, confere `schema_version = 3` e a mensagem “Contrato aprovado v3” no painel. A suíte antiga de cinco testes continua aprovada no mesmo processo.
+
+A primeira execução falhou em `1/2` porque o spec procurava a mensagem transitória “contrato criado” depois que `refreshAfterSave` já havia atualizado a linha de status para “conformidade”. A asserção foi removida; a evidência durável é o arquivo gravado, a identidade exibida no painel e o modo de conformidade. Nenhuma regra, contrato, workflow ou dependência foi alterado por essa correção de teste.
+
+## 10. Estado
+
+Etapas 6.0 a 6.8 concluídas e publicadas. O usuário aceitou explicitamente a candidata `0.6.0-rc.1` em 28/11/2026, encerrando a Etapa 6 (decisão `E6.10`) sem criar a tag estável. Host limpo, VM, Docker e versões Linux permanecem fora de escopo por decisão `E6.9`. A criação de `auditor.toml` pelo Builder após diff e confirmação separada foi validada na seção 9. Inspeção visual local, persistência após reinício, atualização entre versões e remoção explícita de dados ficam registradas como limitações para fase posterior, não como bloqueio desta etapa. Se houver correção, a próxima candidata será `0.6.0-rc.2`; a estável `0.6.0` depende de nova decisão e tag.

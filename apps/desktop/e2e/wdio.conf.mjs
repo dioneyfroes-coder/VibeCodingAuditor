@@ -7,7 +7,11 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..', '..');
-const appBinaryPath = path.resolve(repoRoot, 'target', 'release', 'auditor-desktop.exe');
+// A suíte continua usando o build do repositório por padrão. A variável permite
+// exercitar o instalador sem duplicar esta configuração fora do repositório.
+const appBinaryPath = process.env.VCA_APP_BINARY
+  ? path.resolve(process.env.VCA_APP_BINARY)
+  : path.resolve(repoRoot, 'target', 'release', 'auditor-desktop.exe');
 const artifacts = path.join(here, 'artifacts');
 // Ambientes onde cargo install é bloqueado podem definir TAURI_DRIVER_PATH;
 // o CI continua usando o tauri-driver instalado no PATH.

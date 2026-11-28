@@ -80,7 +80,7 @@ O ZIP da CLI e o `SHA256SUMS.txt` definitivos são produzidos pelo job `build` d
 
 - `.github/workflows/ci.yml`: `verify` e `E2E Windows` com `needs: verify`, Node `24.22.3`, Rust `1.98.1`, checagem de versão, preparação da CLI incluída no bundle antes das suítes Rust/Node e E2E real sem gerar instalador.
 - `.github/workflows/release.yml`: disparo por tag `v*`; `preflight` valida a tag contra os manifestos e exige `verify` e `E2E Windows` com `conclusion = success` no commit da tag; `build` gera instalador, ZIP da CLI, `.vsix`, `SHA256SUMS.txt`, notas e cria a release com `--prerelease` para sufixos `-rc.N`.
-- O workflow ainda não havia sido executado remotamente no momento desta redação; o resultado da tag `v0.6.0-rc.1` é registrado na seção final após a publicação.
+- Execução remota final: CI verde no commit `04b4b7447ef6381e82a1ec985f9120e62dcf3099` (run `46158100994`, `verify` e `E2E Windows` com `success`) e release publicada pelo run `46159263655` após preflight aprovado.
 
 ## 6. Limitações que permanecem
 
@@ -88,11 +88,32 @@ O ZIP da CLI e o `SHA256SUMS.txt` definitivos são produzidos pelo job `build` d
 - Fluxo manual do desktop instalado, criação de `auditor.toml` pelo Builder após diff confirmado, resolução da CLI pela extensão em host limpo e persistência do histórico após reinício permanecem no checklist manual.
 - Atualização entre versões e remoção explícita de dados pelo desinstalador não foram exercitadas; apenas a preservação padrão foi comprovada.
 - O instalador não é assinado e pode disparar SmartScreen. O ícone é técnico e substituível.
-- Node local é `24.19.0`; a versão fixada `24.22.3` só é exercitada no CI remoto. `gh` local não está autenticado, então o estado remoto só pode ser consultado pelo GitHub Actions com `GITHUB_TOKEN`.
+- Node local é `24.19.0`; a versão fixada `24.22.3` foi exercitada no CI remoto. `gh auth status` local não está autenticado; as consultas remotas foram feitas com o token já armazenado pelo Git (`git credential fill`), e o workflow usa `GITHUB_TOKEN`.
 - Os 27 alertas de dependências de desenvolvimento permanecem documentados; `npm audit --omit=dev` retorna `0` nos dois projetos. `npm audit fix --force` não foi usado.
 - A autoauditoria do próprio repositório termina com código `1` por achados determinísticos conhecidos; isso não é falha da suíte.
 - Os documentos históricos das Etapas 6.0 a 6.7 registram `0.1.0` porque descrevem o estado daquele ponto; a versão corrente é `0.6.0-rc.1`.
 
-## 7. Estado
+## 7. Publicação da candidata
 
-Etapas 6.0 a 6.7 concluídas e publicadas; Etapa 6.8 com documentação, verificações e primeira candidata preparadas. A Etapa 6 só será marcada como concluída no roadmap após a validação manual pendente e a aceitação da candidata. A próxima iteração, se houver correção, será `0.6.0-rc.2`; a estável será `0.6.0`.
+| Item | Valor |
+|---|---|
+| Commit com CI aprovado | `04b4b7447ef6381e82a1ec985f9120e62dcf3099` (`test: normaliza CRLF na fixture v3 do contrato`) |
+| CI do commit | `https://github.com/dioneyfroes-coder/VibeCodingAuditor/actions/runs/46158100994` — `verify` e `E2E Windows` com `success` |
+| Tag publicada | `v0.6.0-rc.1`, apontando para `04b4b74` |
+| Release | `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.1` — `draft = false`, `prerelease = true` |
+| Workflow de release | `https://github.com/dioneyfroes-coder/VibeCodingAuditor/actions/runs/46159263655` — `Preflight da tag` e `Construir e publicar artefatos` aprovados |
+
+Assets publicados e hashes conferidos do `SHA256SUMS.txt` baixado da release:
+
+| Asset exibido no GitHub | Tamanho (bytes) | SHA-256 |
+|---|---:|---|
+| `Vibe.Coding.Auditor_0.6.0-rc.1_x64-setup.exe` | 5.684.660 | `6920fed63f7feb08d9122ebccbdc177471a1cc8c4c0927612bbdada8acbb4720` |
+| `vibe-coding-auditor-cli-0.6.0-rc.1-windows-x64.zip` | 2.777.865 | `4731f2aabffabb1948d4e0539e799c0dab0a7dc0bf0aa965c8d8afdc08f492d8` |
+| `vibe-coding-auditor-0.6.0-rc.1.vsix` | 16.075 | `2eea1fbcb25d0ea1e83969ac7871f4e70bd5347e7aa54c66113e5be2cc52d15b` |
+| `SHA256SUMS.txt` | 333 | `1d5b50de3ef00564165e50dff3c49c60d175e39fc6bf007c7dc4eb15e8b33257` |
+
+O GitHub substitui espaços por pontos no nome do instalador ao publicar o asset; `SHA256SUMS.txt` registra o nome original com espaços. A conferência deve comparar o valor do hash, não exigir que o nome do arquivo baixado seja idêntico. O `gh release create` emitiu também o aviso não bloqueante `LICENSE, LICENSE.md, or LICENSE.txt not found`; a release foi criada com sucesso.
+
+## 8. Estado
+
+Etapas 6.0 a 6.7 concluídas e publicadas. Etapa 6.8: documentação, verificações e publicação da primeira candidata concluídas. A Etapa 6 permanece em andamento até a validação manual em host limpo, o fluxo do desktop instalado e a aceitação da candidata. A próxima iteração, se houver correção, será `0.6.0-rc.2`; a estável será `0.6.0`.

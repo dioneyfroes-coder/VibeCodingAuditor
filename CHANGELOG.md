@@ -1,6 +1,8 @@
 # Changelog
 
-Todas as versões são locais até a primeira publicação. A numeração acompanha os quatro manifestos verificados por `node scripts/check-version.mjs`.
+A numeração acompanha os quatro manifestos verificados por `node scripts/check-version.mjs`.
+
+A primeira versão publicada é a pré-release `0.6.0-rc.1`, disponível em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.1`.
 
 ## 0.6.0-rc.1 — 28/11/2026 (pré-release)
 
@@ -21,6 +23,7 @@ Primeira candidata de release pública. Reúne o núcleo de auditoria determiní
 - E2E da CLI passou a derivar a versão esperada de `Cargo.toml` em vez de manter `0.1.0` fixo.
 - Script de empacotamento da extensão deixou de fixar o nome do `.vsix`.
 - Leitura de check-runs no workflow de release passou a usar saída TSV, estável para o parsing no PowerShell.
+- CI corrigido para preparar a CLI antes da compilação Rust e para normalizar CRLF na fixture v3 usada pelos testes; ambas as falhas só apareciam em checkout limpo do runner.
 
 ### Limitações conhecidas
 

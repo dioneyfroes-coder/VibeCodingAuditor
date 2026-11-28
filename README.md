@@ -32,7 +32,7 @@ A validação automatizada está registrada em [docs/validation/etapa-4](docs/va
 
 ### Instalação e solução de problemas
 
-1. Baixe o instalador `-setup.exe`, o ZIP da CLI e o `.vsix` da release desejada; confira os hashes em `SHA256SUMS.txt` com `Get-FileHash <arquivo> -Algorithm SHA256`.
+1. Baixe o instalador `-setup.exe`, o ZIP da CLI e o `.vsix` da release desejada; confira os hashes em `SHA256SUMS.txt` com `Get-FileHash <arquivo> -Algorithm SHA256`. O GitHub pode exibir o instalador com pontos no lugar dos espaços no nome do asset; `SHA256SUMS.txt` mantém o nome original, então compare o valor do hash.
 2. Execute o instalador. Ele instala em `%LOCALAPPDATA%\Vibe Coding Auditor` sem elevação e não altera o `PATH`.
 3. Instale a extensão pelo `.vsix`. Se a CLI não for encontrada, defina `vibeCodingAuditor.cliPath` nas Configurações do VS Code apontando para `%LOCALAPPDATA%\Vibe Coding Auditor\resources\cli\vibe-coding-auditor-cli.exe`.
 4. Para usar a CLI fora do instalador, extraia o ZIP em qualquer diretório. O histórico da CLI isolada fica em `data/auditor.db` por padrão; fixe outro caminho com `--database` quando necessário.

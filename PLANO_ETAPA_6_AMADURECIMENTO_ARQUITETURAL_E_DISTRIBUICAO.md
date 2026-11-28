@@ -500,7 +500,7 @@ Antes de alterar `tauri.conf.json`, decidir e registrar:
 - [x] Atualizar `AGENTS.md` com comandos e limites que permanecerão relevantes para próximos desenvolvimentos.
 - [x] Criar `CHANGELOG.md` com a versão `0.6.0-rc.1` e as mudanças da candidata.
 - [x] Criar relatório final `docs/validation/etapa-6/fechamento.md`.
-- [x] Registrar número de testes por camada, comandos, códigos de saída, workflows, commit e links das execuções; o link da execução remota é acrescentado após a tag.
+- [x] Registrar número de testes por camada, comandos, códigos de saída, workflows, commit e links das execuções: CI `46158100994`, release `46159263655`, tag `v0.6.0-rc.1` e `docs/validation/etapa-6/fechamento.md`.
 - [x] Registrar limitações que permanecerem.
 - [ ] Só marcar Etapa 6 como concluída depois da instalação limpa e dos critérios de aceite.
 

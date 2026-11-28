@@ -85,7 +85,7 @@ O ZIP da CLI e o `SHA256SUMS.txt` definitivos são produzidos pelo job `build` d
 ## 6. Limitações que permanecem
 
 - Instalação em VM, Docker ou host limpo e versões Linux ficam fora de escopo (decisão `E6.9`); a evidência é a instalação silenciosa em diretório isolado e o E2E no Windows 11 local.
-- O E2E automatizado cobre o desktop instalado, a extensão instalada (seção 8) e a criação de `auditor.toml` pelo Builder após diff e confirmação separada (seção 9). Inspeção visual local e persistência do histórico após reinício ficam registradas para fase posterior; não bloqueiam a Etapa 6 aceita em 28/11/2026.
+- O E2E automatizado cobre o desktop instalado, a extensão instalada (seção 8), a criação de `auditor.toml` pelo Builder após diff e confirmação separada (seção 9) e a persistência do histórico após reinício da aplicação (seção 10). Inspeção visual local fica registrada para fase posterior; não bloqueia a Etapa 6 aceita em 28/11/2026.
 - Atualização entre versões e remoção explícita de dados pelo desinstalador não foram exercitadas; apenas a preservação padrão foi comprovada.
 - O instalador não é assinado e pode disparar SmartScreen. O ícone é técnico e substituível.
 - Node local é `24.19.0`; a versão fixada `24.22.3` foi exercitada no CI remoto. `gh auth status` local não está autenticado; as consultas remotas foram feitas com o token já armazenado pelo Git (`git credential fill`), e o workflow usa `GITHUB_TOKEN`.
@@ -162,6 +162,20 @@ O spec verifica que `auditor.toml` não existe depois da revisão do diff nem de
 
 A primeira execução falhou em `1/2` porque o spec procurava a mensagem transitória “contrato criado” depois que `refreshAfterSave` já havia atualizado a linha de status para “conformidade”. A asserção foi removida; a evidência durável é o arquivo gravado, a identidade exibida no painel e o modo de conformidade. Nenhuma regra, contrato, workflow ou dependência foi alterado por essa correção de teste.
 
-## 10. Estado
+## 10. Validação pós-fechamento — histórico após reinício
 
-Etapas 6.0 a 6.8 concluídas e publicadas. O usuário aceitou explicitamente a candidata `0.6.0-rc.1` em 28/11/2026, encerrando a Etapa 6 (decisão `E6.10`) sem criar a tag estável. Host limpo, VM, Docker e versões Linux permanecem fora de escopo por decisão `E6.9`. A criação de `auditor.toml` pelo Builder após diff e confirmação separada foi validada na seção 9. Inspeção visual local, persistência após reinício, atualização entre versões e remoção explícita de dados ficam registradas como limitações para fase posterior, não como bloqueio desta etapa. Se houver correção, a próxima candidata será `0.6.0-rc.2`; a estável `0.6.0` depende de nova decisão e tag.
+Executada em 28/11/2026 no mesmo app instalado da seção 9. O banco usado é temporário, fora do repositório, e é removido ao final.
+
+| Item | Valor |
+|---|---|
+| Comando | `npm --prefix apps/desktop run test:e2e`, com `TAURI_DRIVER_PATH`, `VCA_EDGEDRIVER_DIR` e `VCA_APP_BINARY` definidos para os caminhos locais |
+| Resultado | código `0`; `Spec Files: 3 passed, 3 total`; `7 passing`; WebView2 `158.0.4370.45` |
+| Cenário novo | registra execução de conformidade em banco temporário, encerra a sessão WebdriverIO/Tauri com `browser.reloadSession()`, abre nova sessão e consulta novamente o histórico |
+
+O spec confirma que o identificador da sessão mudou, reaponta o mesmo arquivo SQLite e localiza a linha `Execução #N` exibida antes do reinício. O campo “Banco de histórico” é estado da sessão React, não configuração persistida; por isso o caminho temporário é digitado novamente após a nova sessão. O que a validação prova é a sobrevivência dos dados no SQLite entre processos, não a persistência do caminho escolhido pelo usuário.
+
+A primeira execução falhou em `2/3` porque o spec tentava ler o ID da linha de status, que é sobrescrita por `refreshHistory()` com a contagem do banco. A asserção passou a ler a própria linha do histórico. Nenhuma regra, contrato, workflow ou dependência foi alterado por essa correção de teste.
+
+## 11. Estado
+
+Etapas 6.0 a 6.8 concluídas e publicadas. O usuário aceitou explicitamente a candidata `0.6.0-rc.1` em 28/11/2026, encerrando a Etapa 6 (decisão `E6.10`) sem criar a tag estável. Host limpo, VM, Docker e versões Linux permanecem fora de escopo por decisão `E6.9`. Builder com diff e confirmação separada (seção 9) e persistência do histórico após reinício (seção 10) foram validados no app instalado. Inspeção visual local, atualização entre versões e remoção explícita de dados ficam registradas como limitações para fase posterior, não como bloqueio desta etapa. Se houver correção, a próxima candidata será `0.6.0-rc.2`; a estável `0.6.0` depende de nova decisão e tag.

@@ -475,7 +475,7 @@ Antes de alterar `tauri.conf.json`, decidir e registrar:
 - [x] Instalar a extensão `.vsix` e confirmar a resolução da CLI instalada — extensão `0.6.0-rc.1` instalada no perfil e E2E aprovado com a CLI do instalador; host limpo fora de escopo (decisão `E6.9`).
 - [x] Abrir projeto sem contrato pela extensão e verificar canal de saída/status — E2E aprovado no host real do VS Code.
 - [x] Abrir projeto com contrato e verificar diagnostics/Problems — E2E aprovado com diagnósticos `dep.*`.
-- [ ] Reiniciar aplicação e verificar persistência do histórico — permanece pendente.
+- [x] Reiniciar aplicação e verificar persistência do histórico — E2E aprovado em 28/11/2026: execução gravada em banco temporário permaneceu listada após encerrar a sessão e abrir nova sessão Tauri.
 - [ ] Atualizar de uma versão anterior preservando histórico e configurações — permanece pendente.
 - [x] Desinstalar e comprovar que os dados do usuário só são removidos conforme escolha explícita: o marcador em `%APPDATA%\com.vibecodingauditor.desktop` sobreviveu à desinstalação silenciosa.
 

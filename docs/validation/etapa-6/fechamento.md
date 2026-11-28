@@ -86,7 +86,7 @@ O ZIP da CLI e o `SHA256SUMS.txt` definitivos são produzidos pelo job `build` d
 
 - Instalação em VM, Docker ou host limpo e versões Linux ficam fora de escopo (decisão `E6.9`); a evidência é a instalação silenciosa em diretório isolado e o E2E no Windows 11 local.
 - O E2E automatizado cobre o desktop instalado, a extensão instalada (seção 8), a criação de `auditor.toml` pelo Builder após diff e confirmação separada (seção 9) e a persistência do histórico após reinício da aplicação (seção 10). Inspeção visual local fica registrada para fase posterior; não bloqueia a Etapa 6 aceita em 28/11/2026.
-- Atualização entre versões e remoção explícita de dados pelo desinstalador não foram exercitadas; apenas a preservação padrão foi comprovada.
+- A atualização `0.1.0` → `0.6.0-rc.1` foi exercitada pelo script `scripts/check-upgrade.ps1` (seção 11); a remoção explícita de dados pelo desinstalador ainda não foi exercitada.
 - O instalador não é assinado e pode disparar SmartScreen. O ícone é técnico e substituível.
 - Node local é `24.19.0`; a versão fixada `24.22.3` foi exercitada no CI remoto. `gh auth status` local não está autenticado; as consultas remotas foram feitas com o token já armazenado pelo Git (`git credential fill`), e o workflow usa `GITHUB_TOKEN`.
 - Os 27 alertas de dependências de desenvolvimento permanecem documentados; `npm audit --omit=dev` retorna `0` nos dois projetos. `npm audit fix --force` não foi usado.
@@ -176,6 +176,18 @@ O spec confirma que o identificador da sessão mudou, reaponta o mesmo arquivo S
 
 A primeira execução falhou em `2/3` porque o spec tentava ler o ID da linha de status, que é sobrescrita por `refreshHistory()` com a contagem do banco. A asserção passou a ler a própria linha do histórico. Nenhuma regra, contrato, workflow ou dependência foi alterado por essa correção de teste.
 
-## 11. Estado
+## 11. Validação pós-fechamento — atualização entre versões
 
-Etapas 6.0 a 6.8 concluídas e publicadas. O usuário aceitou explicitamente a candidata `0.6.0-rc.1` em 28/11/2026, encerrando a Etapa 6 (decisão `E6.10`) sem criar a tag estável. Host limpo, VM, Docker e versões Linux permanecem fora de escopo por decisão `E6.9`. Builder com diff e confirmação separada (seção 9) e persistência do histórico após reinício (seção 10) foram validados no app instalado. Inspeção visual local, atualização entre versões e remoção explícita de dados ficam registradas como limitações para fase posterior, não como bloqueio desta etapa. Se houver correção, a próxima candidata será `0.6.0-rc.2`; a estável `0.6.0` depende de nova decisão e tag.
+Executada em 28/11/2026 no Windows 11 local. O script `scripts/check-upgrade.ps1` instala `0.1.0` e depois `0.6.0-rc.1` em `%TEMP%\vca-upgrade-teste`, usa instaladores locais já gerados e não publicados como release oficial, e cria apenas um marcador e um banco temporários no diretório de dados do aplicativo. Ambos são removidos ao final de uma execução bem-sucedida.
+
+| Item | Valor |
+|---|---|
+| Comando | `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-upgrade.ps1` |
+| Resultado | código `0`; sete linhas `PASS`, incluindo instalação antiga, gravação pela versão antiga, instalação da versão nova, preservação de configuração/contrato, leitura do histórico antigo pela versão nova e acréscimo de nova execução |
+| Versões | CLI instalada `0.1.0` → `0.6.0-rc.1`, com a versão nova conferida por `scripts/check-version.mjs` |
+
+A primeira execução falhou porque o script passou o caminho de `auditor.toml` como raiz do projeto ao comando `history record`; a CLI interpretou o arquivo como projeto sem contrato e não encontrou a identidade esperada. O script passou a receber o diretório da fixture, manteve o hash do contrato como verificação separada e terminou com código `0`. Nenhuma regra, contrato versionado, workflow ou dependência foi alterado por essa correção.
+
+## 12. Estado
+
+Etapas 6.0 a 6.8 concluídas e publicadas. O usuário aceitou explicitamente a candidata `0.6.0-rc.1` em 28/11/2026, encerrando a Etapa 6 (decisão `E6.10`) sem criar a tag estável. Host limpo, VM, Docker e versões Linux permanecem fora de escopo por decisão `E6.9`. Builder com diff e confirmação separada (seção 9), persistência do histórico após reinício (seção 10) e atualização entre versões (seção 11) foram validados no app instalado. Inspeção visual local e remoção explícita de dados ficam registradas como limitações para fase posterior, não como bloqueio desta etapa. Se houver correção, a próxima candidata será `0.6.0-rc.2`; a estável `0.6.0` depende de nova decisão e tag.

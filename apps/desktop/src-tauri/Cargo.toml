@@ -12,3 +12,6 @@ tauri-build = { workspace = true }
 auditor-core = { path = "../../../crates/auditor-core" }
 tauri = { workspace = true }
 tauri-plugin-dialog = { workspace = true }
+tauri-plugin-updater = { workspace = true }
+# Exigido pelo generate_context! quando plugins.updater está configurado.
+serde_json = { workspace = true }

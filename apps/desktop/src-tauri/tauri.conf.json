@@ -30,6 +30,7 @@
     "shortDescription": "Auditoria local de arquitetura de projetos",
     "longDescription": "Compara a arquitetura pretendida em auditor.toml com a arquitetura implementada, com descoberta somente leitura quando o contrato esta ausente.",
     "category": "DeveloperTool",
+    "createUpdaterArtifacts": true,
     "icon": ["icons/icon.ico"],
     "resources": {
       "resources/cli/vibe-coding-auditor-cli.exe": "resources/cli/vibe-coding-auditor-cli.exe"
@@ -39,6 +40,18 @@
         "installMode": "currentUser",
         "languages": ["PortugueseBR", "English"],
         "installerHooks": "./nsis/uninstall-hooks.nsh"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE1NEE4OTZCRjk5NTAzRjIKUldUeUE1WDVhNGxLcFFZa2tvZXhBWTVRNG9jN2V4Mk9FanZySW5QU2xRdEVGc2hLWXJhTzBMTHAK",
+      "endpoints": [
+        "https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/download/v{{current_version}}/latest.json",
+        "https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/download/v0.6.0-rc.2/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
       }
     }
   }

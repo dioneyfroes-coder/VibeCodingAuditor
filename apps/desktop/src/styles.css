@@ -562,6 +562,18 @@ button.secundario {
   margin-top: 12px;
 }
 
+.atualizacao h3 {
+  color: var(--acento);
+  font-size: 14px;
+  margin: 0 0 6px;
+}
+
+.notas-atualizacao {
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
 .achado-cabecalho {
   align-items: center;
   display: flex;

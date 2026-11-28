@@ -14,7 +14,8 @@ export type ActionName =
   | 'contract'
   | 'record'
   | 'history'
-  | 'builder';
+  | 'builder'
+  | 'update';
 
 /// Resultado legível de uma ação, mantido junto à interface.
 export interface ActionStatus {
@@ -37,6 +38,7 @@ const ACTION_LABELS: Record<ActionName, string> = {
   record: 'Registro',
   history: 'Histórico',
   builder: 'Assistente',
+  update: 'Atualização',
 };
 
 /// Contagem com flexão portuguesa simples, sem alterar os números recebidos.
@@ -112,6 +114,26 @@ export function historyStatus(count: number): ActionStatus {
 /// Estado do assistente: detecção, validação ou falha operacional.
 export function builderStatus(message: string, kind: StatusKind = 'info'): ActionStatus {
   return { action: 'builder', kind, message };
+}
+
+/// Verificação concluída sem uma versão mais nova no manifesto.
+export function updateNoneStatus(): ActionStatus {
+  return { action: 'update', kind: 'info', message: 'nenhuma atualização disponível' };
+}
+
+/// Manifesto assinado apontou uma versão mais nova; a instalação depende de confirmação.
+export function updateFoundStatus(version: string): ActionStatus {
+  return { action: 'update', kind: 'info', message: `versão ${version} disponível` };
+}
+
+/// Usuário decidiu não instalar a atualização oferecida.
+export function updateCancelledStatus(): ActionStatus {
+  return { action: 'update', kind: 'info', message: 'instalação cancelada' };
+}
+
+/// Instalação concluída; no Windows o próprio instalador encerra o aplicativo.
+export function updateInstalledStatus(version: string): ActionStatus {
+  return { action: 'update', kind: 'success', message: `versão ${version} instalada` };
 }
 
 /// Falha operacional, preservando a mensagem recebida do núcleo.

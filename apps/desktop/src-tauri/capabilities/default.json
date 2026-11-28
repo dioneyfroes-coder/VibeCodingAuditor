@@ -3,5 +3,11 @@
   "identifier": "default",
   "description": "Permissões mínimas da janela principal; arquivos e banco são acessados só pelos comandos do auditor.",
   "windows": ["main"],
-  "permissions": ["core:default", "dialog:allow-open"]
+  "permissions": [
+    "core:default",
+    "dialog:allow-open",
+    "dialog:allow-ask",
+    "updater:allow-check",
+    "updater:allow-download-and-install"
+  ]
 }

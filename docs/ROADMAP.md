@@ -841,6 +841,12 @@ Esta seção será atualizada somente com evidência de testes e comportamentos 
 - [x] Validação: importação com certificado autoassinado temporário = `0`, entrada vazia rejeitada = `1`, `npx --yes js-yaml .github/workflows/ci.yml` = `0`, `npx --yes js-yaml .github/workflows/release.yml` = `0` e `git diff --check` = `0`. Relatório em `docs/validation/etapa-7/assinatura.md` e decisão `E7.3`.
 - [ ] Limitação: assinatura real no GitHub Actions não exercitada porque os segredos ainda não estão configurados; nenhuma tag `v0.6.0-rc.2` foi criada.
 
-#### Etapa 7.4 — Atualizador automático — Pendente
+#### Etapa 7.4 — Atualizador manual com manifesto assinado — Concluída em 28/11/2026
+
+- [x] Plugin Tauri updater registrado no adaptador e permissões restritas a `check` e `download-and-install`; diálogo nativo exige confirmação antes de baixar e instalar, sem verificação automática em segundo plano.
+- [x] Interface mostra versão, data e notas do manifesto antes da decisão; instalação não reinicia o aplicativo automaticamente no Windows.
+- [x] `createUpdaterArtifacts`, chave pública no Tauri, endpoints por versão com fallback explícito da `rc.1` para a `rc.2`, `.sig`, `latest.json` e chave privada como segredo GitHub.
+- [x] Validação: `cargo fmt --all --check` = `0`, `cargo check --workspace --all-targets` = `0`, `npm --prefix apps/desktop test` = `0` (44), `node --test tests/updateManifest.test.mjs` = `0` (4), `npx --yes js-yaml .github/workflows/release.yml` = `0` e build Tauri com chave local = `0` com `.sig` gerado. Relatório em `docs/validation/etapa-7/atualizador.md` e decisão `E7.4`.
+- [ ] Limitação: fluxo de download/confirmação e assinatura de código no GitHub Actions dependem da release `v0.6.0-rc.2`; endpoints e manifesto ainda não foram exercitados em GitHub Releases.
 
 #### Etapa 7.5 — Fechamento e candidata `0.6.0-rc.2` — Pendente

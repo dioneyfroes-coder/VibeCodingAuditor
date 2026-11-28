@@ -117,7 +117,21 @@ jobs:
           "thumbprint=$($thumbprint.Trim())" >> $env:GITHUB_OUTPUT
           Write-Host "Certificado importado: $($thumbprint.Trim())"
 
+      - name: Validar chave de assinatura do atualizador
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
+            throw 'O segredo TAURI_SIGNING_PRIVATE_KEY é obrigatório para gerar o manifesto do atualizador.'
+          }
+          Write-Host 'Chave privada do atualizador configurada; a senha é opcional.'
+
       - name: Compilar instalador NSIS e CLI incluída
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm --prefix apps/desktop run tauri -- build
 
       - name: Verificar assinatura do instalador
@@ -131,6 +145,18 @@ jobs:
             throw "Assinatura inválida: $($signature.Status) - $($signature.StatusMessage)"
           }
           Write-Host "Instalador assinado por $($signature.SignerCertificate.Subject)"
+
+      - name: Verificar artefato do atualizador
+        shell: pwsh
+        run: |
+          $signature = Get-ChildItem 'target/release/bundle/nsis' -Filter '*-setup.exe.sig' -File |
+            Select-Object -First 1
+          if (-not $signature) { throw 'Assinatura do atualizador não encontrada' }
+          $content = (Get-Content -LiteralPath $signature.FullName -Raw).Trim()
+          if ([string]::IsNullOrWhiteSpace($content)) {
+            throw "Assinatura do atualizador vazia: $($signature.Name)"
+          }
+          Write-Host "Assinatura do atualizador gerada: $($signature.Name)"
 
       - name: Empacotar CLI separada
         shell: pwsh
@@ -153,6 +179,11 @@ jobs:
           if (-not $installer) { throw 'Instalador NSIS não encontrado' }
           Copy-Item $installer.FullName $staging
 
+          $signature = Get-ChildItem 'target/release/bundle/nsis' -Filter '*-setup.exe.sig' -File |
+            Select-Object -First 1
+          if (-not $signature) { throw 'Assinatura do atualizador não encontrada' }
+          Copy-Item $signature.FullName $staging
+
           $vsix = Get-ChildItem 'extensions/vscode' -Filter '*.vsix' -File | Select-Object -First 1
           if (-not $vsix) { throw 'VSIX não encontrado' }
           Copy-Item $vsix.FullName $staging
@@ -161,13 +192,6 @@ jobs:
             Select-Object -First 1
           if (-not $cliZip) { throw 'ZIP da CLI não encontrado' }
           Copy-Item $cliZip.FullName $staging
-
-          $assets = Get-ChildItem $staging -File
-          $hashes = $assets | ForEach-Object {
-            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            "{0}  {1}" -f $hash, $_.Name
-          }
-          Set-Content -Path (Join-Path $staging 'SHA256SUMS.txt') -Value $hashes -Encoding ascii
 
           $notes = @"
           # Vibe Coding Auditor $env:VERSION
@@ -182,6 +206,13 @@ jobs:
           ## Mudanças
 
           - Empacotamento Windows com NSIS, CLI incluída e artefatos publicados por tag versionada.
+          - Instalador assinado no CI e atualizador com manifesto latest.json assinado pela chave Tauri configurada nos segredos.
+
+          ## Atualizador
+
+          - O comando "Verificar atualizações" consulta o manifesto publicado nesta release.
+          - Nenhum download começa sem confirmação explícita; no Windows o aplicativo é fechado pelo instalador e precisa ser aberto manualmente.
+          - O arquivo .sig é publicado junto com o instalador e sua assinatura é validada pela chave pública incluída no aplicativo.
 
           ## Limitações conhecidas
 
@@ -193,6 +224,22 @@ jobs:
           "@
           Set-Content -Path (Join-Path $staging 'release-notes.md') -Value $notes -Encoding utf8
 
+          $assetUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/$([uri]::EscapeDataString($installer.Name))"
+          node scripts/build-update-manifest.mjs `
+            --version $env:VERSION `
+            --signature (Join-Path $staging $signature.Name) `
+            --url $assetUrl `
+            --output (Join-Path $staging 'latest.json') `
+            --notes-file (Join-Path $staging 'release-notes.md')
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar latest.json' }
+
+          $assets = Get-ChildItem $staging -File
+          $hashes = $assets | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "{0}  {1}" -f $hash, $_.Name
+          }
+          Set-Content -Path (Join-Path $staging 'SHA256SUMS.txt') -Value $hashes -Encoding ascii
+
       - name: Criar release com checksums
         env:
           GH_TOKEN: ${{ github.token }}
@@ -201,11 +248,13 @@ jobs:
           $staging = Join-Path $env:RUNNER_TEMP 'vca-release'
           $assets = @(
             (Get-ChildItem $staging -Filter '*-setup.exe' -File).FullName
+            (Get-ChildItem $staging -Filter '*-setup.exe.sig' -File).FullName
             (Get-ChildItem $staging -Filter 'vibe-coding-auditor-cli-*-windows-x64.zip' -File).FullName
             (Get-ChildItem $staging -Filter '*.vsix' -File).FullName
+            (Get-ChildItem $staging -Filter 'latest.json' -File).FullName
             (Get-ChildItem $staging -Filter 'SHA256SUMS.txt' -File).FullName
           ) | Where-Object { $_ }
-          if ($assets.Count -ne 4) { throw "Artefatos de release incompletos: $($assets.Count)" }
+          if ($assets.Count -ne 6) { throw "Artefatos de release incompletos: $($assets.Count)" }
           $arguments = @('release', 'create', '${{ github.ref_name }}') + $assets + @(
             '--title', "Vibe Coding Auditor $env:VERSION",
             '--notes-file', (Join-Path $staging 'release-notes.md')

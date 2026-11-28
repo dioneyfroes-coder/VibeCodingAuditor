@@ -14,6 +14,10 @@ import {
   selectionStatus,
   statusKindLabel,
   statusLine,
+  updateCancelledStatus,
+  updateFoundStatus,
+  updateInstalledStatus,
+  updateNoneStatus,
 } from '../out/status.js';
 import { reportSummaryPhrase } from '../out/reportView.js';
 
@@ -79,6 +83,17 @@ test('histórico vazio é uma informação explícita, não silêncio', () => {
     message: '1 execução no banco',
   });
   assert.equal(statusLine(historyStatus(2)), 'Histórico: 2 execuções no banco');
+});
+
+test('atualização informa disponibilidade, cancelamento e instalação sem inferir regras', () => {
+  assert.equal(statusLine(updateNoneStatus()), 'Atualização: nenhuma atualização disponível');
+  assert.deepEqual(updateFoundStatus('0.6.0-rc.2'), {
+    action: 'update',
+    kind: 'info',
+    message: 'versão 0.6.0-rc.2 disponível',
+  });
+  assert.equal(statusLine(updateCancelledStatus()), 'Atualização: instalação cancelada');
+  assert.equal(statusLine(updateInstalledStatus('0.6.0-rc.2')), 'Atualização: versão 0.6.0-rc.2 instalada');
 });
 
 test('falha operacional mantém a mensagem original e identifica a ação', () => {

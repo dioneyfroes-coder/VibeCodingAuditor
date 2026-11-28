@@ -1,4 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
+import { ask } from '@tauri-apps/plugin-dialog';
+import { check, type Update } from '@tauri-apps/plugin-updater';
 import { useCallback, useEffect, useState } from 'react';
 
 import BuilderWizard from './BuilderWizard';
@@ -33,6 +35,10 @@ import {
   selectionStatus,
   statusKindLabel,
   statusLine,
+  updateCancelledStatus,
+  updateFoundStatus,
+  updateInstalledStatus,
+  updateNoneStatus,
   type ActionName,
   type ActionStatus,
 } from './status';
@@ -125,6 +131,13 @@ interface RunSummary {
   contract_identity: string | null;
 }
 
+/// Dados do manifesto assinado que podem ser mostrados antes da decisão do usuário.
+interface UpdateAvailability {
+  version: string;
+  notes: string | null;
+  date: string | null;
+}
+
 const SEVERITY_LABELS: Record<Severity, string> = {
   error: 'erro',
   warning: 'aviso',
@@ -172,6 +185,8 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [detected, setDetected] = useState<ProjectRunStatus | null>(INITIAL_VIEW.detected);
   const [wizardOpen, setWizardOpen] = useState(INITIAL_VIEW.wizardOpen);
+  const [availableUpdate, setAvailableUpdate] = useState<UpdateAvailability | null>(null);
+  const [pendingUpdate, setPendingUpdate] = useState<Update | null>(null);
   const [activePanel, setActivePanel] = useState<ResultPanel | null>(INITIAL_VIEW.activePanel);
   const [showAllFindings, setShowAllFindings] = useState(INITIAL_VIEW.showAllFindings);
   const [showAllObservations, setShowAllObservations] = useState(
@@ -255,6 +270,57 @@ export default function App() {
     setHistoryLoaded(true);
     pushStatus(historyStatus(history.length));
   };
+
+  /// Consulta o manifesto assinado apenas quando o usuário pede; nada é baixado aqui.
+  const checkUpdates = () =>
+    execute('update', async () => {
+      const update = await check();
+      if (!update) {
+        setPendingUpdate(null);
+        setAvailableUpdate(null);
+        pushStatus(updateNoneStatus());
+        return;
+      }
+      setPendingUpdate(update);
+      setAvailableUpdate({
+        version: update.version,
+        notes: update.body ?? null,
+        date: update.date ?? null,
+      });
+      pushStatus(updateFoundStatus(update.version));
+      reveal('atualizacao');
+    });
+
+  /// O download e a instalação começam somente depois da confirmação nativa.
+  const installUpdate = () =>
+    execute('update', async () => {
+      const update = pendingUpdate ?? (await check());
+      if (!update) {
+        setPendingUpdate(null);
+        setAvailableUpdate(null);
+        pushStatus(updateNoneStatus());
+        return;
+      }
+      const approved = await ask(
+        `Instalar a versão ${update.version}? O download começa após esta confirmação. No Windows o aplicativo será fechado durante a instalação e não será reaberto automaticamente.`,
+        {
+          title: 'Confirmar atualização',
+          kind: 'info',
+          okLabel: 'Instalar',
+          cancelLabel: 'Cancelar',
+        },
+      );
+      if (!approved) {
+        await update.close();
+        setPendingUpdate(null);
+        pushStatus(updateCancelledStatus());
+        return;
+      }
+      await update.downloadAndInstall(undefined, { restartAfterInstall: false });
+      setPendingUpdate(null);
+      setAvailableUpdate(null);
+      pushStatus(updateInstalledStatus(update.version));
+    });
 
   const detectProject = () =>
     execute('builder', async () => {
@@ -482,7 +548,27 @@ export default function App() {
               >
                 Atualizar histórico
               </button>
+              <button type="button" disabled={busy} onClick={checkUpdates}>
+                Verificar atualizações
+              </button>
             </div>
+            {availableUpdate && (
+              <div className="detalhe-bloco atualizacao" id="atualizacao" aria-live="polite">
+                <h3>Atualização disponível</h3>
+                <p className="detail">
+                  Versão {availableUpdate.version}
+                  {availableUpdate.date ? `, publicada em ${availableUpdate.date}` : ''}.
+                </p>
+                {availableUpdate.notes && <pre className="notas-atualizacao">{availableUpdate.notes}</pre>}
+                <button type="button" className="primario" disabled={busy} onClick={installUpdate}>
+                  Instalar atualização
+                </button>
+                <p className="detail hint">
+                  Nada é baixado sem sua confirmação. No Windows o aplicativo é fechado pelo
+                  instalador e precisa ser aberto manualmente.
+                </p>
+              </div>
+            )}
           </section>
 
           <details className="panel detalhe-bloco painel-config">

@@ -30,6 +30,17 @@ enum Commands {
         /// Diretório raiz do projeto a ser auditado.
         root: PathBuf,
     },
+    /// Executa descoberta explícita, mesmo quando existe contrato válido.
+    Discover {
+        /// Diretório raiz do projeto a ser descoberto.
+        root: PathBuf,
+        /// Formato do relatório.
+        #[arg(long, value_enum, default_value = "text")]
+        format: OutputFormat,
+        /// Arquivo onde gravar o relatório; sem este argumento, imprime no terminal.
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Aplica as regras e gera um relatório de auditoria.
     Audit {
         /// Diretório raiz do projeto a ser auditado.
@@ -134,6 +145,11 @@ fn dispatch_command(args: Args) -> Result<u8, Box<dyn std::error::Error>> {
             analyze_project(&root)?;
             Ok(0)
         }
+        Some(Commands::Discover {
+            root,
+            format,
+            output,
+        }) => discover_command(&root, format, output.as_deref()),
         Some(Commands::Audit {
             root,
             format,
@@ -365,6 +381,17 @@ fn analyze_project(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// Executa descoberta explícita e renderiza o relatório no destino escolhido.
+fn discover_command(
+    root: &Path,
+    format: OutputFormat,
+    output: Option<&Path>,
+) -> Result<u8, Box<dyn std::error::Error>> {
+    let report = auditor_core::audit::discover_run(root)?;
+    write_report(report.render(format.into())?, output)?;
+    Ok(0)
+}
+
 /// Executa a auditoria, renderiza o relatório e o envia ao destino escolhido.
 fn audit_command(
     root: &Path,
@@ -559,6 +586,32 @@ mod tests {
 
         let error = Args::try_parse_from(["vibe-coding-auditor-cli", "analyze"])
             .expect_err("analyze must require a root");
+        assert_eq!(error.kind(), ErrorKind::MissingRequiredArgument);
+    }
+
+    #[test]
+    fn discover_subcommand_parses_format_output_and_requires_root() {
+        let args = Args::try_parse_from([
+            "vibe-coding-auditor-cli",
+            "discover",
+            "projeto",
+            "--format",
+            "json",
+            "--output",
+            "descoberta.json",
+        ])
+        .expect("discover must parse");
+        assert!(matches!(
+            args.command,
+            Some(Commands::Discover {
+                root,
+                format: OutputFormat::Json,
+                output: Some(output),
+            }) if root.as_path() == Path::new("projeto") && output.as_path() == Path::new("descoberta.json")
+        ));
+
+        let error = Args::try_parse_from(["vibe-coding-auditor-cli", "discover"])
+            .expect_err("discover must require a root");
         assert_eq!(error.kind(), ErrorKind::MissingRequiredArgument);
     }
 

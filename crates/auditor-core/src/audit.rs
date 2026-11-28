@@ -298,6 +298,17 @@ pub fn discover_project(root: &Path) -> Result<DiscoveryReport, AuditError> {
     })
 }
 
+/// Executa descoberta explícita, preservando o estado real do contrato.
+///
+/// O inventário continua sendo o seguro, sem `auditor.toml`: assim o modo
+/// `discovery` não herda regras nem escopo de uma conformidade já aprovada.
+pub fn discover_run(root: &Path) -> Result<DiscoveryReport, AuditError> {
+    let (_, contract_status) = load_contract_status(root)?;
+    let mut report = discover_project(root)?;
+    report.contract = contract_status;
+    Ok(report)
+}
+
 /// Escolhe o modo pela presença do contrato, sem fallback silencioso.
 pub fn project_run(root: &Path) -> Result<ProjectRun, AuditError> {
     let (contract, contract_status) = load_contract_status(root)?;
@@ -1268,6 +1279,18 @@ mod tests {
                     && finding.path != "src/application/regex.ts"
                     && finding.path != "src/application/template.ts")
         );
+    }
+
+    #[test]
+    fn discover_run_keeps_discovery_mode_with_contract_present() {
+        let report = discover_run(&project_root()).expect("discover run must succeed");
+
+        assert_eq!(report.mode, ExecutionMode::Discovery);
+        assert_eq!(
+            report.contract,
+            ContractStatus::Present { schema_version: 1 }
+        );
+        assert!(report.findings.is_empty());
     }
 
     #[test]

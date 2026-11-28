@@ -58,3 +58,4 @@ Uma execução de `npm test` na raiz do repositório retornou `-4058` porque nã
 - A ausência de mapeamento de camada em tempo de execução é tratada como limitação; a validação impede que isso venha de um contrato v2 válido.
 - `responsibility` continua sendo prosa para revisão humana, sem interpretação automática.
 - Os contratos v2 equivalentes são evidência de compatibilidade sobre o mesmo código; não substituem validação futura em projeto real de terceiros.
+- Atualização de 28/11/2026 (Etapa 6.5): `self-audit-v2.toml` foi reequilibrado para permanecer equivalente ao `auditor.toml` raiz v3, que passou a incluir os componentes TypeScript. O teste `v2_equivalent_self_audit_preserves_findings` continua válido e não reescreve contrato de projeto.

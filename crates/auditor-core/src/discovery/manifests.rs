@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::Value as JsonValue;
 
-use super::DEFAULT_IGNORED_DIRS;
 use super::candidates::{manifest_directory, package_path};
+use super::is_default_ignored_dir;
 
 /// Ecossistema que define a gramática do manifesto.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -371,8 +371,7 @@ fn collect_manifest_paths(
                 continue;
             }
             if file_type.is_dir() {
-                let name = entry.file_name().to_string_lossy().into_owned();
-                if DEFAULT_IGNORED_DIRS.contains(&name.as_str()) {
+                if is_default_ignored_dir(&relative) {
                     continue;
                 }
                 visit(base, &path, found, limitations);

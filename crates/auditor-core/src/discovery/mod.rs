@@ -18,6 +18,9 @@ pub mod candidates;
 /// Leitura declarativa de `package.json`, `pyproject.toml` e `go.mod`.
 pub mod manifests;
 
+/// Observações aditivas de comunicação entre componentes e processos.
+pub mod integrations;
+
 /// Diretórios ignorados por padrão, em qualquer profundidade.
 pub const DEFAULT_IGNORED_DIRS: &[&str] = &[
     ".git",
@@ -31,7 +34,26 @@ pub const DEFAULT_IGNORED_DIRS: &[&str] = &[
     "out",
     "coverage",
     ".turbo",
+    ".vscode-test",
+    "e2e/artifacts",
 ];
+
+/// Indica se um diretório relativo deve ser podado pelos defaults de descoberta.
+///
+/// Padrões sem `/` comparam apenas o último componente. Padrões com `/` exigem
+/// o sufixo exato do caminho relativo, para não ignorar diretórios de mesmo
+/// nome em qualquer outro lugar do projeto.
+pub fn is_default_ignored_dir(relative_path: &str) -> bool {
+    let normalized = relative_path.replace('\\', "/");
+    let name = normalized.rsplit('/').next().unwrap_or("");
+    DEFAULT_IGNORED_DIRS.iter().any(|pattern| {
+        if pattern.contains('/') {
+            normalized == *pattern || normalized.ends_with(&format!("/{pattern}"))
+        } else {
+            name == *pattern
+        }
+    })
+}
 
 /// Extensões incluídas por padrão quando não há `scan.include` do contrato.
 ///
@@ -275,8 +297,7 @@ fn walk_tree(root: &Path, directory: &Path, options: &ScanOptions, inventory: &m
         }
 
         if file_type.is_dir() {
-            let name = path.rsplit('/').next().unwrap_or("");
-            if DEFAULT_IGNORED_DIRS.contains(&name) {
+            if is_default_ignored_dir(&path) {
                 inventory.skipped.push(SkippedEntry {
                     path,
                     reason: SkipReason::DefaultIgnored,

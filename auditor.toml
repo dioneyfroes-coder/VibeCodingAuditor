@@ -1,9 +1,9 @@
 # Contrato de autoauditoria do Vibe Coding Auditor.
-# Escopo da primeira execução: somente o código Rust de produção.
-# A interface React e a extensão VS Code ficam fora deste contrato porque o
-# grafo atual não observa a comunicação entre TypeScript e o backend Tauri.
+# Escopo aprovado para a Etapa 6.5: código de produção de todos os componentes.
+# As relações entre processos continuam sendo observações da descoberta, não
+# arestas de import e não violações implícitas.
 
-schema_version = 1
+schema_version = 3
 
 [project]
 name = "vibe-coding-auditor"
@@ -13,15 +13,20 @@ include = [
   "crates/auditor-core/src/**/*.rs",
   "crates/auditor-cli/src/**/*.rs",
   "apps/desktop/src-tauri/src/**/*.rs",
+  "apps/desktop/src/**/*.ts",
+  "apps/desktop/src/**/*.tsx",
+  "extensions/vscode/src/**/*.ts",
 ]
-# Exclusões intencionais: fixtures não são produto; UI/extensão usam analisador
-# separado; diretórios gerados nunca entram na auditoria.
+# Exclusões intencionais: fixtures, testes/E2E e diretórios gerados não são
+# código de produto.
 exclude = [
   "tests/fixtures/**",
-  "apps/desktop/src/**",
-  "extensions/vscode/src/**",
+  "extensions/vscode/src/e2e/**",
+  "extensions/vscode/src/**/*.test.ts",
   "target/**",
   "node_modules/**",
+  ".vscode-test/**",
+  "e2e/artifacts/**",
 ]
 
 [architecture]
@@ -47,3 +52,19 @@ name = "desktop-backend"
 path = "apps/desktop/src-tauri/src/**"
 responsibility = "Comandos Tauri que delegam contrato, análise, auditoria e histórico ao núcleo."
 allowed_dependencies = ["core"]
+
+# Componente separado do backend: a comunicação com Tauri é observada como
+# integração entre processos, não como import de módulo Rust.
+[[architecture.modules]]
+name = "desktop-frontend"
+path = "apps/desktop/src/**"
+responsibility = "Interface React/TypeScript que apresenta modelos produzidos pelo núcleo."
+allowed_dependencies = []
+
+# Componente separado do desktop: a comunicação com a CLI é observada como
+# integração entre processos, não como dependência de runtime entre as duas UI.
+[[architecture.modules]]
+name = "vscode-extension"
+path = "extensions/vscode/src/**"
+responsibility = "Extensão que chama a CLI e converte o JSON do núcleo em diagnósticos."
+allowed_dependencies = []

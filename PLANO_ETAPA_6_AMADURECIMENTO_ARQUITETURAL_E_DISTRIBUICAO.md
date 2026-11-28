@@ -5,8 +5,8 @@
 **Projeto:** Vibe Coding Auditor\
 **Branch de referência:** `main`\
 **Data da referência:** 27/11/2026\
-**Atualização de status:** 28/11/2026 — Etapas 6.0, 6.1, 6.2, 6.3, 6.4.0 e 6.4.1 concluídas e publicadas em `main` (`ece58fe`, `426e125`, `5087fc4`, `8499680`, `072b948`); Etapa 6.5 em planejamento; 6.6–6.8 pendentes\
-**Status deste documento:** plano em execução; subetapas 6.0–6.4.1 implementadas, aprovadas e verificadas; continue a partir da Etapa 6.5
+**Atualização de status:** 28/11/2026 — Etapas 6.0, 6.1, 6.2, 6.3, 6.4.0, 6.4.1 e 6.5 concluídas; 6.0–6.4.1 publicadas em `main` (`ece58fe`, `426e125`, `5087fc4`, `8499680`, `072b948`); Etapa 6.5 pronta para publicação no commit `feat: autoauditoria multi-stack da Etapa 6.5`; 6.6–6.8 pendentes\
+**Status deste documento:** plano em execução; subetapas 6.0–6.5 implementadas, aprovadas e verificadas; continue a partir da Etapa 6.6
 **Público-alvo:** OpenCode e desenvolvedor responsável pelo projeto
 
 > As seções 2.1 e 2.2 descrevem o estado de referência de 27/11/2026, antes das alterações. Os itens que foram superados estão registrados como concluídos nas seções 5 e no `docs/ROADMAP.md`; as limitações ainda vigentes permanecem explícitas.
@@ -380,26 +380,26 @@ Incluir no plano de autoauditoria:
 
 ### Tarefas
 
-- [ ] Revisar o `auditor.toml` raiz e registrar o escopo atual realmente coberto.
-- [ ] Separar grafo de imports internos de relações entre aplicações/processos.
-- [ ] Representar desktop e extensão como componentes distintos; não criar dependência de runtime entre eles apenas por estarem no mesmo repositório.
-- [ ] Detectar chamadas `invoke("...")` no frontend Tauri e comparar com comandos Tauri registrados no backend, dentro de um subconjunto sintático comprovável.
-- [ ] Se a extração de um comando for ambígua (macros, geração ou código condicional), marcar revisão/limitação, não violação definitiva.
-- [ ] Verificar a integração extensão → CLI: nome do binário, configuração `cliPath`, resolução automática, argumentos e formato JSON.
-- [ ] Incluir limites de pacote/workspace no contrato, quando a implementação de 6.2/6.4 permitir.
-- [ ] Criar relatório de cobertura por componente e linguagem.
-- [ ] Executar a autoauditoria em descoberta e em conformidade e comparar os dois resultados sem misturar seus modos.
-- [ ] Revisar manualmente falsos positivos e relações ausentes.
+- [x] Revisar o `auditor.toml` raiz e registrar o escopo atual realmente coberto.
+- [x] Separar grafo de imports internos de relações entre aplicações/processos.
+- [x] Representar desktop e extensão como componentes distintos; não criar dependência de runtime entre eles apenas por estarem no mesmo repositório.
+- [x] Detectar chamadas `invoke("...")` no frontend Tauri e comparar com comandos Tauri registrados no backend, dentro de um subconjunto sintático comprovável.
+- [x] Se a extração de um comando for ambígua (macros, geração ou código condicional), marcar revisão/limitação, não violação definitiva.
+- [x] Verificar a integração extensão → CLI: nome do binário, configuração `cliPath`, resolução automática, argumentos e formato JSON.
+- [x] Incluir limites de pacote/workspace no contrato, quando a implementação de 6.2/6.4 permitir.
+- [x] Criar relatório de cobertura por componente e linguagem.
+- [x] Executar a autoauditoria em descoberta e em conformidade e comparar os dois resultados sem misturar seus modos.
+- [x] Revisar manualmente falsos positivos e relações ausentes.
 
 ### Critérios de aceite
 
-- [ ] Cobertura Rust e TypeScript/JavaScript aparece explicitamente.
-- [ ] Componentes desktop e extensão permanecem separados no modelo.
-- [ ] Relações frontend–Tauri usam um tipo de evidência diferente de import estático.
-- [ ] Nenhuma limitação conhecida é escondida.
-- [ ] Achados de autoauditoria apontam arquivo/linha quando disponível.
-- [ ] A autoauditoria não reporta conformidade total enquanto existir parte relevante fora do escopo.
-- [ ] Existe um relatório versionado em `docs/validation/etapa-6/` com commit e comandos exatos.
+- [x] Cobertura Rust e TypeScript/JavaScript aparece explicitamente.
+- [x] Componentes desktop e extensão permanecem separados no modelo.
+- [x] Relações frontend–Tauri usam um tipo de evidência diferente de import estático.
+- [x] Nenhuma limitação conhecida é escondida.
+- [x] Achados de autoauditoria apontam arquivo/linha quando disponível.
+- [x] A autoauditoria não reporta conformidade total enquanto existir parte relevante fora do escopo.
+- [x] Existe um relatório versionado em `docs/validation/etapa-6/` com commit e comandos exatos.
 
 ## Etapa 6.6 — Segurança, dependências e consistência do CI
 

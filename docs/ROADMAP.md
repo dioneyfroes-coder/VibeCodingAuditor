@@ -17,7 +17,7 @@ Estado consolidado das Etapas 0–10 e dos trabalhos posteriores. Decisões e es
 | 10 | Expandir linguagens e recursos | Concluída em 25/11/2026; extensões adicionais nesta rodada: TypeScript/JavaScript e Python no núcleo. Demais opções avaliadas e diferidas |
 | 4 (nova fase) | Descoberta automática e Architecture Builder | Concluída em 27/11/2026 — descoberta, Builder, consistência, validação automatizada e validação manual desktop/VS Code confirmadas; ressalvas e UX registrados |
 | 5 (nova fase) | Suíte de testes E2E dedicada | Concluída em 27/11/2026 — CLI, extensão, desktop e CI Windows verdes no run `46067832029` |
-| 6 (nova fase) | Amadurecimento arquitetural e distribuição | Em andamento — 6.0 baseline registrado em `docs/validation/etapa-6/baseline.md`; 6.1 documentação coerente, 6.2 descoberta multi-ecossistema e 6.3 resolução determinística concluídas em 27/11/2026; 6.4.0 proposta aprovada e 6.4.1 contrato v3 implementado em 27/11/2026; 6.5–6.8 planejadas |
+| 6 (nova fase) | Amadurecimento arquitetural e distribuição | Em andamento — 6.0 baseline registrado em `docs/validation/etapa-6/baseline.md`; 6.1 documentação coerente, 6.2 descoberta multi-ecossistema e 6.3 resolução determinística concluídas em 27/11/2026; 6.4.0 proposta aprovada e 6.4.1 contrato v3 implementado em 27/11/2026; 6.5 autoauditoria multi-stack concluída em 28/11/2026; 6.6–6.8 planejadas |
 
 Etapa 2 (confiabilidade do motor): concluída em 26/11/2026 — itens 2.1 a 2.8 verificados localmente no Windows e cobertos pelo workflow de CI, cuja primeira execução remota (`CI Windows` #1, commit `7a07286`) terminou com sucesso.
 
@@ -757,9 +757,21 @@ Nova fase iniciada em 26/11/2026 a partir de `PLANO_ETAPA_4_DESCOBERTA_E_ARCHITE
 - [x] Decisão `E6.4.1` registrada em `docs/DECISIONS.md` e proposta marcada como aprovada/concluída.
 - [x] Limitações explícitas: nenhuma dependência, workflow, manifesto existente, nome da CLI, `when` da extensão ou `bundle.active` foi alterado; nenhum `auditor.toml` de projeto foi reescrito. E2E desktop não foi reexecutado; a fixture v3 produz 0 achados, 2 exceções aplicadas e 2 limitações.
 
+#### Etapa 6.5 — Autoauditoria multi-stack — Concluída em 28/11/2026
+
+- [x] Proposta aprovada com `Aprovar com contrato v3`; o diff exato do `auditor.toml` raiz foi exibido e a gravação recebeu confirmação separada (`Aprovar e gravar`).
+- [x] `discovery/integrations.rs` observa componentes por linguagem e relações entre processos, sem emitir achados: `tauri_invoke`, `tauri_command` e `cli_invocation`, com estados `matched`, `unresolved` e `needs_review`.
+- [x] `invoke` literal é comparado com comandos `#[tauri::command]` registrados em `generate_handler![...]`; macro, template, wrapper e construção dinâmica viram revisão/limitação, nunca violação.
+- [x] Integração extensão → CLI registra nome padrão, `vibeCodingAuditor.cliPath`, resolução automática, argumentos `audit --format json` e transporte JSON; `spawn` dinâmico permanece como limitação explícita.
+- [x] `.vscode-test` e o sufixo relativo `e2e/artifacts` passam a ser ignorados por padrão em inventário, manifests e `tsconfig`, sem afetar diretórios de mesmo nome em outros caminhos.
+- [x] Relatório texto/JSON/Markdown e CLI `discover <raiz>` expõem componentes e integrações; descoberta explícita preserva `mode: "discovery"` e o status real do contrato.
+- [x] Contrato raiz passa a v3 com cinco módulos (`core`, `cli`, `desktop-backend`, `desktop-frontend`, `vscode-extension`), TypeScript no `scan.include` e exclusões de testes/artefatos. Nenhum contrato de outro projeto foi alterado.
+- [x] Verificação: `cargo fmt --all --check` = `0`, `cargo check --workspace --all-targets` = `0`, `cargo test --workspace` = `0` (327 testes: 13 + 7 + 6 na CLI, 285 no núcleo e 16 no desktop), `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings` = `0`, `cargo build --release -p auditor-cli` = `0`, `node --test tests/e2e/cli/cli.e2e.test.mjs` = `0` (10), `npm --prefix apps/desktop test` = `0` (43), `npm --prefix apps/desktop run build` = `0`, `npm --prefix extensions/vscode test` = `0` (20), `npm --prefix extensions/vscode run package` = `0` (10 arquivos, 15,57 kB) e `git diff --check` = `0`.
+- [x] Relatório versionado em `docs/validation/etapa-6/autoauditoria.md` com comandos exatos, contagens e limitações, no commit `feat: autoauditoria multi-stack da Etapa 6.5`.
+- [x] Limitações explícitas: 72 revisões `code.duplicated` e 2 `module.unreferenced` permanecem visíveis; os módulos sem aresta são esperados porque integrações entre processos não são imports. Não há erro ou aviso, e conformidade total não é afirmada. E2E desktop e host real da extensão não foram reexecutados nesta subetapa.
+
 #### Subetapas seguintes — planejadas, não iniciadas
 
-- [ ] 6.5 — Autoauditoria multi-stack do próprio repositório.
 - [ ] 6.6 — Segurança, dependências e consistência do CI.
 - [ ] 6.7 — Empacotamento e estratégia de instalação.
 - [ ] 6.8 — Fechamento, documentação e release candidata.

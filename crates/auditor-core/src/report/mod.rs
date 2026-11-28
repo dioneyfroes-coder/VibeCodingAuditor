@@ -11,6 +11,7 @@ use serde::Serialize;
 use crate::analysis::{Analysis, AnalysisCoverage, describe_unsupported_code_extensions};
 use crate::audit::{ContractStatus, DiscoveryReport, ExecutionMode, execution_mode_label};
 use crate::contract::Contract;
+use crate::discovery::integrations::{ComponentCoverage, IntegrationObservation};
 use crate::discovery::{Inventory, SkipReason, SkippedEntry};
 use crate::findings::{AppliedException, Finding, Severity};
 use crate::resolution::ExternalPackageRelation;
@@ -585,6 +586,14 @@ impl DiscoveryReport {
                 self.candidates.observed_dependencies.len()
             ),
             format!(
+                "Componentes reconhecidos: {}",
+                self.candidates.components.len()
+            ),
+            format!(
+                "Integrações entre processos: {}",
+                self.candidates.integrations.len()
+            ),
+            format!(
                 "Manifests reconhecidos: {}",
                 self.candidates.manifests.len()
             ),
@@ -689,6 +698,9 @@ impl DiscoveryReport {
             }
         }
 
+        lines.extend(component_text_lines(&self.candidates.components));
+        lines.extend(integration_text_lines(&self.candidates.integrations));
+
         if !self.analysis.external_packages.is_empty() {
             lines.push(String::new());
             lines.push("Pacotes observados:".to_owned());
@@ -740,6 +752,14 @@ impl DiscoveryReport {
             format!(
                 "- Relações observadas: {}",
                 self.candidates.observed_dependencies.len()
+            ),
+            format!(
+                "- Componentes reconhecidos: {}",
+                self.candidates.components.len()
+            ),
+            format!(
+                "- Integrações entre processos: {}",
+                self.candidates.integrations.len()
             ),
             format!(
                 "- Manifests reconhecidos: {}",
@@ -857,6 +877,9 @@ impl DiscoveryReport {
             }
         }
 
+        lines.extend(component_markdown_lines(&self.candidates.components));
+        lines.extend(integration_markdown_lines(&self.candidates.integrations));
+
         if !self.analysis.external_packages.is_empty() {
             lines.push(String::new());
             lines.push("## Pacotes observados".to_owned());
@@ -908,6 +931,123 @@ impl DiscoveryReport {
 
         format!("{}\n", lines.join("\n"))
     }
+}
+
+/// Linhas de texto que mostram componentes e suas linguagens.
+fn component_text_lines(components: &[ComponentCoverage]) -> Vec<String> {
+    if components.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec![String::new(), "Componentes e linguagens:".to_owned()];
+    for component in components {
+        lines.push(format!(
+            "  - {} [{} arquivo(s)]",
+            component.component, component.files
+        ));
+        for language in &component.languages {
+            let analyzer = language
+                .analyzer
+                .clone()
+                .unwrap_or_else(|| "sem analisador".to_owned());
+            lines.push(format!(
+                "      {}: {} arquivo(s), analisador: {analyzer}",
+                language.extension, language.files
+            ));
+        }
+    }
+    lines
+}
+
+/// Linhas de texto que mostram relações entre processos, sem emitir achados.
+fn integration_text_lines(observations: &[IntegrationObservation]) -> Vec<String> {
+    if observations.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec![String::new(), "Integrações entre processos:".to_owned()];
+    for observation in observations {
+        lines.push(format!(
+            "  - {} [{}] {} -> {} [{}]",
+            observation.component,
+            observation.kind.label(),
+            observation.source,
+            observation.target,
+            observation.state.as_str()
+        ));
+        if let Some(line) = observation.line {
+            lines.push(format!("      linha: {line}"));
+        }
+        lines.push(format!("      evidência: {}", observation.evidence));
+        lines.push(format!("      detalhe: {}", observation.detail));
+    }
+    lines
+}
+
+/// Seção Markdown de componentes e linguagens.
+fn component_markdown_lines(components: &[ComponentCoverage]) -> Vec<String> {
+    if components.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec![String::new(), "## Componentes e linguagens".to_owned()];
+    for component in components {
+        lines.push(String::new());
+        lines.push(format!(
+            "### {} [{} arquivo(s)]",
+            markdown_text(&component.component),
+            component.files
+        ));
+        for language in &component.languages {
+            let analyzer = language
+                .analyzer
+                .clone()
+                .unwrap_or_else(|| "sem analisador".to_owned());
+            lines.push(format!(
+                "- **Linguagem:** {} — {} arquivo(s), analisador: {analyzer}",
+                markdown_text(&language.extension),
+                language.files
+            ));
+        }
+    }
+    lines
+}
+
+/// Seção Markdown de relações entre processos, sem emitir achados.
+fn integration_markdown_lines(observations: &[IntegrationObservation]) -> Vec<String> {
+    if observations.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec![String::new(), "## Integrações entre processos".to_owned()];
+    for observation in observations {
+        lines.push(String::new());
+        lines.push(format!("### {}", markdown_text(observation.kind.label())));
+        lines.push(format!(
+            "- **Componente:** {}",
+            markdown_text(&observation.component)
+        ));
+        lines.push(format!(
+            "- **Origem:** `{}`",
+            markdown_text(&observation.source)
+        ));
+        lines.push(format!(
+            "- **Destino:** `{}`",
+            markdown_text(&observation.target)
+        ));
+        lines.push(format!(
+            "- **Estado:** {}",
+            markdown_text(observation.state.as_str())
+        ));
+        if let Some(line) = observation.line {
+            lines.push(format!("- **Linha:** {line}"));
+        }
+        lines.push(format!(
+            "- **Evidência:** `{}`",
+            markdown_text(&observation.evidence)
+        ));
+        lines.push(format!(
+            "- **Detalhe:** {}",
+            markdown_text(&observation.detail)
+        ));
+    }
+    lines
 }
 
 /// Resume a cobertura da análise sem inventar uma nota geral de qualidade.
@@ -1419,6 +1559,8 @@ mod tests {
         for label in [
             "Módulos candidatos:",
             "Relações observadas:",
+            "Componentes reconhecidos:",
+            "Integrações entre processos:",
             "Manifests reconhecidos:",
             "Ambiguidades:",
             "Linguagens:",
@@ -1429,6 +1571,46 @@ mod tests {
         }
         assert!(text.contains("direct"));
         assert!(text.contains("typescript_javascript"));
+    }
+
+    #[test]
+    fn discovery_report_separates_components_and_process_integrations() {
+        let report = crate::audit::discover_project(&project_fixture("integration_observations"))
+            .expect("discovery must succeed");
+        let text = report
+            .render(ReportFormat::Text)
+            .expect("text rendering cannot fail");
+        let markdown = report
+            .render(ReportFormat::Markdown)
+            .expect("Markdown rendering cannot fail");
+        let output = report
+            .render(ReportFormat::Json)
+            .expect("JSON rendering must succeed");
+        let value: serde_json::Value = serde_json::from_str(&output).expect("JSON must be valid");
+
+        for label in [
+            "Componentes e linguagens",
+            "Integrações entre processos",
+            "frontend Tauri → backend Tauri",
+            "extensão VS Code → CLI",
+        ] {
+            assert!(text.contains(label), "texto deve conter {label}");
+            assert!(markdown.contains(label), "Markdown deve conter {label}");
+        }
+        assert!(
+            value["candidates"]["components"]
+                .as_array()
+                .expect("components must be an array")
+                .iter()
+                .any(|item| item["component"] == "vscode-extension")
+        );
+        assert!(
+            value["candidates"]["integrations"]
+                .as_array()
+                .expect("integrations must be an array")
+                .iter()
+                .any(|item| item["kind"] == "tauri_invoke" && item["state"] == "matched")
+        );
     }
 
     #[test]

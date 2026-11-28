@@ -16,7 +16,7 @@ use serde_json::Value as JsonValue;
 use crate::discovery::manifests::{
     DependencyDestination, ManifestEcosystem, ManifestObservation, ManifestStatus,
 };
-use crate::discovery::{DEFAULT_IGNORED_DIRS, Inventory};
+use crate::discovery::{Inventory, is_default_ignored_dir};
 
 /// Sufixos provados contra o inventário, na ordem em que são testados.
 const RESOLUTION_SUFFIXES: &[&str] = &[
@@ -576,8 +576,7 @@ fn read_tsconfigs(root: &Path, limitations: &mut Vec<String>) -> Vec<TsConfig> {
                 continue;
             }
             if file_type.is_dir() {
-                let name = entry.file_name().to_string_lossy().into_owned();
-                if DEFAULT_IGNORED_DIRS.contains(&name.as_str()) {
+                if is_default_ignored_dir(&relative) {
                     continue;
                 }
                 visit(base, &path, found, limitations);

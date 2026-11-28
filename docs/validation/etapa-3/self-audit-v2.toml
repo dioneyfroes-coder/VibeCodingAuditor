@@ -11,13 +11,18 @@ include = [
   "crates/auditor-core/src/**/*.rs",
   "crates/auditor-cli/src/**/*.rs",
   "apps/desktop/src-tauri/src/**/*.rs",
+  "apps/desktop/src/**/*.ts",
+  "apps/desktop/src/**/*.tsx",
+  "extensions/vscode/src/**/*.ts",
 ]
 exclude = [
   "tests/fixtures/**",
-  "apps/desktop/src/**",
-  "extensions/vscode/src/**",
+  "extensions/vscode/src/e2e/**",
+  "extensions/vscode/src/**/*.test.ts",
   "target/**",
   "node_modules/**",
+  ".vscode-test/**",
+  "e2e/artifacts/**",
 ]
 
 [architecture]
@@ -41,6 +46,18 @@ path = "apps/desktop/src-tauri/src/**"
 responsibility = "Comandos Tauri que delegam contrato, análise, auditoria e histórico ao núcleo."
 allowed_dependencies = ["core"]
 
+[[architecture.modules]]
+name = "desktop-frontend"
+path = "apps/desktop/src/**"
+responsibility = "Interface React/TypeScript que apresenta modelos produzidos pelo núcleo."
+allowed_dependencies = []
+
+[[architecture.modules]]
+name = "vscode-extension"
+path = "extensions/vscode/src/**"
+responsibility = "Extensão que chama a CLI e converte o JSON do núcleo em diagnósticos."
+allowed_dependencies = []
+
 [[architecture.layers]]
 name = "core"
 modules = ["core"]
@@ -48,5 +65,5 @@ allowed_dependencies = []
 
 [[architecture.layers]]
 name = "adapters"
-modules = ["cli", "desktop-backend"]
+modules = ["cli", "desktop-backend", "desktop-frontend", "vscode-extension"]
 allowed_dependencies = ["core"]

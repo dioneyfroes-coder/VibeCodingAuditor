@@ -94,6 +94,16 @@ test('CLI E2E — descoberta sem contrato gera JSON estável', () => {
   assert.ok(Array.isArray(report.candidates.observed_dependencies));
 });
 
+test('CLI E2E — discover mantém modo descoberta com contrato presente', () => {
+  const run = runCli(['discover', fixture('dependencies'), '--format', 'json']);
+  assert.equal(run.code, 0, run.stderr);
+  const report = JSON.parse(run.stdout);
+  assert.equal(report.mode, 'discovery');
+  assert.equal(report.contract.status, 'present');
+  assert.ok(Array.isArray(report.candidates.components));
+  assert.ok(Array.isArray(report.candidates.integrations));
+});
+
 test('CLI E2E — auditoria com contrato preserva modo e achados', () => {
   const run = runCli(['audit', fixture('dependencies'), '--format', 'json']);
   assert.equal(run.code, 1);

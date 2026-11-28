@@ -10,6 +10,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use super::integrations::{self, ComponentCoverage, IntegrationObservation};
 use super::manifests::{ManifestDiscovery, ManifestObservation};
 use super::{Inventory, matches_pattern};
 use crate::analysis::{Analysis, DependencyKind};
@@ -131,6 +132,10 @@ pub struct DiscoveryCandidates {
     pub languages: Vec<LanguageCoverage>,
     /// Manifests de outros ecossistemas lidos sem executar ferramentas.
     pub manifests: Vec<ManifestObservation>,
+    /// Componentes reconhecidos e linguagens inventariadas em cada um.
+    pub components: Vec<ComponentCoverage>,
+    /// Relações entre processos, separadas dos imports internos.
+    pub integrations: Vec<IntegrationObservation>,
     /// Limitações da descoberta, inclusive ausência de analisador.
     pub limitations: Vec<String>,
 }
@@ -160,12 +165,15 @@ pub fn build_candidates(inventory: &Inventory, analysis: &Analysis) -> Discovery
         ))
     });
 
+    let integration_discovery = integrations::observe_integrations(inventory);
+    let components = integrations::build_component_coverage(inventory);
     let manifests: ManifestDiscovery = super::manifests::read_manifests(&inventory.root, &files);
     for observation in &manifests.observations {
         limitations.extend(observation.limitations.iter().cloned());
     }
     limitations.extend(manifests.limitations.iter().cloned());
     limitations.extend(context.limitations.iter().cloned());
+    limitations.extend(integration_discovery.limitations.iter().cloned());
     if analysis.workspace.is_none() {
         limitations.push("sem manifesto Cargo reconhecido: não há candidatos direct".to_owned());
     }
@@ -182,6 +190,8 @@ pub fn build_candidates(inventory: &Inventory, analysis: &Analysis) -> Discovery
         ambiguities,
         languages: language_coverage(inventory),
         manifests: manifests.observations,
+        components,
+        integrations: integration_discovery.observations,
         limitations,
     }
 }

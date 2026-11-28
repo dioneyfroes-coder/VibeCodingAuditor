@@ -96,8 +96,41 @@ jobs:
         working-directory: extensions/vscode
         run: npm ci
 
+      - name: Importar certificado de assinatura
+        id: signing
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE) -or
+              [string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) {
+            throw 'Segredos WINDOWS_CERTIFICATE e WINDOWS_CERTIFICATE_PASSWORD são obrigatórios para publicar uma release.'
+          }
+          $thumbprint = & ./scripts/import-windows-certificate.ps1 `
+            -CertificateBase64 $env:WINDOWS_CERTIFICATE `
+            -CertificatePassword $env:WINDOWS_CERTIFICATE_PASSWORD `
+            -ConfigPath 'apps/desktop/src-tauri/tauri.conf.json'
+          if ([string]::IsNullOrWhiteSpace($thumbprint)) {
+            throw 'O script de importação não devolveu a impressão digital do certificado.'
+          }
+          "thumbprint=$($thumbprint.Trim())" >> $env:GITHUB_OUTPUT
+          Write-Host "Certificado importado: $($thumbprint.Trim())"
+
       - name: Compilar instalador NSIS e CLI incluída
         run: npm --prefix apps/desktop run tauri -- build
+
+      - name: Verificar assinatura do instalador
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem 'target/release/bundle/nsis' -Filter '*-setup.exe' -File |
+            Select-Object -First 1
+          if (-not $installer) { throw 'Instalador NSIS não encontrado para verificação da assinatura' }
+          $signature = Get-AuthenticodeSignature -FilePath $installer.FullName
+          if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate) {
+            throw "Assinatura inválida: $($signature.Status) - $($signature.StatusMessage)"
+          }
+          Write-Host "Instalador assinado por $($signature.SignerCertificate.Subject)"
 
       - name: Empacotar CLI separada
         shell: pwsh
@@ -152,8 +185,9 @@ jobs:
 
           ## Limitações conhecidas
 
-          - O instalador não é assinado digitalmente; o Windows pode exibir aviso do SmartScreen.
-          - A validação em VM limpa, atualização e desinstalação ainda depende de checklist manual.
+          - O instalador é assinado no CI com o certificado dos segredos WINDOWS_CERTIFICATE e WINDOWS_CERTIFICATE_PASSWORD; o workflow falha se os segredos não estiverem configurados. Builds locais continuam sem assinatura.
+          - Um certificado novo pode levar tempo para construir reputação no SmartScreen; confirme sempre o hash publicado em SHA256SUMS.txt.
+          - A validação em VM limpa e em matriz multiplataforma ainda depende de checklist manual; a desinstalação com confirmação é validada localmente.
           - Alertas de dependências dev-only permanecem documentados; as dependências de produção passam no gate npm audit --omit=dev.
           - A descoberta continua somente leitura e nunca cria auditor.toml sem confirmação explícita.
           "@

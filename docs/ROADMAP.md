@@ -833,7 +833,13 @@ Esta seção será atualizada somente com evidência de testes e comportamentos 
 - [x] Validação: `cargo fmt --all --check` = `0`, `cargo check --workspace --all-targets` = `0`, `cargo test -p auditor-desktop` = `0` (20), `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings` = `0`, `npm --prefix apps/desktop test` = `0` (43), `npm --prefix apps/desktop run build` = `0`, `npm --prefix apps/desktop run tauri -- build` = `0` e `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-uninstall-cleanup.ps1` = `0` (12 asserções). Relatório em `docs/validation/etapa-7/desinstalacao.md` e decisão `E7.2`.
 - [ ] Limitação: diálogo interativo não automatizado; somente o diretório de dados padrão e contratos de raízes registradas são removidos. Banco fora do padrão e projetos nunca registrados não são apagados automaticamente.
 
-#### Etapa 7.3 — Assinatura do instalador no CI — Pendente
+#### Etapa 7.3 — Assinatura do instalador no CI — Concluída em 28/11/2026
+
+- [x] Workflow de release exige `WINDOWS_CERTIFICATE` e `WINDOWS_CERTIFICATE_PASSWORD` e falha antes da publicação se os segredos estiverem ausentes.
+- [x] Script `scripts/import-windows-certificate.ps1` importa o PFX temporário, lê a impressão digital e preenche os campos de assinatura do Tauri sem versionar certificado, senha ou impressão digital fixa.
+- [x] Verificação pós-build com `Get-AuthenticodeSignature`; notas de release e README descrevem assinatura, SmartScreen e conferência de hash.
+- [x] Validação: importação com certificado autoassinado temporário = `0`, entrada vazia rejeitada = `1`, `npx --yes js-yaml .github/workflows/ci.yml` = `0`, `npx --yes js-yaml .github/workflows/release.yml` = `0` e `git diff --check` = `0`. Relatório em `docs/validation/etapa-7/assinatura.md` e decisão `E7.3`.
+- [ ] Limitação: assinatura real no GitHub Actions não exercitada porque os segredos ainda não estão configurados; nenhuma tag `v0.6.0-rc.2` foi criada.
 
 #### Etapa 7.4 — Atualizador automático — Pendente
 

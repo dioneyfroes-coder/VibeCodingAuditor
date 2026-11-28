@@ -27,7 +27,7 @@ A validação automatizada está registrada em [docs/validation/etapa-4](docs/va
 - O script `apps/desktop/scripts/prepare-bundle.mjs` compila a CLI release e a copia para `resources/cli/vibe-coding-auditor-cli.exe` antes do build Tauri. O destino final no instalador é `%LOCALAPPDATA%\Vibe Coding Auditor\resources\cli\vibe-coding-auditor-cli.exe`.
 - A desktop usa por padrão `%APPDATA%\com.vibecodingauditor.desktop\auditor.db`; o campo “Banco de histórico” permite escolher outro caminho. A CLI isolada continua usando `data/auditor.db` e aceita `--database`.
 - A extensão procura a CLI em: `vibeCodingAuditor.cliPath`, `PATH`, diretórios de desenvolvimento conhecidos e a CLI instalada pelo NSIS. Nenhuma varredura arbitrária é feita.
-- Tags `vX.Y.Z` disparam `.github/workflows/release.yml`, que exige CI aprovado no commit da tag, valida as quatro versões dos manifestos e publica instalador, ZIP da CLI, `.vsix`, `SHA256SUMS.txt` e notas. Tags com sufixo `-rc.N`, como `v0.6.0-rc.2`, são publicadas como pré-release; `v0.6.0` dependerá de nova decisão. O instalador ainda não é assinado.
+- Tags `vX.Y.Z` disparam `.github/workflows/release.yml`, que exige CI aprovado no commit da tag, valida as quatro versões dos manifestos e publica instalador, ZIP da CLI, `.vsix`, `SHA256SUMS.txt` e notas. Tags com sufixo `-rc.N`, como `v0.6.0-rc.2`, são publicadas como pré-release; `v0.6.0` dependerá de nova decisão. A release exige os segredos `WINDOWS_CERTIFICATE` (PFX em Base64) e `WINDOWS_CERTIFICATE_PASSWORD`; o workflow importa o certificado, assina o instalador e falha se os segredos estiverem ausentes. Builds locais permanecem sem assinatura.
 - Não há atualizador automático: uma nova versão é instalada sobre a anterior e o banco em `%APPDATA%` é preservado. Na desinstalação, os dados do aplicativo e os `auditor.toml` das raízes registradas pelo aplicativo só são removidos após confirmação explícita; uma raiz não registrada nunca é procurada no disco. Em `/S`, use `/DELETEAPPDATA` como confirmação não interativa.
 
 ### Instalação e solução de problemas
@@ -39,7 +39,7 @@ A validação automatizada está registrada em [docs/validation/etapa-4](docs/va
 
 | Sintoma | Ação |
 |---|---|
-| SmartScreen avisa que o publicador é desconhecido | O instalador não é assinado; confirme o hash com `SHA256SUMS.txt` antes de continuar. |
+| SmartScreen avisa que o publicador é desconhecido | Um certificado recém-usado ainda pode não ter reputação; confirme o assinador nas propriedades do arquivo e o hash em `SHA256SUMS.txt`. |
 | A extensão não encontra a CLI | Configure `vibeCodingAuditor.cliPath`; não é feita varredura recursiva nem alteração do `PATH`. |
 | A desktop não encontra o histórico esperado | Confira o campo “Banco de histórico”; o padrão é `%APPDATA%\com.vibecodingauditor.desktop\auditor.db`, diferente da CLI isolada. |
 | `tauri build` falha dizendo que a CLI não existe | O `bundle:prepare` exige `cargo` disponível; rode `cargo build --release -p auditor-cli` e repita o build. |

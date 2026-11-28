@@ -1581,9 +1581,12 @@ allowed_dependencies = ["domain"]
     }
 
     /// Texto do contrato v3 completo usado nos testes de compatibilidade.
+    /// Normaliza CRLF porque em checkouts Windows o Git converte a fixture e
+    /// os padrões de edição dos testes usam `\n`.
     fn v3_contract_text() -> String {
         std::fs::read_to_string(fixture_path("valid/contract_v3.toml"))
             .expect("a fixture v3 deve ser legível")
+            .replace("\r\n", "\n")
     }
 
     #[test]

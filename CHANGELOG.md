@@ -29,8 +29,17 @@ Primeira candidata de release pública. Reúne o núcleo de auditoria determiní
 
 - Instalador não assinado; o Windows pode exibir SmartScreen.
 - Sem atualizador automático; reinstalação preserva o banco e os contratos dos projetos auditados.
-- Validação em VM limpa, fluxo manual do desktop instalado, atualização entre versões e remoção explícita de dados permanecem pendentes.
+- Inspeção visual manual do desktop instalado e remoção explícita de dados pelo desinstalador permanecem pendentes; host limpo, VM, Docker e Linux estão fora de escopo (`E6.9`).
 - 27 alertas de dependências de desenvolvimento permanecem documentados; `npm audit --omit=dev` retorna `0`.
+
+### Validações após a aceitação
+
+Executadas em 28/11/2026 sem nova release, decisão `E6.11`:
+
+- Builder: gravação de `auditor.toml` no app instalado somente após exibir o diff e receber confirmação separada, com E2E dedicado.
+- Histórico: execução registrada permanece listada após encerrar e reiniciar a sessão Tauri, com E2E dedicado.
+- Atualização: `scripts/check-upgrade.ps1` instala `0.1.0` e depois `0.6.0-rc.1`, preservando histórico, identidade do contrato e marcador de configuração.
+- Suíte completa reexecutada sem falhas; tag `v0.6.0-rc.1` e artefatos publicados permanecem inalterados.
 
 Relatório completo: `docs/validation/etapa-6/fechamento.md`.
 

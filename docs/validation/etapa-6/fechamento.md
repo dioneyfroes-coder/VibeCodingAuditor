@@ -84,8 +84,8 @@ O ZIP da CLI e o `SHA256SUMS.txt` definitivos são produzidos pelo job `build` d
 
 ## 6. Limitações que permanecem
 
-- Instalação em VM ou host limpo sem repositório, Rust e Node não foi executada; a evidência disponível é instalação silenciosa em diretório isolado na máquina de desenvolvimento.
-- O E2E automatizado já cobre o desktop instalado e a extensão instalada (seção 8), mas a inspeção visual/manual, a criação de `auditor.toml` pelo Builder após diff confirmado, a resolução da CLI em host limpo e a persistência do histórico após reinício permanecem no checklist manual.
+- Instalação em VM, Docker ou host limpo e versões Linux ficam fora de escopo (decisão `E6.9`); a evidência é a instalação silenciosa em diretório isolado e o E2E no Windows 11 local.
+- O E2E automatizado já cobre o desktop instalado e a extensão instalada (seção 8), mas a inspeção visual local, a criação de `auditor.toml` pelo Builder após diff confirmado e a persistência do histórico após reinício permanecem no checklist manual.
 - Atualização entre versões e remoção explícita de dados pelo desinstalador não foram exercitadas; apenas a preservação padrão foi comprovada.
 - O instalador não é assinado e pode disparar SmartScreen. O ícone é técnico e substituível.
 - Node local é `24.19.0`; a versão fixada `24.22.3` foi exercitada no CI remoto. `gh auth status` local não está autenticado; as consultas remotas foram feitas com o token já armazenado pelo Git (`git credential fill`), e o workflow usa `GITHUB_TOKEN`.
@@ -118,6 +118,8 @@ O GitHub substitui espaços por pontos no nome do instalador ao publicar o asset
 
 Executada em 28/11/2026 na máquina de desenvolvimento, depois da publicação da candidata. Nenhum arquivo versionado foi alterado por esta validação; configurações e logs ficaram em `%LOCALAPPDATA%\Temp\opencode\vca-e2e-installed`.
 
+Escopo definido pelo usuário (decisão `E6.9`): somente Windows 11 local. VM, Docker, host limpo e versões Linux não serão testados nesta etapa.
+
 ### Desktop instalado
 
 | Item | Valor |
@@ -146,4 +148,4 @@ A primeira tentativa de instalação usou `extensions\...` em vez de `extensions
 
 ## 9. Estado
 
-Etapas 6.0 a 6.7 concluídas e publicadas. Etapa 6.8: documentação, verificações, publicação da primeira candidata e E2E nos artefatos instalados concluídos. A Etapa 6 permanece em andamento até a validação manual em host limpo, a inspeção visual dos fluxos do desktop instalado, o Builder após diff confirmado e a aceitação da candidata. A próxima iteração, se houver correção, será `0.6.0-rc.2`; a estável será `0.6.0`.
+Etapas 6.0 a 6.7 concluídas e publicadas. Etapa 6.8: documentação, verificações, publicação da primeira candidata e E2E nos artefatos instalados concluídos. A Etapa 6 permanece em andamento até a inspeção visual local, o Builder após diff confirmado e a aceitação da candidata; host limpo, VM, Docker e versões Linux estão fora de escopo por decisão `E6.9`. A próxima iteração, se houver correção, será `0.6.0-rc.2`; a estável será `0.6.0`.

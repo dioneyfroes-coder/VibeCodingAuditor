@@ -5,8 +5,8 @@
 **Projeto:** Vibe Coding Auditor\
 **Branch de referência:** `main`\
 **Data da referência:** 27/11/2026\
-**Atualização de status:** 28/11/2026 — Etapas 6.0 a 6.5 concluídas e publicadas em `main` (`ece58fe`, `426e125`, `5087fc4`, `8499680`, `072b948`, `61df914`); Etapa 6.6 publicada em `475b481`; Etapa 6.7.0 aprovada e 6.7.1–6.7.2 implementadas e validadas localmente; checklist de instalação limpa 6.7.3 parcial; 6.8 pendente\
-**Status deste documento:** plano em execução; continue a partir da Etapa 6.8, sem promover a Etapa 6 a concluída antes da validação em VM limpa
+**Atualização de status:** 28/11/2026 — Etapas 6.0 a 6.7 concluídas e publicadas; Etapa 6.8 com documentação, CI corrigido, release `0.6.0-rc.1` e E2E nos artefatos instalados concluídos; instalação limpa, VM, Docker e Linux fora de escopo por decisão `E6.9`; aceitação da candidata pendente\
+**Status deste documento:** plano em execução; continue a partir da aceitação da candidata, sem promover a Etapa 6 a concluída antes dos critérios locais em Windows 11 e da aceitação explícita (decisão `E6.9`)
 **Público-alvo:** OpenCode e desenvolvedor responsável pelo projeto
 
 > As seções 2.1 e 2.2 descrevem o estado de referência de 27/11/2026, antes das alterações. Os itens que foram superados estão registrados como concluídos nas seções 5 e no `docs/ROADMAP.md`; as limitações ainda vigentes permanecem explícitas.
@@ -22,7 +22,7 @@ A Etapa 6 deverá trabalhar em quatro frentes:
 1. **Descoberta multi-ecossistema:** reconhecer melhor a organização de projetos que usam JavaScript/TypeScript, Python, Rust e outros manifests, sem alegar que uma linguagem está analisada quando ainda não existe analisador para ela.
 2. **Contrato arquitetural mais expressivo:** evoluir o modelo atual para representar domínios, limites e regras de dependência de maneira verificável, sem interpretar texto livre como regra.
 3. **Autoauditoria mais completa:** ampliar a auditoria do próprio Vibe Coding Auditor para incluir seus componentes Rust, desktop e extensão, respeitando as diferenças entre dependências de código e integrações entre processos.
-4. **Preparação para distribuição:** resolver consistência de documentação, dependências, CI, empacotamento, versão e instalação limpa no Windows antes de anunciar uma release.
+4. **Preparação para distribuição:** resolver consistência de documentação, dependências, CI, empacotamento, versão e validação local no Windows antes de anunciar uma release.
 
 A etapa deve ser executada em subetapas pequenas. Não implementar tudo em uma única solicitação ao agente.
 
@@ -417,7 +417,7 @@ Incluir no plano de autoauditoria:
 - [x] Corrigir avisos de Actions depreciadas encontrados no baseline. `cache@v6.1.0` e `upload-artifact@v7.0.2` passam a usar Node 24.
 - [x] Verificar permissões mínimas de `GITHUB_TOKEN` nos workflows.
 - [x] Garantir que logs e artefatos E2E não exponham caminhos privados, conteúdo de projeto ou segredos.
-- [x] Avaliar matriz de verificação Linux/macOS para Rust e frontend, sem prometer E2E desktop nessas plataformas nesta etapa. Decisão: diferir para 6.7/6.8; Windows continua a referência.
+- [x] Avaliar matriz de verificação Linux/macOS para Rust e frontend, sem prometer E2E desktop nessas plataformas nesta etapa. Decisão final: fora de escopo por `E6.9`; Windows continua a referência.
 - [x] Manter E2E Windows enquanto plataforma de referência para o instalador inicial.
 
 ### Critérios de aceite
@@ -463,30 +463,30 @@ Antes de alterar `tauri.conf.json`, decidir e registrar:
 - [x] Preflight valida a tag contra os quatro manifestos e exige `verify` e `E2E Windows` concluídos com sucesso no commit da tag.
 - [x] Build gera o instalador NSIS, o executável da CLI, o ZIP separado e o `.vsix`.
 - [x] `SHA256SUMS.txt` cobre instalador, ZIP da CLI e `.vsix`; as notas incluem instalação, atualização e limitações.
-- [x] Nenhum artefato de build local é promovido a release oficial: a publicação depende do workflow e da tag. O workflow ainda não foi exercitado em tag real (pendente para 6.8).
+- [x] Nenhum artefato de build local é promovido a release oficial: a publicação depende do workflow e da tag. O workflow foi exercitado pela tag `v0.6.0-rc.1` (run `46159263655`).
 
-### 6.7.3 — Teste de instalação limpa
+### 6.7.3 — Teste de instalação limpa (fora de escopo por `E6.9`)
 
-- [ ] Instalar em ambiente Windows limpo ou VM sem o repositório clonado — pendente para 6.8; a validação local foi instalação silenciosa em diretório isolado na máquina de desenvolvimento.
-- [ ] Abrir o desktop e selecionar um projeto sem contrato — pendente para 6.8.
-- [ ] Executar descoberta e verificar ausência de violações de conformidade indevidas — a CLI instalada foi validada nos fixtures, mas o fluxo desktop instalado permanece pendente.
-- [ ] Criar `auditor.toml` pelo Builder, revisar diff e confirmar gravação — pendente para 6.8.
-- [ ] Rodar auditoria de conformidade no desktop instalado — a CLI instalada passou no fixture `clean`.
-- [ ] Instalar a extensão `.vsix` e confirmar a resolução da CLI instalada — testes puros e E2E da extensão passaram; a resolução a partir da instalação NSIS em host limpo permanece pendente.
-- [ ] Abrir projeto sem contrato pela extensão e verificar canal de saída/status — pendente para 6.8.
-- [ ] Abrir projeto com contrato e verificar diagnostics/Problems — pendente para 6.8.
-- [ ] Reiniciar aplicação e verificar persistência do histórico — pendente para 6.8.
-- [ ] Atualizar de uma versão anterior preservando histórico e configurações — pendente para 6.8.
+- [x] Instalação em Windows limpo/VM — fora de escopo por decisão `E6.9`; a evidência local é a instalação silenciosa em diretório isolado e o E2E no app instalado.
+- [x] Abrir o desktop e selecionar um projeto sem contrato — E2E automatizado aprovado no app instalado; o usuário informou teste manual local.
+- [x] Executar descoberta e verificar ausência de violações de conformidade indevidas — E2E do desktop instalado e da CLI instalada aprovados.
+- [ ] Criar `auditor.toml` pelo Builder, revisar diff e confirmar gravação — permanece pendente.
+- [x] Rodar auditoria de conformidade no desktop instalado — E2E aprovado e CLI instalada validada no fixture `clean`.
+- [x] Instalar a extensão `.vsix` e confirmar a resolução da CLI instalada — extensão `0.6.0-rc.1` instalada no perfil e E2E aprovado com a CLI do instalador; host limpo fora de escopo (decisão `E6.9`).
+- [x] Abrir projeto sem contrato pela extensão e verificar canal de saída/status — E2E aprovado no host real do VS Code.
+- [x] Abrir projeto com contrato e verificar diagnostics/Problems — E2E aprovado com diagnósticos `dep.*`.
+- [ ] Reiniciar aplicação e verificar persistência do histórico — permanece pendente.
+- [ ] Atualizar de uma versão anterior preservando histórico e configurações — permanece pendente.
 - [x] Desinstalar e comprovar que os dados do usuário só são removidos conforme escolha explícita: o marcador em `%APPDATA%\com.vibecodingauditor.desktop` sobreviveu à desinstalação silenciosa.
 
 ### Critérios de aceite
 
-- [ ] Instalador Windows é gerado em workflow reproduzível — workflow criado, mas ainda sem execução remota por tag.
-- [ ] Instalação limpa funciona sem repositório clonado e sem Rust/Node instalados — pendente para 6.8.
-- [x] A extensão encontra a CLI pelo mecanismo aprovado, com teste determinístico do candidato instalado.
+- [x] Instalador Windows é gerado em workflow reproduzível — tag `v0.6.0-rc.1` executou o run `46159263655` com sucesso.
+- [x] Instalação limpa sem repositório/Rust/Node — fora de escopo por decisão `E6.9`; evidência local no Windows 11.
+- [x] A extensão encontra a CLI pelo mecanismo aprovado, com teste determinístico do candidato instalado e E2E no perfil.
 - [x] Desktop, CLI e extensão reportam a mesma versão compatível, com checagem automatizada dos quatro manifestos.
-- [x] O banco fica em local gravável; a sobrevivência a atualização ainda depende do checklist de 6.8.
-- [x] Artefatos de release possuem checksum e notas de versão no workflow; a publicação real depende de tag aprovada.
+- [x] O banco fica em local gravável; a atualização entre versões permanece pendente no checklist local.
+- [x] Artefatos de release possuem checksum e notas de versão; a release `0.6.0-rc.1` foi publicada pela tag aprovada.
 
 ## Etapa 6.8 — Fechamento, documentação e release candidata
 
@@ -502,7 +502,7 @@ Antes de alterar `tauri.conf.json`, decidir e registrar:
 - [x] Criar relatório final `docs/validation/etapa-6/fechamento.md`.
 - [x] Registrar número de testes por camada, comandos, códigos de saída, workflows, commit e links das execuções: CI `46158100994`, release `46159263655`, tag `v0.6.0-rc.1` e `docs/validation/etapa-6/fechamento.md`.
 - [x] Registrar limitações que permanecerem.
-- [ ] Só marcar Etapa 6 como concluída depois da instalação limpa e dos critérios de aceite.
+- [ ] Só marcar Etapa 6 como concluída depois dos critérios de aceite locais em Windows 11 e da aceitação da candidata; instalação limpa, VM, Docker e Linux não são pré-requisitos (decisão `E6.9`).
 
 ### Verificação final sugerida
 
@@ -525,7 +525,7 @@ npm --prefix extensions/vscode test
 npm --prefix extensions/vscode run package
 ```
 
-Além desses comandos, executar os workflows E2E existentes, o build do instalador e os testes manuais de instalação limpa. `tauri build` só será considerado empacotamento se o bundle estiver habilitado e o artefato instalador for verificado.
+Além desses comandos, executar os workflows E2E existentes, o build do instalador e os testes manuais locais em Windows 11. Instalação limpa, VM, Docker e versões Linux ficam fora de escopo por decisão `E6.9`. `tauri build` só será considerado empacotamento se o bundle estiver habilitado e o artefato instalador for verificado.
 
 ---
 

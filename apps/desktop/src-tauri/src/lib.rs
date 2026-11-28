@@ -19,6 +19,7 @@ use auditor_core::discovery::discover;
 use auditor_core::history::{History, RunSummary};
 use auditor_core::report::AuditReport;
 use tauri::Manager;
+use tauri_plugin_dialog::DialogExt;
 
 /// Nome do banco dentro do diretório de dados fornecido por Tauri.
 fn database_in(app_data_dir: &Path) -> PathBuf {
@@ -167,6 +168,26 @@ fn history_record(path: String, database: String) -> Result<i64, String> {
         .map_err(|error| error.to_string())
 }
 
+/// Abre o seletor de pasta como janela filha, ancorada à janela principal.
+#[tauri::command]
+async fn select_project_folder(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+) -> Result<Option<String>, String> {
+    let (sender, mut receiver) = tauri::async_runtime::channel(1);
+    app.dialog()
+        .file()
+        .set_parent(&window)
+        .set_title("Selecionar projeto")
+        .pick_folder(move |folder| {
+            let _ = sender.blocking_send(folder.map(|path| path.to_string()));
+        });
+    receiver
+        .recv()
+        .await
+        .ok_or_else(|| "seletor de pasta encerrado sem resposta".to_string())
+}
+
 /// Inicia a aplicação com apenas os comandos explícitos acima disponíveis.
 pub fn run() {
     tauri::Builder::default()
@@ -186,7 +207,8 @@ pub fn run() {
             contract_diff,
             save_contract,
             history_list,
-            history_record
+            history_record,
+            select_project_folder
         ])
         .run(tauri::generate_context!())
         .expect("falha ao iniciar a aplicação desktop");

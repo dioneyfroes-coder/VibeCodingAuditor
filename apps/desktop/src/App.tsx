@@ -1,4 +1,3 @@
-import { open } from '@tauri-apps/plugin-dialog';
 import { invoke } from '@tauri-apps/api/core';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -266,7 +265,7 @@ export default function App() {
 
   const selectProject = () =>
     execute('select', async () => {
-      const selected = await open({ directory: true, multiple: false });
+      const selected = await invoke<string | null>('select_project_folder');
       if (typeof selected === 'string') {
         changeProject(selected);
         pushStatus(selectionStatus(selected));

@@ -808,3 +808,27 @@ Nova fase iniciada em 26/11/2026 a partir de `PLANO_ETAPA_4_DESCOBERTA_E_ARCHITE
 - [x] Fechamento das validações pós-release em 28/11/2026 (decisão `E6.11`): suíte completa reexecutada sem falhas — `cargo fmt --all --check` = `0`; `cargo check --workspace --all-targets` = `0`; `cargo test --workspace` = `0` (328); `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings` = `0`; versão comum `0.6.0-rc.1`; testes de versão `4/4`, CLI E2E `10/10`, desktop `43/43` e extensão `21/21`; build desktop e pacote da extensão com código `0`. Tag `v0.6.0-rc.1` permanece em `04b4b7447ef6381e82a1ec985f9120e62dcf3099`; nenhuma nova release foi publicada.
 
 Esta seção será atualizada somente com evidência de testes e comportamentos realmente implementados.
+
+### Etapa 7 — Correções de distribuição e confiabilidade da candidata — Em andamento em 28/11/2026
+
+#### Etapa 7.0 — Escopo da Etapa 7 — Definido em 28/11/2026
+
+- [x] Decisão `E7.0`: corrigir flicker, limpar dados no desinstalar, assinar no CI, implantar o atualizador e publicar como `0.6.0-rc.2`, com commit/push por fase.
+- [x] Windows 11 local continua sendo o único ambiente de validação (`E6.9`); host limpo, VM, Docker, Linux e matriz multiplataforma seguem fora de escopo.
+- [x] `v0.6.0` permanece dependente de nova decisão; nenhuma tag ou release será criada sem a validação dos segredos.
+
+#### Etapa 7.1 — Estabilidade visual e versão `0.6.0-rc.2` — Concluída em 28/11/2026
+
+- [x] Versão comum atualizada para `0.6.0-rc.2` em `Cargo.toml`, `Cargo.lock`, manifestos e lockfiles npm; `node scripts/check-version.mjs` = `0`.
+- [x] Seletor de pasta ancorado à janela principal pelo comando Tauri `select_project_folder`, sem mudanças em regras ou contratos.
+- [x] Cor de fundo do WebView2 alinhada ao CSS; abordagem de janela oculta revertida porque quebrava o E2E.
+- [x] Verificação: `cargo fmt --all --check` = `0`, `cargo check --workspace --all-targets` = `0`, `cargo test -p auditor-desktop` = `0` (17), `npm --prefix apps/desktop run build` = `0`, `npm --prefix apps/desktop run tauri -- build` = `0`, instalação silenciosa = `0` e E2E no app instalado = `0` (`3 passed, 3 total`; `7 passing`). Relatório em `docs/validation/etapa-7/estabilidade.md`.
+- [ ] Limitação: o repaint claro inicial permanece visível neste host; exige inspeção visual da candidata.
+
+#### Etapa 7.2 — Limpeza de dados no desinstalar — Pendente
+
+#### Etapa 7.3 — Assinatura do instalador no CI — Pendente
+
+#### Etapa 7.4 — Atualizador automático — Pendente
+
+#### Etapa 7.5 — Fechamento e candidata `0.6.0-rc.2` — Pendente

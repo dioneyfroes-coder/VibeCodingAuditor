@@ -23,12 +23,12 @@ A validação automatizada está registrada em [docs/validation/etapa-4](docs/va
 
 ## Distribuição Windows
 
-- `npm --prefix apps/desktop run tauri -- build` gera o instalador NSIS em `target/release/bundle/nsis/Vibe Coding Auditor_0.6.0-rc.1_x64-setup.exe`. O instalador é por usuário atual, em `%LOCALAPPDATA%\Vibe Coding Auditor`, e não exige administrador.
+- `npm --prefix apps/desktop run tauri -- build` gera o instalador NSIS em `target/release/bundle/nsis/Vibe Coding Auditor_0.6.0-rc.2_x64-setup.exe`. O instalador é por usuário atual, em `%LOCALAPPDATA%\Vibe Coding Auditor`, e não exige administrador.
 - O script `apps/desktop/scripts/prepare-bundle.mjs` compila a CLI release e a copia para `resources/cli/vibe-coding-auditor-cli.exe` antes do build Tauri. O destino final no instalador é `%LOCALAPPDATA%\Vibe Coding Auditor\resources\cli\vibe-coding-auditor-cli.exe`.
 - A desktop usa por padrão `%APPDATA%\com.vibecodingauditor.desktop\auditor.db`; o campo “Banco de histórico” permite escolher outro caminho. A CLI isolada continua usando `data/auditor.db` e aceita `--database`.
 - A extensão procura a CLI em: `vibeCodingAuditor.cliPath`, `PATH`, diretórios de desenvolvimento conhecidos e a CLI instalada pelo NSIS. Nenhuma varredura arbitrária é feita.
-- Tags `vX.Y.Z` disparam `.github/workflows/release.yml`, que exige CI aprovado no commit da tag, valida as quatro versões dos manifestos e publica instalador, ZIP da CLI, `.vsix`, `SHA256SUMS.txt` e notas. Tags com sufixo `-rc.N`, como `v0.6.0-rc.1`, são publicadas como pré-release; `v0.6.0` será a estável. O instalador não é assinado.
-- Não há atualizador automático: uma nova versão é instalada sobre a anterior e o banco em `%APPDATA%` é preservado. A desinstalação padrão não apaga dados do usuário; o desinstalador oferece uma opção explícita para removê-los.
+- Tags `vX.Y.Z` disparam `.github/workflows/release.yml`, que exige CI aprovado no commit da tag, valida as quatro versões dos manifestos e publica instalador, ZIP da CLI, `.vsix`, `SHA256SUMS.txt` e notas. Tags com sufixo `-rc.N`, como `v0.6.0-rc.2`, são publicadas como pré-release; `v0.6.0` dependerá de nova decisão. O instalador ainda não é assinado.
+- Não há atualizador automático: uma nova versão é instalada sobre a anterior e o banco em `%APPDATA%` é preservado. Na desinstalação, os dados do aplicativo e os `auditor.toml` das raízes registradas pelo aplicativo só são removidos após confirmação explícita; uma raiz não registrada nunca é procurada no disco. Em `/S`, use `/DELETEAPPDATA` como confirmação não interativa.
 
 ### Instalação e solução de problemas
 

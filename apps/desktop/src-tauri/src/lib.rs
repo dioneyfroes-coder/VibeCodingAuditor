@@ -26,6 +26,47 @@ fn database_in(app_data_dir: &Path) -> PathBuf {
     app_data_dir.join("auditor.db")
 }
 
+/// Nome do manifesto das raízes registradas pelo aplicativo.
+const REGISTERED_PROJECTS: &str = "registered-projects.txt";
+
+/// Caminho do manifesto dentro do diretório de dados fornecido por Tauri.
+fn registration_file(app_data_dir: &Path) -> PathBuf {
+    app_data_dir.join(REGISTERED_PROJECTS)
+}
+
+/// Registra uma raiz sem resolver links simbólicos e sem duplicar linhas.
+///
+/// O manifesto é lido pelo desinstalador para remover somente os
+/// `auditor.toml` dos projetos que o aplicativo registrou explicitamente.
+fn register_project_at(file: &Path, root: &Path) -> Result<(), String> {
+    let absolute = std::path::absolute(root)
+        .map_err(|error| format!("caminho inválido {}: {error}", root.display()))?;
+    if !absolute.is_dir() {
+        return Err(format!("a raiz não é um diretório: {}", absolute.display()));
+    }
+
+    let line = absolute.to_string_lossy();
+    if line.contains('\r') || line.contains('\n') {
+        return Err("o caminho da raiz não pode conter quebras de linha".to_string());
+    }
+
+    let mut content = fs::read_to_string(file).unwrap_or_default();
+    if content.lines().any(|existing| existing == line) {
+        return Ok(());
+    }
+    if !content.is_empty() && !content.ends_with('\n') {
+        content.push('\n');
+    }
+    content.push_str(&line);
+    content.push('\n');
+
+    if let Some(parent) = file.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("diretório de dados indisponível: {error}"))?;
+    }
+    fs::write(file, content).map_err(|error| format!("falha ao registrar projeto: {error}"))
+}
+
 /// Caminho padrão do histórico em uma instalação Tauri, fora da pasta do aplicativo.
 #[tauri::command]
 fn default_database(app: tauri::AppHandle) -> Result<String, String> {
@@ -168,6 +209,16 @@ fn history_record(path: String, database: String) -> Result<i64, String> {
         .map_err(|error| error.to_string())
 }
 
+/// Registra a raiz para que a desinstalação saiba quais contratos remover.
+#[tauri::command]
+fn register_project(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    let app_data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| error.to_string())?;
+    register_project_at(&registration_file(&app_data_dir), Path::new(&path))
+}
+
 /// Abre o seletor de pasta como janela filha, ancorada à janela principal.
 #[tauri::command]
 async fn select_project_folder(
@@ -208,6 +259,7 @@ pub fn run() {
             save_contract,
             history_list,
             history_record,
+            register_project,
             select_project_folder
         ])
         .run(tauri::generate_context!())
@@ -231,6 +283,57 @@ mod tests {
     fn database_is_kept_inside_the_application_data_directory() {
         let app_data = PathBuf::from("app-data").join("com.vibecodingauditor.desktop");
         assert_eq!(database_in(&app_data), app_data.join("auditor.db"));
+    }
+
+    #[test]
+    fn registration_file_is_kept_inside_the_application_data_directory() {
+        let app_data = PathBuf::from("app-data").join("com.vibecodingauditor.desktop");
+        assert_eq!(
+            registration_file(&app_data),
+            app_data.join("registered-projects.txt")
+        );
+    }
+
+    #[test]
+    fn register_project_at_records_an_absolute_root_only_once() {
+        let project = TempProject::new("clean");
+        let file = std::env::temp_dir().join(format!(
+            "vca-registro-{}-{}.txt",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("relógio do sistema")
+                .as_nanos()
+        ));
+
+        register_project_at(&file, &project.0).expect("project must be registered");
+        register_project_at(&file, &project.0).expect("duplicate must be ignored");
+        let content = fs::read_to_string(&file).expect("manifest must exist");
+        let expected = std::path::absolute(&project.0)
+            .expect("absolute path")
+            .to_string_lossy()
+            .into_owned();
+
+        assert_eq!(content.lines().count(), 1);
+        assert_eq!(content.trim_end(), expected);
+        let _ = fs::remove_file(&file);
+    }
+
+    #[test]
+    fn register_project_at_rejects_a_missing_root() {
+        let file = std::env::temp_dir().join(format!(
+            "vca-registro-inexistente-{}.txt",
+            std::process::id()
+        ));
+        let missing = std::env::temp_dir().join("vca-raiz-inexistente-para-registro");
+
+        let error = register_project_at(&file, &missing).expect_err("missing root must fail");
+
+        assert!(error.contains("não é um diretório"), "{error}");
+        assert!(
+            !file.exists(),
+            "no manifest should be created for a failed registration"
+        );
     }
 
     #[test]

@@ -185,6 +185,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
         draft,
         authorization: saveAuthorization(diff),
       });
+      await invoke<void>('register_project', { path: root });
       const observations = await invoke<DiscoveryReport>('discover_project', { path: root });
       setSaveOutcome(outcome);
       setReport(observations);

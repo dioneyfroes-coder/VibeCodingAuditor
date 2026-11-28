@@ -825,7 +825,13 @@ Esta seção será atualizada somente com evidência de testes e comportamentos 
 - [x] Verificação: `cargo fmt --all --check` = `0`, `cargo check --workspace --all-targets` = `0`, `cargo test -p auditor-desktop` = `0` (17), `npm --prefix apps/desktop run build` = `0`, `npm --prefix apps/desktop run tauri -- build` = `0`, instalação silenciosa = `0` e E2E no app instalado = `0` (`3 passed, 3 total`; `7 passing`). Relatório em `docs/validation/etapa-7/estabilidade.md`.
 - [ ] Limitação: o repaint claro inicial permanece visível neste host; exige inspeção visual da candidata.
 
-#### Etapa 7.2 — Limpeza de dados no desinstalar — Pendente
+#### Etapa 7.2 — Limpeza de dados no desinstalar — Concluída em 28/11/2026
+
+- [x] Manifesto `registered-projects.txt` no diretório de dados do Tauri, gravado por `register_project` quando o usuário registra execução ou grava contrato aprovado pelo Builder, sem duplicatas e sem varredura do disco.
+- [x] Hook NSIS com lista explícita dos contratos registrados, confirmação interativa e aceitação de `/DELETEAPPDATA` como confirmação silenciosa; `/S` sem confirmação e atualizações preservam dados.
+- [x] Remoção restrita a `<raiz>\auditor.toml` das raízes do manifesto; o template do Tauri remove o diretório de dados do aplicativo após a confirmação.
+- [x] Validação: `cargo fmt --all --check` = `0`, `cargo check --workspace --all-targets` = `0`, `cargo test -p auditor-desktop` = `0` (20), `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings` = `0`, `npm --prefix apps/desktop test` = `0` (43), `npm --prefix apps/desktop run build` = `0`, `npm --prefix apps/desktop run tauri -- build` = `0` e `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-uninstall-cleanup.ps1` = `0` (12 asserções). Relatório em `docs/validation/etapa-7/desinstalacao.md` e decisão `E7.2`.
+- [ ] Limitação: diálogo interativo não automatizado; somente o diretório de dados padrão e contratos de raízes registradas são removidos. Banco fora do padrão e projetos nunca registrados não são apagados automaticamente.
 
 #### Etapa 7.3 — Assinatura do instalador no CI — Pendente
 

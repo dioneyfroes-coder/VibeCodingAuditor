@@ -338,6 +338,7 @@ export default function App() {
     execute('record', async () => {
       const mode = await invoke<ProjectRunStatus>('load_project', { path: projectPath });
       setDetected(mode);
+      await invoke<void>('register_project', { path: projectPath });
       const id = await invoke<number>('history_record', { path: projectPath, database });
       pushStatus(recordStatus(id, runModeLabel(mode)));
       await refreshHistory();

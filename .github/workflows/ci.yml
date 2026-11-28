@@ -55,6 +55,12 @@ jobs:
       - name: Verificar formatação Rust
         run: cargo fmt --check
 
+      # O build script do Tauri valida os recursos declarados no tauri.conf.json
+      # antes de compilar. Em checkout limpo a CLI ainda não foi copiada para
+      # resources/cli; o script existente prepara essa cópia a partir do release.
+      - name: Preparar CLI incluída no bundle
+        run: npm --prefix apps/desktop run bundle:prepare
+
       - name: Compilar workspace Rust
         run: cargo check --workspace
 

@@ -63,6 +63,7 @@ Total de testes automatizados aprovados: **411** (328 Rust + 43 desktop + 21 ext
 1. O E2E da CLI falhou inicialmente com `2` de `10` testes porque duas asserções comparavam a saída com `vibe-coding-auditor-cli 0.1.0`. A versão passou a ser lida de `Cargo.toml`; a repetição terminou com `10/10`.
 2. O E2E desktop falhou na primeira tentativa com `Unable to connect to http://127.0.0.1:4444`, porque `tauri-driver` e `msedgedriver` não estavam no ambiente daquele shell. Com `TAURI_DRIVER_PATH` apontando para o driver existente em `%TEMP%\vca-cargo-locked\bin` e `VCA_EDGEDRIVER_DIR` para o diretório do MSEdgeDriver `158.0.4370.45`, a suíte passou com `5/5`. Nenhuma mudança de produto foi necessária.
 3. A primeira execução do helper `run-deelevated.ps1` imprimiu os 5 testes aprovados, mas não gravou `exit.code` e foi encerrada por timeout. A execução direta com as variáveis de ambiente explícitas reproduziu o resultado com código `0`. O helper permanece como está; nenhuma alteração foi feita nele nesta etapa.
+4. Após o push de `88a9d33`, os cinco runs remotos mais recentes do `verify` falharam em checkout limpo com `resource path resources\cli\vibe-coding-auditor-cli.exe doesn't exist` durante `cargo check --workspace`. O build script do Tauri valida esse recurso antes da compilação, e o arquivo só passou a existir localmente porque builds anteriores o copiaram. Foi adicionado ao `verify` o passo `npm --prefix apps/desktop run bundle:prepare` antes da compilação Rust, reaproveitando o script já usado pelo bundle. Alternativas rejeitadas: commitar o binário no repositório, remover o recurso do `tauri.conf.json`, sobrescrever `TAURI_CONFIG` apenas no CI e executar o bundle completo no `verify`. Impacto: um build release extra da CLI no job; nenhuma mudança de produto, dependência ou configuração de distribuição. O resultado do novo run é registrado ao final deste relatório.
 
 ## 4. Artefatos locais da candidata
 
@@ -76,7 +77,7 @@ O ZIP da CLI e o `SHA256SUMS.txt` definitivos são produzidos pelo job `build` d
 
 ## 5. Workflows
 
-- `.github/workflows/ci.yml`: `verify` e `E2E Windows` com `needs: verify`, Node `24.22.3`, Rust `1.98.1`, checagem de versão, suítes Rust/Node e E2E real sem gerar instalador.
+- `.github/workflows/ci.yml`: `verify` e `E2E Windows` com `needs: verify`, Node `24.22.3`, Rust `1.98.1`, checagem de versão, preparação da CLI incluída no bundle antes das suítes Rust/Node e E2E real sem gerar instalador.
 - `.github/workflows/release.yml`: disparo por tag `v*`; `preflight` valida a tag contra os manifestos e exige `verify` e `E2E Windows` com `conclusion = success` no commit da tag; `build` gera instalador, ZIP da CLI, `.vsix`, `SHA256SUMS.txt`, notas e cria a release com `--prerelease` para sufixos `-rc.N`.
 - O workflow ainda não havia sido executado remotamente no momento desta redação; o resultado da tag `v0.6.0-rc.1` é registrado na seção final após a publicação.
 

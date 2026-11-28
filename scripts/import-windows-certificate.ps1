@@ -32,6 +32,30 @@ try {
     throw 'Não foi possível ler a impressão digital do certificado importado.'
   }
 
+  # Um certificado autoassinado precisa entrar na raiz do usuário do runner para
+  # que a cadeia seja considerada válida durante a verificação do build. Isso
+  # não instala confiança nas máquinas dos usuários: a assinatura continua sem
+  # publicador reconhecido pelo Windows fora deste runner.
+  if ($certificate.Subject -eq $certificate.Issuer) {
+    $rootStore = New-Object System.Security.Cryptography.X509Certificates.X509Store('Root', 'CurrentUser')
+    $rootStore.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
+    try {
+      $existing = $rootStore.Certificates.Find(
+        [System.Security.Cryptography.X509Certificates.X509FindType]::FindByThumbprint,
+        $certificate.Thumbprint,
+        $false
+      )
+      if ($existing.Count -eq 0) {
+        # Somente a parte pública vai para a raiz; a chave privada permanece em My.
+        $publicCertificate = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 -ArgumentList (,$certificate.RawData)
+        $rootStore.Add($publicCertificate)
+      }
+    }
+    finally {
+      $rootStore.Close()
+    }
+  }
+
   $config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
   $windows = $config.bundle.windows
   if ($null -eq $windows) {

@@ -27,23 +27,23 @@ A validação automatizada está registrada em [docs/validation/etapa-4](docs/va
 - O script `apps/desktop/scripts/prepare-bundle.mjs` compila a CLI release e a copia para `resources/cli/vibe-coding-auditor-cli.exe` antes do build Tauri. O destino final no instalador é `%LOCALAPPDATA%\Vibe Coding Auditor\resources\cli\vibe-coding-auditor-cli.exe`.
 - A desktop usa por padrão `%APPDATA%\com.vibecodingauditor.desktop\auditor.db`; o campo “Banco de histórico” permite escolher outro caminho. A CLI isolada continua usando `data/auditor.db` e aceita `--database`.
 - A extensão procura a CLI em: `vibeCodingAuditor.cliPath`, `PATH`, diretórios de desenvolvimento conhecidos e a CLI instalada pelo NSIS. Nenhuma varredura arbitrária é feita.
-- Tags `vX.Y.Z` disparam `.github/workflows/release.yml`, que exige CI aprovado no commit da tag, valida as quatro versões dos manifestos e publica instalador, `.sig`, `latest.json`, ZIP da CLI, `.vsix`, `SHA256SUMS.txt` e notas. Tags com sufixo `-rc.N`, como `v0.6.0-rc.2`, são publicadas como pré-release; `v0.6.0` dependerá de nova decisão. A release exige os segredos `WINDOWS_CERTIFICATE` (PFX em Base64), `WINDOWS_CERTIFICATE_PASSWORD` e `TAURI_SIGNING_PRIVATE_KEY` (com `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` opcional); o workflow assina o instalador e o manifesto e falha se os segredos obrigatórios estiverem ausentes. Builds locais permanecem sem assinatura de código.
+- Tags `vX.Y.Z` disparam `.github/workflows/release.yml`, que exige CI aprovado no commit da tag, valida as quatro versões dos manifestos e publica instalador, `.sig`, `latest.json`, ZIP da CLI, `.vsix`, `SHA256SUMS.txt` e notas. Tags com sufixo `-rc.N`, como `v0.6.0-rc.2`, são publicadas como pré-release; `v0.6.0` dependerá de nova decisão. A release exige os segredos `WINDOWS_CERTIFICATE` (PFX autoassinado em Base64), `WINDOWS_CERTIFICATE_PASSWORD` e `TAURI_SIGNING_PRIVATE_KEY` (com `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` opcional); o workflow assina o instalador e o manifesto e falha se os segredos obrigatórios estiverem ausentes. Builds locais permanecem sem assinatura de código.
 - O atualizador é manual: o botão “Verificar atualizações” consulta um `latest.json` assinado, publicado na release da versão corrente. Download e instalação só começam após confirmação explícita; no Windows o aplicativo é fechado pelo instalador e precisa ser aberto manualmente. Nenhuma verificação automática em segundo plano é feita.
 - Na desinstalação, os dados do aplicativo e os `auditor.toml` das raízes registradas pelo aplicativo só são removidos após confirmação explícita; uma raiz não registrada nunca é procurada no disco. Em `/S`, use `/DELETEAPPDATA` como confirmação não interativa.
 
 ### Certificado de assinatura Windows
 
-Para que o workflow publique um instalador assinado, obtenha um certificado **Code Signing** de uma autoridade certificadora confiável no Windows. Um certificado **OV** pode ser exportado para PFX e usado nos segredos do repositório; um certificado **EV** costuma melhorar a reputação no SmartScreen, mas exige chave em token/HSM e, em runners hospedados pelo GitHub, normalmente requer um serviço de assinatura ou self-hosted runner.
+Por decisão `E7.6`, o projeto não compra certificado. O workflow usa um certificado **autoassinado de Code Signing**, gerado localmente com ferramentas do Windows, com senha aleatória e chave privada guardada somente nos segredos `WINDOWS_CERTIFICATE` e `WINDOWS_CERTIFICATE_PASSWORD`. O certificado é importado apenas no runner; `scripts/import-windows-certificate.ps1` o coloca na raiz do usuário do runner para que `Get-AuthenticodeSignature` valide a cadeia durante o build. Nenhum `.pfx`, senha ou chave privada entra no repositório.
 
-No computador onde o certificado foi emitido/importado, exporte a chave privada com senha para um `.pfx` e cadastre os segredos sem versionar o arquivo:
+**Limitação importante:** a cadeia é confiável somente no runner. Em máquinas de usuários, o Windows não conhece essa raiz: o instalador pode exibir **“Publicador desconhecido”** e o SmartScreen. A assinatura prova que o artefato não foi alterado desde o build, mas não prova identidade pública. Para confiança pública gratuita, a alternativa é o SignPath Foundation para projetos open source, que exige candidatura e aprovação externa.
+
+Para rotacionar a credencial, gere um novo PFX autoassinado e repita os comandos abaixo fora do repositório:
 
 ```powershell
 $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes('caminho\cert.pfx'))
 gh secret set WINDOWS_CERTIFICATE --body $b64
 gh secret set WINDOWS_CERTIFICATE_PASSWORD --body 'senha-do-pfx'
 ```
-
-O workflow importa o PFX apenas no runner, preenche os campos de assinatura do Tauri e verifica `Get-AuthenticodeSignature` antes de publicar. Nenhum `.pfx`, senha ou chave privada entra no repositório; builds locais permanecem sem assinatura de código.
 
 ### Instalação e solução de problemas
 
@@ -54,7 +54,7 @@ O workflow importa o PFX apenas no runner, preenche os campos de assinatura do T
 
 | Sintoma | Ação |
 |---|---|
-| SmartScreen avisa que o publicador é desconhecido | Um certificado recém-usado ainda pode não ter reputação; confirme o assinador nas propriedades do arquivo e o hash em `SHA256SUMS.txt`. |
+| SmartScreen avisa que o publicador é desconhecido | Esperado com a assinatura autoassinada da decisão `E7.6`: o Windows não confia na raiz do projeto. Confira a assinatura nas propriedades do arquivo e, sobretudo, o hash em `SHA256SUMS.txt`. |
 | “Verificar atualizações” informa falha de rede ou manifesto ausente | O manifesto é publicado junto com a release da versão instalada. Confira se `latest.json` existe nessa tag; builds locais não publicam manifesto. |
 | A extensão não encontra a CLI | Configure `vibeCodingAuditor.cliPath`; não é feita varredura recursiva nem alteração do `PATH`. |
 | A desktop não encontra o histórico esperado | Confira o campo “Banco de histórico”; o padrão é `%APPDATA%\com.vibecodingauditor.desktop\auditor.db`, diferente da CLI isolada. |

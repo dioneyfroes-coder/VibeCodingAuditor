@@ -42,25 +42,24 @@ O E2E desktop da candidata instalada foi executado com o binário em `%LOCALAPPD
 
 ## Documentação
 
-- `README.md`: distribuição, segredos, atualizador manual, limpeza no desinstalar e orientação para obter o certificado Windows.
+- `README.md`: distribuição, segredos, atualizador manual, limpeza no desinstalar e limitações da assinatura autoassinada.
 - `CHANGELOG.md`: entrada da pré-release `0.6.0-rc.2`, ainda sem publicação oficial.
-- `docs/DECISIONS.md`: decisão `E7.5` de fechamento sem tag.
+- `docs/DECISIONS.md`: decisões `E7.5` de fechamento sem tag e `E7.6` de assinatura autoassinada gratuita.
 - `docs/ROADMAP.md`: Etapa 7 marcada como concluída com as ressalvas abaixo.
 
 ## Estado da release
 
-A candidata `0.6.0-rc.2` está pronta no código e validada localmente, mas **não foi publicada**. A criação da tag depende de:
+A candidata `0.6.0-rc.2` está pronta no código e validada localmente, mas **não foi publicada**. A decisão `E7.6` configurou uma credencial autoassinada gratuita nos segredos `WINDOWS_CERTIFICATE` e `WINDOWS_CERTIFICATE_PASSWORD`, sem compra de certificado. A criação da tag depende de:
 
-1. certificado de assinatura de código Windows válido configurado nos segredos `WINDOWS_CERTIFICATE` e `WINDOWS_CERTIFICATE_PASSWORD`;
-2. CI do commit correspondente aprovado;
-3. workflow de release gerando instalador assinado, `.sig` e `latest.json`;
-4. tag `v0.6.0-rc.2` publicada como pré-release.
+1. CI do commit correspondente aprovado;
+2. workflow de release gerando instalador assinado, `.sig` e `latest.json`;
+3. tag `v0.6.0-rc.2` publicada como pré-release.
 
-Até que esses itens ocorram, builds locais continuam sem assinatura de código e não devem ser distribuídos como release oficial.
+Até que esses itens ocorram, builds locais continuam sem assinatura de código e não devem ser distribuídos como release oficial. A cadeia autoassinada é válida apenas no runner; usuários finais podem ver “Publicador desconhecido”.
 
 ## Limitações remanescentes
 
-- Assinatura Authenticode real no GitHub Actions e download/confirmação do atualizador contra `latest.json` publicado não foram exercitados.
+- Assinatura Authenticode real no GitHub Actions e download/confirmação do atualizador contra `latest.json` publicado não foram exercitados; a credencial autoassinada não estabelece publicador confiável no Windows do usuário (`E7.6`).
 - O repaint claro inicial da janela não foi eliminado neste host; a decisão `E7.1` manteve `backgroundColor` e o seletor nativo ancorado, mas a inspeção visual final da candidata instalada continua pendente.
 - Diálogo interativo do desinstalador não foi automatizado; a validação cobriu os caminhos silenciosos no instalador real (`E7.2`).
 - Somente Windows 11 x64 local foi validado; host limpo, VM, Docker, Linux e matriz multiplataforma permanecem fora de escopo (`E6.9`).

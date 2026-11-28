@@ -145,6 +145,9 @@ jobs:
             throw "Assinatura inválida: $($signature.Status) - $($signature.StatusMessage)"
           }
           Write-Host "Instalador assinado por $($signature.SignerCertificate.Subject)"
+          if ($signature.SignerCertificate.Subject -eq $signature.SignerCertificate.Issuer) {
+            Write-Host 'Aviso: certificado autoassinado; a cadeia é válida apenas neste runner, não para usuários finais.'
+          }
 
       - name: Verificar artefato do atualizador
         shell: pwsh
@@ -216,8 +219,8 @@ jobs:
 
           ## Limitações conhecidas
 
-          - O instalador é assinado no CI com o certificado dos segredos WINDOWS_CERTIFICATE e WINDOWS_CERTIFICATE_PASSWORD; o workflow falha se os segredos não estiverem configurados. Builds locais continuam sem assinatura.
-          - Um certificado novo pode levar tempo para construir reputação no SmartScreen; confirme sempre o hash publicado em SHA256SUMS.txt.
+          - O instalador é assinado no CI com um certificado autoassinado gerado pelo projeto e guardado nos segredos WINDOWS_CERTIFICATE e WINDOWS_CERTIFICATE_PASSWORD; builds locais continuam sem assinatura de código.
+          - A assinatura autoassinada prova integridade do artefato, mas não é uma cadeia confiável para o Windows. O instalador pode exibir "Publicador desconhecido" e o SmartScreen; confirme sempre o hash publicado em SHA256SUMS.txt.
           - A validação em VM limpa e em matriz multiplataforma ainda depende de checklist manual; a desinstalação com confirmação é validada localmente.
           - Alertas de dependências dev-only permanecem documentados; as dependências de produção passam no gate npm audit --omit=dev.
           - A descoberta continua somente leitura e nunca cria auditor.toml sem confirmação explícita.

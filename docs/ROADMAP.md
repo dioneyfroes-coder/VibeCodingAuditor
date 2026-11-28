@@ -17,7 +17,7 @@ Estado consolidado das Etapas 0–10 e dos trabalhos posteriores. Decisões e es
 | 10 | Expandir linguagens e recursos | Concluída em 25/11/2026; extensões adicionais nesta rodada: TypeScript/JavaScript e Python no núcleo. Demais opções avaliadas e diferidas |
 | 4 (nova fase) | Descoberta automática e Architecture Builder | Concluída em 27/11/2026 — descoberta, Builder, consistência, validação automatizada e validação manual desktop/VS Code confirmadas; ressalvas e UX registrados |
 | 5 (nova fase) | Suíte de testes E2E dedicada | Concluída em 27/11/2026 — CLI, extensão, desktop e CI Windows verdes no run `46067832029` |
-| 6 (nova fase) | Amadurecimento arquitetural e distribuição | Em andamento — 6.0 baseline registrado em `docs/validation/etapa-6/baseline.md`; 6.1 documentação coerente, 6.2 descoberta multi-ecossistema e 6.3 resolução determinística concluídas em 27/11/2026; 6.4.0 proposta aprovada e 6.4.1 contrato v3 implementado em 27/11/2026; 6.5 autoauditoria multi-stack e 6.6 segurança/CI concluídas em 28/11/2026; 6.7–6.8 planejadas |
+| 6 (nova fase) | Amadurecimento arquitetural e distribuição | Em andamento — 6.0 baseline registrado em `docs/validation/etapa-6/baseline.md`; 6.1 documentação coerente, 6.2 descoberta multi-ecossistema e 6.3 resolução determinística concluídas em 27/11/2026; 6.4.0 proposta aprovada e 6.4.1 contrato v3 implementado em 27/11/2026; 6.5 autoauditoria multi-stack e 6.6 segurança/CI concluídas e publicadas em 28/11/2026; 6.7.0 aprovada, 6.7.1 bundle NSIS/CLI e 6.7.2 release por tag implementados e validados localmente em 28/11/2026, com checklist de instalação limpa parcial; 6.8 pendente |
 
 Etapa 2 (confiabilidade do motor): concluída em 26/11/2026 — itens 2.1 a 2.8 verificados localmente no Windows e cobertos pelo workflow de CI, cuja primeira execução remota (`CI Windows` #1, commit `7a07286`) terminou com sucesso.
 
@@ -414,7 +414,7 @@ Ordem e critérios vêm de `RELATORIO_ETAPA_1_E_PLANO_ETAPA_2.md`, seção 8. Um
 - [x] Build TypeScript/React e testes da extensão passaram
 - [x] README, roadmap e decisões refletem somente o que foi efetivamente validado
 
-A cobertura estruturada e o resumo de motivos passaram a ser gravados em tabelas próprias na Etapa 3.6 (schema SQLite v2), sem exemplos de caminho; a limitação textual continua sendo persistida. Isso havia sido reavaliado no item 2.7 e mantido fora de escopo até o usuário confirmar, em 26/11/2026, que comparar cobertura entre execuções históricas é requisito real. A validação do desktop foi feita por tipos, build e testes dos helpers, além da inspeção visual confirmada em `E3.10`. Também não há fixture com symlink, permissão negada ou FIFO reais: esses motivos são exercitados com inventário em memória no construtor real do relatório. O empacotamento de instaladores continua desativado e o workflow não executa `tauri build`. A primeira execução do workflow no GitHub Actions foi observada em 26/11/2026: `CI Windows` #1, commit `7a07286`, `status: completed`, `conclusion: success`, com todas as etapas do job `verify` aprovadas em `windows-latest`.
+A cobertura estruturada e o resumo de motivos passaram a ser gravados em tabelas próprias na Etapa 3.6 (schema SQLite v2), sem exemplos de caminho; a limitação textual continua sendo persistida. Isso havia sido reavaliado no item 2.7 e mantido fora de escopo até o usuário confirmar, em 26/11/2026, que comparar cobertura entre execuções históricas é requisito real. A validação do desktop foi feita por tipos, build e testes dos helpers, além da inspeção visual confirmada em `E3.10`. Também não há fixture com symlink, permissão negada ou FIFO reais: esses motivos são exercitados com inventário em memória no construtor real do relatório. Naquele ponto, o empacotamento de instaladores estava desativado e o workflow não executava `tauri build`; a situação foi alterada na Etapa 6.7. A primeira execução do workflow no GitHub Actions foi observada em 26/11/2026: `CI Windows` #1, commit `7a07286`, `status: completed`, `conclusion: success`, com todas as etapas do job `verify` aprovadas em `windows-latest`.
 
 ## Etapa 3 — Validação arquitetural (concluída em 26/11/2026; subetapas 3.0 a 3.7 concluídas)
 
@@ -784,9 +784,19 @@ Nova fase iniciada em 26/11/2026 a partir de `PLANO_ETAPA_4_DESCOBERTA_E_ARCHITE
 - [x] Relatório versionado em `docs/validation/etapa-6/seguranca-ci.md` com comandos exatos, classificação individual, decisões e limitações.
 - [x] Limitações explícitas: os 27 alertas de desenvolvimento permanecem; correções disponíveis são majors/downgrades sem baseline; validação local usou Node `24.19.0`, então a execução com `24.22.3` depende do CI remoto; não houve E2E desktop nesta subetapa.
 
-#### Subetapas seguintes — planejadas, não iniciadas
+#### Etapa 6.7 — Empacotamento e estratégia de instalação — Implementada localmente em 28/11/2026
 
-- [ ] 6.7 — Empacotamento e estratégia de instalação.
-- [ ] 6.8 — Fechamento, documentação e release candidata.
+- [x] Decisão aprovada: NSIS por usuário atual, CLI no instalador e em ZIP separado, banco da desktop em `%APPDATA%`, candidato determinístico da extensão em `%LOCALAPPDATA%`, release por tag com checksums e assinatura diferida.
+- [x] `tauri.conf.json` ativou NSIS com metadados, ícone, idiomas e recurso da CLI; `bundle:prepare` compila e copia a CLI release; `default_database` devolve o diretório de dados do aplicativo com teste unitário.
+- [x] `cliPath.ts` localiza a CLI instalada sem varredura arbitrária; `vibeCodingAuditor.cliPath` continua configurável pela interface do VS Code.
+- [x] `ci.yml` valida versões e compila sem instalador; `release.yml` publica por tag `vX.Y.Z` após preflight de CI/E2E, com instalador, ZIP da CLI, `.vsix`, `SHA256SUMS.txt` e notas.
+- [x] Instalação silenciosa isolada gerou `auditor-desktop.exe`, `uninstall.exe` e `resources/cli/vibe-coding-auditor-cli.exe`; a CLI instalada respondeu `--version`, `--help`, auditoria de conformidade e descoberta. A desinstalação preservou marcador em `%APPDATA%`.
+- [x] Verificação: `cargo fmt --all --check` = `0`; `cargo check --workspace --all-targets` = `0`; `cargo test --workspace` = `0` (328 testes); `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings` = `0`; `node scripts/check-version.mjs` = `0`; `node --test tests/version.test.mjs` = `0` (3); `node --test tests/e2e/cli/cli.e2e.test.mjs` = `0` (10); `npm --prefix apps/desktop test` = `0` (43); `npm --prefix apps/desktop run build` = `0`; `npm --prefix apps/desktop run test:e2e` = `0` (5, WebView2 `158.0.4370.45`); `npm --prefix extensions/vscode test` = `0` (21); `npm --prefix extensions/vscode run test:e2e` = `0` (VS Code `1.146.0`); `npm --prefix extensions/vscode run package` = `0`; YAML dos dois workflows = `0`; `npm --prefix apps/desktop run tauri -- build` = `0`; `git diff --check` = `0`.
+- [x] Relatório em `docs/validation/etapa-6/distribuicao.md` e decisão `E6.7` em `docs/DECISIONS.md`.
+- [ ] Pendências da Etapa 6.8: VM limpa sem repositório/Rust/Node, fluxo manual do desktop instalado, Builder com diff confirmado, extensão com CLI instalada em host limpo, persistência após reinício, atualização entre versões, remoção explícita de dados e execução remota do workflow de release por tag.
+
+#### Etapa 6.8 — planejada, não iniciada
+
+- [ ] Fechamento, documentação final e release candidata.
 
 Esta seção será atualizada somente com evidência de testes e comportamentos realmente implementados.

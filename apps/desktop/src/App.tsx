@@ -1,6 +1,6 @@
 import { open } from '@tauri-apps/plugin-dialog';
 import { invoke } from '@tauri-apps/api/core';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import BuilderWizard from './BuilderWizard';
 import {
@@ -158,7 +158,7 @@ function nodePosition(index: number, total: number): { x: number; y: number } {
 
 export default function App() {
   const [projectPath, setProjectPath] = useState(INITIAL_VIEW.projectPath);
-  const [database, setDatabase] = useState('data/auditor.db');
+  const [database, setDatabase] = useState('');
   const [report, setReport] = useState<AuditReport | null>(INITIAL_VIEW.report);
   const [discoveryReport, setDiscoveryReport] = useState<DiscoveryReport | null>(
     INITIAL_VIEW.discoveryReport,
@@ -178,6 +178,24 @@ export default function App() {
   const [showAllObservations, setShowAllObservations] = useState(
     INITIAL_VIEW.showAllObservations,
   );
+
+  useEffect(() => {
+    let ativo = true;
+    invoke<string>('default_database')
+      .then((path) => {
+        if (ativo) {
+          setDatabase(path);
+        }
+      })
+      .catch(() => {
+        if (ativo) {
+          setDatabase('data/auditor.db');
+        }
+      });
+    return () => {
+      ativo = false;
+    };
+  }, []);
 
   const pushStatus = useCallback(
     (status: ActionStatus) => setStatuses((current) => [status, ...current].slice(0, 5)),
@@ -478,7 +496,8 @@ export default function App() {
               />
             </label>
             <p className="detail">
-              Caminho relativo ao diretório de execução do aplicativo. O contrato é somente leitura.
+              Por padrão, o histórico fica no diretório de dados do aplicativo e sobrevive a
+              atualizações. O contrato é somente leitura.
             </p>
           </details>
         </aside>

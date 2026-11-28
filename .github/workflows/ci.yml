@@ -47,6 +47,11 @@ jobs:
         working-directory: extensions/vscode
         run: npm audit --omit=dev
 
+      - name: Verificar consistência de versão
+        run: |
+          node scripts/check-version.mjs
+          node --test tests/version.test.mjs
+
       - name: Verificar formatação Rust
         run: cargo fmt --check
 
@@ -63,7 +68,6 @@ jobs:
         working-directory: apps/desktop
         run: npm test
 
-      # O bundle Tauri está desativado; o CI valida o frontend e o crate, não empacotamento.
       - name: Compilar frontend da desktop
         working-directory: apps/desktop
         run: npm run build
@@ -109,8 +113,8 @@ jobs:
       - name: Compilar CLI de release
         run: cargo build --release -p auditor-cli
 
-      - name: Compilar aplicativo desktop
-        run: npm --prefix apps/desktop run tauri build
+      - name: Compilar aplicativo desktop sem instalador
+        run: npm --prefix apps/desktop run tauri -- build --no-bundle
 
       - name: Cache do host VS Code
         uses: actions/cache@v6.1.0

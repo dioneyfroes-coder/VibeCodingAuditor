@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "tsc -p tsconfig.test.json && node --test tests/skipSummary.test.mjs tests/reportView.test.mjs tests/status.test.mjs tests/viewState.test.mjs tests/builderFlow.test.mjs tests/builderWizard.test.mjs",
     "test:e2e": "wdio run e2e/wdio.conf.mjs",
+    "bundle:prepare": "node scripts/prepare-bundle.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

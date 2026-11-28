@@ -6,7 +6,7 @@
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:5173",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "npm run build && npm run bundle:prepare",
     "frontendDist": "../dist"
   },
   "app": {
@@ -23,6 +23,21 @@
     }
   },
   "bundle": {
-    "active": false
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "Vibe Coding Auditor",
+    "shortDescription": "Auditoria local de arquitetura de projetos",
+    "longDescription": "Compara a arquitetura pretendida em auditor.toml com a arquitetura implementada, com descoberta somente leitura quando o contrato esta ausente.",
+    "category": "DeveloperTool",
+    "icon": ["icons/icon.ico"],
+    "resources": {
+      "resources/cli/vibe-coding-auditor-cli.exe": "resources/cli/vibe-coding-auditor-cli.exe"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["PortugueseBR", "English"]
+      }
+    }
   }
 }

@@ -6,7 +6,7 @@
 
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use auditor_core::analysis::{self, Analysis};
 use auditor_core::audit::{self, DiscoveryReport, ProjectRun};
@@ -18,6 +18,22 @@ use auditor_core::contract::{self, load_contract};
 use auditor_core::discovery::discover;
 use auditor_core::history::{History, RunSummary};
 use auditor_core::report::AuditReport;
+use tauri::Manager;
+
+/// Nome do banco dentro do diretório de dados fornecido por Tauri.
+fn database_in(app_data_dir: &Path) -> PathBuf {
+    app_data_dir.join("auditor.db")
+}
+
+/// Caminho padrão do histórico em uma instalação Tauri, fora da pasta do aplicativo.
+#[tauri::command]
+fn default_database(app: tauri::AppHandle) -> Result<String, String> {
+    let app_data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| error.to_string())?;
+    Ok(database_in(&app_data_dir).to_string_lossy().into_owned())
+}
 
 /// Executa a auditoria completa na raiz informada.
 #[tauri::command]
@@ -156,6 +172,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            default_database,
             audit_project,
             analyze_project,
             read_contract,
@@ -186,6 +203,12 @@ mod tests {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../../tests/fixtures/projects")
             .join(name)
+    }
+
+    #[test]
+    fn database_is_kept_inside_the_application_data_directory() {
+        let app_data = PathBuf::from("app-data").join("com.vibecodingauditor.desktop");
+        assert_eq!(database_in(&app_data), app_data.join("auditor.db"));
     }
 
     #[test]

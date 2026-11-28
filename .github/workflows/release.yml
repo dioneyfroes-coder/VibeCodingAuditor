@@ -1,0 +1,175 @@
+name: Release Windows
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: Preflight da tag
+    runs-on: windows-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout da tag
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Configurar Node 24.22.3
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24.22.3'
+
+      - name: Validar versão dos manifestos e da tag
+        id: version
+        shell: pwsh
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $version = (node scripts/check-version.mjs).Trim()
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao ler as versões dos manifestos' }
+          if ($tag -ne "v$version") {
+            throw "Tag $tag não corresponde à versão $version dos manifestos"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Exigir CI Windows aprovado no commit da tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $sha = (git rev-parse HEAD).Trim()
+          $lines = gh api --paginate --jq '.check_runs[] | {name, status, conclusion}' "repos/$env:GITHUB_REPOSITORY/commits/$sha/check-runs"
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao consultar check-runs do commit' }
+          $checks = @($lines | ForEach-Object { $_ | ConvertFrom-Json })
+          foreach ($name in @('verify', 'E2E Windows')) {
+            $match = $checks |
+              Where-Object { $_.name -eq $name -and $_.status -eq 'completed' } |
+              Select-Object -First 1
+            if (-not $match -or $match.conclusion -ne 'success') {
+              throw "CI obrigatório ausente ou falho: $name"
+            }
+          }
+
+  build:
+    name: Construir e publicar artefatos
+    needs: preflight
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.preflight.outputs.version }}
+    steps:
+      - name: Checkout da tag
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Fixar Rust 1.98.1
+        run: |
+          rustup toolchain install 1.98.1 --profile minimal
+          rustup override set 1.98.1
+
+      - name: Configurar Node 24.22.3
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24.22.3'
+          cache: npm
+          cache-dependency-path: |
+            apps/desktop/package-lock.json
+            extensions/vscode/package-lock.json
+
+      - name: Instalar dependências da desktop
+        working-directory: apps/desktop
+        run: npm ci
+
+      - name: Instalar dependências da extensão
+        working-directory: extensions/vscode
+        run: npm ci
+
+      - name: Compilar instalador NSIS e CLI incluída
+        run: npm --prefix apps/desktop run tauri -- build
+
+      - name: Empacotar CLI separada
+        shell: pwsh
+        run: |
+          Compress-Archive -Force `
+            -Path 'target/release/vibe-coding-auditor-cli.exe' `
+            -DestinationPath "vibe-coding-auditor-cli-$env:VERSION-windows-x64.zip"
+
+      - name: Empacotar extensão VS Code
+        run: npm --prefix extensions/vscode run package
+
+      - name: Reunir artefatos com checksums e notas
+        shell: pwsh
+        run: |
+          $staging = Join-Path $env:RUNNER_TEMP 'vca-release'
+          New-Item -ItemType Directory -Force -Path $staging | Out-Null
+
+          $installer = Get-ChildItem 'target/release/bundle/nsis' -Filter '*-setup.exe' -File |
+            Select-Object -First 1
+          if (-not $installer) { throw 'Instalador NSIS não encontrado' }
+          Copy-Item $installer.FullName $staging
+
+          $vsix = Get-ChildItem 'extensions/vscode' -Filter '*.vsix' -File | Select-Object -First 1
+          if (-not $vsix) { throw 'VSIX não encontrado' }
+          Copy-Item $vsix.FullName $staging
+
+          $cliZip = Get-ChildItem . -Filter "vibe-coding-auditor-cli-$env:VERSION-windows-x64.zip" -File |
+            Select-Object -First 1
+          if (-not $cliZip) { throw 'ZIP da CLI não encontrado' }
+          Copy-Item $cliZip.FullName $staging
+
+          $assets = Get-ChildItem $staging -File
+          $hashes = $assets | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "{0}  {1}" -f $hash, $_.Name
+          }
+          Set-Content -Path (Join-Path $staging 'SHA256SUMS.txt') -Value $hashes -Encoding ascii
+
+          $notes = @"
+          # Vibe Coding Auditor $env:VERSION
+
+          ## Instalação
+
+          - Execute o instalador NSIS com sufixo -setup.exe; a instalação é por usuário atual e não exige administrador.
+          - O banco de histórico fica em %APPDATA%\com.vibecodingauditor.desktop\auditor.db e é preservado em atualizações.
+          - A CLI incluída fica em %LOCALAPPDATA%\Vibe Coding Auditor\resources\cli\. Para usá-la fora do instalador, extraia o ZIP separado.
+          - Instale a extensão pelo arquivo .vsix e configure vibeCodingAuditor.cliPath pelas Configurações do VS Code quando a detecção automática não encontrar a CLI.
+
+          ## Mudanças
+
+          - Empacotamento Windows com NSIS, CLI incluída e artefatos publicados por tag versionada.
+
+          ## Limitações conhecidas
+
+          - O instalador não é assinado digitalmente; o Windows pode exibir aviso do SmartScreen.
+          - A validação em VM limpa, atualização e desinstalação ainda depende de checklist manual.
+          - Alertas de dependências dev-only permanecem documentados; as dependências de produção passam no gate npm audit --omit=dev.
+          - A descoberta continua somente leitura e nunca cria auditor.toml sem confirmação explícita.
+          "@
+          Set-Content -Path (Join-Path $staging 'release-notes.md') -Value $notes -Encoding utf8
+
+      - name: Criar release com checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $staging = Join-Path $env:RUNNER_TEMP 'vca-release'
+          $assets = @(
+            (Get-ChildItem $staging -Filter '*-setup.exe' -File).FullName
+            (Get-ChildItem $staging -Filter 'vibe-coding-auditor-cli-*-windows-x64.zip' -File).FullName
+            (Get-ChildItem $staging -Filter '*.vsix' -File).FullName
+            (Get-ChildItem $staging -Filter 'SHA256SUMS.txt' -File).FullName
+          ) | Where-Object { $_ }
+          if ($assets.Count -ne 4) { throw "Artefatos de release incompletos: $($assets.Count)" }
+          gh release create '${{ github.ref_name }}' $assets `
+            --title "Vibe Coding Auditor $env:VERSION" `
+            --notes-file (Join-Path $staging 'release-notes.md')
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao publicar a release' }

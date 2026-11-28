@@ -6,6 +6,7 @@
 import { join, resolve } from 'node:path';
 
 export const DEFAULT_CLI_NAME = 'vibe-coding-auditor-cli';
+const INSTALLED_APP_FOLDER = 'Vibe Coding Auditor';
 
 /// Caminhos tentados na ordem, do mais específico para o `PATH`.
 export function cliCandidates(
@@ -13,6 +14,7 @@ export function cliCandidates(
   root: string,
   extensionPath: string,
   platform: NodeJS.Platform,
+  localAppData: string | null = process.env.LOCALAPPDATA ?? null,
 ): string[] {
   const chosen = configured?.trim() || DEFAULT_CLI_NAME;
   if (chosen !== DEFAULT_CLI_NAME) {
@@ -25,10 +27,24 @@ export function cliCandidates(
     join(base, 'target', 'debug', executable),
   ];
 
+  const installed =
+    platform === 'win32' && localAppData
+      ? [
+          join(
+            localAppData,
+            INSTALLED_APP_FOLDER,
+            'resources',
+            'cli',
+            executable,
+          ),
+        ]
+      : [];
+
   return [
     ...fromBase(root),
     ...fromBase(resolve(extensionPath, '..', '..')),
     ...fromBase(resolve(extensionPath, '..', '..', '..')),
+    ...installed,
     DEFAULT_CLI_NAME,
   ];
 }

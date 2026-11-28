@@ -5,8 +5,8 @@
 **Projeto:** Vibe Coding Auditor\
 **Branch de referência:** `main`\
 **Data da referência:** 27/11/2026\
-**Atualização de status:** 28/11/2026 — Etapas 6.0 a 6.5 concluídas e publicadas em `main` (`ece58fe`, `426e125`, `5087fc4`, `8499680`, `072b948`, `61df914`); Etapa 6.6 concluída e pronta para publicação; 6.7–6.8 pendentes\
-**Status deste documento:** plano em execução; subetapas 6.0–6.6 implementadas, aprovadas e verificadas; continue a partir da Etapa 6.7
+**Atualização de status:** 28/11/2026 — Etapas 6.0 a 6.5 concluídas e publicadas em `main` (`ece58fe`, `426e125`, `5087fc4`, `8499680`, `072b948`, `61df914`); Etapa 6.6 publicada em `475b481`; Etapa 6.7.0 aprovada e 6.7.1–6.7.2 implementadas e validadas localmente; checklist de instalação limpa 6.7.3 parcial; 6.8 pendente\
+**Status deste documento:** plano em execução; continue a partir da Etapa 6.8, sem promover a Etapa 6 a concluída antes da validação em VM limpa
 **Público-alvo:** OpenCode e desenvolvedor responsável pelo projeto
 
 > As seções 2.1 e 2.2 descrevem o estado de referência de 27/11/2026, antes das alterações. Os itens que foram superados estão registrados como concluídos nas seções 5 e no `docs/ROADMAP.md`; as limitações ainda vigentes permanecem explícitas.
@@ -438,58 +438,55 @@ Incluir no plano de autoauditoria:
 
 Antes de alterar `tauri.conf.json`, decidir e registrar:
 
-- [ ] Qual formato Windows será suportado inicialmente: NSIS, MSI ou ambos.
-- [ ] Se a CLI será instalada junto da aplicação desktop, distribuída separadamente ou disponibilizada por opção do instalador.
-- [ ] Como a extensão VS Code localizará a CLI numa instalação normal, fora do repositório.
-- [ ] Como o usuário poderá configurar `vibeCodingAuditor.cliPath` sem editar arquivos manualmente.
-- [ ] Onde o SQLite ficará armazenado em instalação normal (diretório de dados do usuário), evitando depender do diretório de trabalho atual ou de uma pasta protegida.
-- [ ] Como atualizações preservarão o banco e os contratos dos projetos.
-- [ ] Como desinstalação tratará dados do usuário; não apagar histórico sem consentimento explícito.
-- [ ] Se assinatura de código será requisito já na primeira release ou ficará documentada para fase posterior.
+- [x] Formato inicial: apenas NSIS, com `installMode: currentUser`; MSI foi rejeitado por não trazer benefício imediato.
+- [x] CLI incluída no instalador em `resources/cli/` e também publicada como ZIP separado; não há opção de instalação nem alteração do `PATH`.
+- [x] A extensão consulta somente `%LOCALAPPDATA%\Vibe Coding Auditor\resources\cli\`, além dos caminhos já conhecidos de desenvolvimento e do `PATH`.
+- [x] `vibeCodingAuditor.cliPath` continua configurável pela interface de Configurações do VS Code; nenhum arquivo precisa ser editado manualmente.
+- [x] SQLite da desktop em `%APPDATA%\com.vibecodingauditor.desktop\auditor.db`, devolvido pelo comando Tauri `default_database`; a CLI isolada mantém `data/auditor.db` e `--database`.
+- [x] Sem atualizador automático: uma nova versão é instalada sobre a anterior; o banco em `%APPDATA%` e os contratos dos projetos auditados não são apagados.
+- [x] A desinstalação padrão preserva dados do usuário; a remoção depende de opção explícita do desinstalador. Isso foi verificado com marcador em `%APPDATA%`.
+- [x] Assinatura de código não é requisito da primeira release; a limitação do SmartScreen fica nas notas e no README.
 
 ### 6.7.1 — Preparar bundle Tauri
 
-- [ ] Rever `apps/desktop/src-tauri/tauri.conf.json`; hoje `bundle.active` está desativado.
-- [ ] Definir `bundle.targets`, metadados de produto, ícones, identificador, versão e instalador.
-- [ ] Garantir que a CSP atual continue restritiva e que empacotamento não introduza permissões desnecessárias.
-- [ ] Decidir como a CLI será incluída, localizada e atualizada sem procurar executáveis arbitrários.
-- [ ] Confirmar diretório de dados gravável para SQLite.
-- [ ] Validar que o instalador não modifica projetos auditados nem cria `auditor.toml` automaticamente.
-- [ ] Criar testes/checagens para versão consistente entre `Cargo.toml`, `apps/desktop/package.json`, `tauri.conf.json` e `extensions/vscode/package.json`.
+- [x] `bundle.active = true` e `targets = ["nsis"]` em `apps/desktop/src-tauri/tauri.conf.json`.
+- [x] Metadados de produto, identificador, versão, ícone técnico e idiomas português (Brasil)/inglês definidos.
+- [x] CSP permanece restritiva; nenhum plugin ou permissão adicional foi adicionado.
+- [x] `apps/desktop/scripts/prepare-bundle.mjs` compila a CLI release e copia somente esse executável para `resources/cli/`; o destino no instalador foi conferido após instalação isolada.
+- [x] Comando `default_database` e helper `database_in` com teste unitário garantem caminho gravável fora da pasta do aplicativo.
+- [x] Instalação isolada não alterou projeto auditado nem criou `auditor.toml`; `audit` da CLI instalada passou em conformidade e descoberta.
+- [x] `scripts/check-version.mjs` e `tests/version.test.mjs` validam `Cargo.toml`, `tauri.conf.json` e os dois `package.json`; o CI passou a executar a checagem.
 
 ### 6.7.2 — Pipeline de release
 
-- [ ] Criar workflow separado de release, acionado por tag versionada (`vX.Y.Z`).
-- [ ] Exigir CI e E2E aprovados antes de publicar.
-- [ ] Gerar instalador Windows da aplicação desktop.
-- [ ] Gerar binário CLI release para Windows e pacote separado caso essa seja a estratégia escolhida.
-- [ ] Gerar `.vsix` da extensão.
-- [ ] Gerar checksums SHA-256 de todos os artefatos.
-- [ ] Publicar notas de release com mudanças, limitações conhecidas e instruções de instalação/atualização.
-- [ ] Não publicar artefato de build local como release oficial sem reproduzir a geração pelo workflow.
+- [x] `.github/workflows/release.yml` disparado por tags `vX.Y.Z`.
+- [x] Preflight valida a tag contra os quatro manifestos e exige `verify` e `E2E Windows` concluídos com sucesso no commit da tag.
+- [x] Build gera o instalador NSIS, o executável da CLI, o ZIP separado e o `.vsix`.
+- [x] `SHA256SUMS.txt` cobre instalador, ZIP da CLI e `.vsix`; as notas incluem instalação, atualização e limitações.
+- [x] Nenhum artefato de build local é promovido a release oficial: a publicação depende do workflow e da tag. O workflow ainda não foi exercitado em tag real (pendente para 6.8).
 
 ### 6.7.3 — Teste de instalação limpa
 
-- [ ] Instalar em ambiente Windows limpo ou VM sem o repositório clonado.
-- [ ] Abrir o desktop e selecionar um projeto sem contrato.
-- [ ] Executar descoberta e verificar ausência de violações de conformidade indevidas.
-- [ ] Criar `auditor.toml` pelo Builder, revisar diff e confirmar gravação.
-- [ ] Rodar auditoria de conformidade.
-- [ ] Instalar a extensão `.vsix` e confirmar a resolução da CLI instalada.
-- [ ] Abrir projeto sem contrato pela extensão e verificar canal de saída/status.
-- [ ] Abrir projeto com contrato e verificar diagnostics/Problems.
-- [ ] Reiniciar aplicação e verificar persistência do histórico.
-- [ ] Atualizar de uma versão anterior preservando histórico e configurações.
-- [ ] Desinstalar e comprovar que os dados do usuário só são removidos conforme escolha explícita.
+- [ ] Instalar em ambiente Windows limpo ou VM sem o repositório clonado — pendente para 6.8; a validação local foi instalação silenciosa em diretório isolado na máquina de desenvolvimento.
+- [ ] Abrir o desktop e selecionar um projeto sem contrato — pendente para 6.8.
+- [ ] Executar descoberta e verificar ausência de violações de conformidade indevidas — a CLI instalada foi validada nos fixtures, mas o fluxo desktop instalado permanece pendente.
+- [ ] Criar `auditor.toml` pelo Builder, revisar diff e confirmar gravação — pendente para 6.8.
+- [ ] Rodar auditoria de conformidade no desktop instalado — a CLI instalada passou no fixture `clean`.
+- [ ] Instalar a extensão `.vsix` e confirmar a resolução da CLI instalada — testes puros e E2E da extensão passaram; a resolução a partir da instalação NSIS em host limpo permanece pendente.
+- [ ] Abrir projeto sem contrato pela extensão e verificar canal de saída/status — pendente para 6.8.
+- [ ] Abrir projeto com contrato e verificar diagnostics/Problems — pendente para 6.8.
+- [ ] Reiniciar aplicação e verificar persistência do histórico — pendente para 6.8.
+- [ ] Atualizar de uma versão anterior preservando histórico e configurações — pendente para 6.8.
+- [x] Desinstalar e comprovar que os dados do usuário só são removidos conforme escolha explícita: o marcador em `%APPDATA%\com.vibecodingauditor.desktop` sobreviveu à desinstalação silenciosa.
 
 ### Critérios de aceite
 
-- [ ] Instalador Windows é gerado em workflow reproduzível.
-- [ ] Instalação limpa funciona sem repositório clonado e sem Rust/Node instalados.
-- [ ] A extensão encontra a CLI pelo mecanismo aprovado.
-- [ ] Desktop, CLI e extensão reportam a mesma versão compatível.
-- [ ] O banco fica em local gravável e sobrevive a atualização.
-- [ ] Artefatos publicados possuem checksum e notas de versão.
+- [ ] Instalador Windows é gerado em workflow reproduzível — workflow criado, mas ainda sem execução remota por tag.
+- [ ] Instalação limpa funciona sem repositório clonado e sem Rust/Node instalados — pendente para 6.8.
+- [x] A extensão encontra a CLI pelo mecanismo aprovado, com teste determinístico do candidato instalado.
+- [x] Desktop, CLI e extensão reportam a mesma versão compatível, com checagem automatizada dos quatro manifestos.
+- [x] O banco fica em local gravável; a sobrevivência a atualização ainda depende do checklist de 6.8.
+- [x] Artefatos de release possuem checksum e notas de versão no workflow; a publicação real depende de tag aprovada.
 
 ## Etapa 6.8 — Fechamento, documentação e release candidata
 

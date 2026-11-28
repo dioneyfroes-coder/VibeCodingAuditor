@@ -85,7 +85,7 @@ O ZIP da CLI e o `SHA256SUMS.txt` definitivos são produzidos pelo job `build` d
 ## 6. Limitações que permanecem
 
 - Instalação em VM ou host limpo sem repositório, Rust e Node não foi executada; a evidência disponível é instalação silenciosa em diretório isolado na máquina de desenvolvimento.
-- Fluxo manual do desktop instalado, criação de `auditor.toml` pelo Builder após diff confirmado, resolução da CLI pela extensão em host limpo e persistência do histórico após reinício permanecem no checklist manual.
+- O E2E automatizado já cobre o desktop instalado e a extensão instalada (seção 8), mas a inspeção visual/manual, a criação de `auditor.toml` pelo Builder após diff confirmado, a resolução da CLI em host limpo e a persistência do histórico após reinício permanecem no checklist manual.
 - Atualização entre versões e remoção explícita de dados pelo desinstalador não foram exercitadas; apenas a preservação padrão foi comprovada.
 - O instalador não é assinado e pode disparar SmartScreen. O ícone é técnico e substituível.
 - Node local é `24.19.0`; a versão fixada `24.22.3` foi exercitada no CI remoto. `gh auth status` local não está autenticado; as consultas remotas foram feitas com o token já armazenado pelo Git (`git credential fill`), e o workflow usa `GITHUB_TOKEN`.
@@ -114,6 +114,36 @@ Assets publicados e hashes conferidos do `SHA256SUMS.txt` baixado da release:
 
 O GitHub substitui espaços por pontos no nome do instalador ao publicar o asset; `SHA256SUMS.txt` registra o nome original com espaços. A conferência deve comparar o valor do hash, não exigir que o nome do arquivo baixado seja idêntico. O `gh release create` emitiu também o aviso não bloqueante `LICENSE, LICENSE.md, or LICENSE.txt not found`; a release foi criada com sucesso.
 
-## 8. Estado
+## 8. Validação E2E nos artefatos instalados
 
-Etapas 6.0 a 6.7 concluídas e publicadas. Etapa 6.8: documentação, verificações e publicação da primeira candidata concluídas. A Etapa 6 permanece em andamento até a validação manual em host limpo, o fluxo do desktop instalado e a aceitação da candidata. A próxima iteração, se houver correção, será `0.6.0-rc.2`; a estável será `0.6.0`.
+Executada em 28/11/2026 na máquina de desenvolvimento, depois da publicação da candidata. Nenhum arquivo versionado foi alterado por esta validação; configurações e logs ficaram em `%LOCALAPPDATA%\Temp\opencode\vca-e2e-installed`.
+
+### Desktop instalado
+
+| Item | Valor |
+|---|---|
+| Aplicação | `%TEMP%\vca-instalacao-teste\auditor-desktop.exe`, instalada pelo instalador `0.6.0-rc.1` |
+| Comando | `npx --no-install wdio run C:/Users/dratz/AppData/Local/Temp/opencode/vca-e2e-installed/wdio.conf.mjs`, com `TAURI_DRIVER_PATH` e `VCA_EDGEDRIVER_DIR` apontando para os drivers locais |
+| Resultado | código `0`; `Spec Files: 1 passed, 1 total`; `5 passing`; WebView2 `158.0.4370.45` |
+| Cenários | tema escuro sem resultados anteriores, descoberta sem contrato, limpeza ao trocar de projeto, auditoria com contrato, registro e consulta do histórico |
+
+A configuração temporária aponta a suíte WebdriverIO existente para o executável instalado. O banco usado pelo teste é temporário e criado pelo próprio spec.
+
+### Extensão VS Code instalada
+
+| Item | Valor |
+|---|---|
+| Instalação | `code.cmd --uninstall-extension dioneyfroes-coder.vibe-coding-auditor --force` e `code.cmd --install-extension extensions\vscode\vibe-coding-auditor-0.6.0-rc.1.vsix --force` |
+| Verificação | `code.cmd --list-extensions --show-versions` → `dioneyfroes-coder.vibe-coding-auditor@0.6.0-rc.1`, única versão registrada |
+| CLI usada | `%TEMP%\vca-instalacao-teste\resources\cli\vibe-coding-auditor-cli.exe`, incluída no instalador; `--version` → `vibe-coding-auditor-cli 0.6.0-rc.1` |
+| Comando | `node C:/Users/dratz/AppData/Local/Temp/opencode/vca-e2e-installed/run-installed-extension.mjs` |
+| Resultado | código `0`; host VS Code `1.146.0`; `Extension host ... exited with code: 0` |
+| Cenários | descoberta sem contrato com zero diagnósticos, conformidade com diagnósticos `dep.*`, “Abrir achado...”, “Ocultar diagnósticos” e erro explícito com CLI inexistente |
+
+O runner E2E resolve a fixture do contrato como `extension.extensionPath/../../tests/fixtures/...`, pressupondo o layout do repositório. Por isso os arquivos instalados no perfil foram copiados para `%LOCALAPPDATA%\Temp\opencode\vca-vsix-host\extensions\vscode`, com as fixtures ao lado, antes de executar o runner. `out/extension.js` do perfil e da cópia têm o mesmo SHA-256; a cópia existe apenas para satisfazer o layout do teste, não é uma versão diferente. Logs: `%LOCALAPPDATA%\Temp\opencode\vca-e2e-installed\desktop-run.log` e `extension-profile-run.log`.
+
+A primeira tentativa de instalação usou `extensions\...` em vez de `extensions\vscode\...` e falhou com `ENOENT` antes de qualquer instalação; a tentativa correta terminou com código `0`. A pasta órfã `dioneyfroes-coder.vibe-coding-auditor-0.1.0`, sem registro no `extensions.json`, foi removida do perfil. Nenhuma regra, contrato, dependência ou arquivo do repositório foi alterado.
+
+## 9. Estado
+
+Etapas 6.0 a 6.7 concluídas e publicadas. Etapa 6.8: documentação, verificações, publicação da primeira candidata e E2E nos artefatos instalados concluídos. A Etapa 6 permanece em andamento até a validação manual em host limpo, a inspeção visual dos fluxos do desktop instalado, o Builder após diff confirmado e a aceitação da candidata. A próxima iteração, se houver correção, será `0.6.0-rc.2`; a estável será `0.6.0`.

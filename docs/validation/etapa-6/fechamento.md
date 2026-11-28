@@ -85,7 +85,7 @@ O ZIP da CLI e o `SHA256SUMS.txt` definitivos são produzidos pelo job `build` d
 ## 6. Limitações que permanecem
 
 - Instalação em VM, Docker ou host limpo e versões Linux ficam fora de escopo (decisão `E6.9`); a evidência é a instalação silenciosa em diretório isolado e o E2E no Windows 11 local.
-- O E2E automatizado já cobre o desktop instalado e a extensão instalada (seção 8), mas a inspeção visual local, a criação de `auditor.toml` pelo Builder após diff confirmado e a persistência do histórico após reinício permanecem no checklist manual.
+- O E2E automatizado já cobre o desktop instalado e a extensão instalada (seção 8). Inspeção visual local, criação de `auditor.toml` pelo Builder após diff confirmado e persistência do histórico após reinício ficam registradas para fase posterior; não bloqueiam a Etapa 6 aceita em 28/11/2026.
 - Atualização entre versões e remoção explícita de dados pelo desinstalador não foram exercitadas; apenas a preservação padrão foi comprovada.
 - O instalador não é assinado e pode disparar SmartScreen. O ícone é técnico e substituível.
 - Node local é `24.19.0`; a versão fixada `24.22.3` foi exercitada no CI remoto. `gh auth status` local não está autenticado; as consultas remotas foram feitas com o token já armazenado pelo Git (`git credential fill`), e o workflow usa `GITHUB_TOKEN`.
@@ -148,4 +148,4 @@ A primeira tentativa de instalação usou `extensions\...` em vez de `extensions
 
 ## 9. Estado
 
-Etapas 6.0 a 6.7 concluídas e publicadas. Etapa 6.8: documentação, verificações, publicação da primeira candidata e E2E nos artefatos instalados concluídos. A Etapa 6 permanece em andamento até a inspeção visual local, o Builder após diff confirmado e a aceitação da candidata; host limpo, VM, Docker e versões Linux estão fora de escopo por decisão `E6.9`. A próxima iteração, se houver correção, será `0.6.0-rc.2`; a estável será `0.6.0`.
+Etapas 6.0 a 6.8 concluídas e publicadas. O usuário aceitou explicitamente a candidata `0.6.0-rc.1` em 28/11/2026, encerrando a Etapa 6 (decisão `E6.10`) sem criar a tag estável. Host limpo, VM, Docker e versões Linux permanecem fora de escopo por decisão `E6.9`. Inspeção visual local, Builder após diff confirmado, persistência após reinício, atualização entre versões e remoção explícita de dados ficam registradas como limitações para fase posterior, não como bloqueio desta etapa. Se houver correção, a próxima candidata será `0.6.0-rc.2`; a estável `0.6.0` depende de nova decisão e tag.

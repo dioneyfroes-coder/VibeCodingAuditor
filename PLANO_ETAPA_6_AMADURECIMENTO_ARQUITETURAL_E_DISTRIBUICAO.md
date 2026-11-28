@@ -5,8 +5,8 @@
 **Projeto:** Vibe Coding Auditor\
 **Branch de referência:** `main`\
 **Data da referência:** 27/11/2026\
-**Atualização de status:** 28/11/2026 — Etapas 6.0 a 6.7 concluídas e publicadas; Etapa 6.8 com documentação, CI corrigido, release `0.6.0-rc.1` e E2E nos artefatos instalados concluídos; instalação limpa, VM, Docker e Linux fora de escopo por decisão `E6.9`; aceitação da candidata pendente\
-**Status deste documento:** plano em execução; continue a partir da aceitação da candidata, sem promover a Etapa 6 a concluída antes dos critérios locais em Windows 11 e da aceitação explícita (decisão `E6.9`)
+**Atualização de status:** 28/11/2026 — Etapa 6 concluída: 6.0 a 6.8 implementadas, publicadas e validadas; candidata `0.6.0-rc.1` aceita pelo usuário (`E6.10`); instalação limpa, VM, Docker e Linux fora de escopo por decisão `E6.9`\
+**Status deste documento:** plano concluído; pendências locais remanescentes ficam registradas como limitações para fase posterior, sem bloquear a Etapa 6
 **Público-alvo:** OpenCode e desenvolvedor responsável pelo projeto
 
 > As seções 2.1 e 2.2 descrevem o estado de referência de 27/11/2026, antes das alterações. Os itens que foram superados estão registrados como concluídos nas seções 5 e no `docs/ROADMAP.md`; as limitações ainda vigentes permanecem explícitas.
@@ -502,7 +502,7 @@ Antes de alterar `tauri.conf.json`, decidir e registrar:
 - [x] Criar relatório final `docs/validation/etapa-6/fechamento.md`.
 - [x] Registrar número de testes por camada, comandos, códigos de saída, workflows, commit e links das execuções: CI `46158100994`, release `46159263655`, tag `v0.6.0-rc.1` e `docs/validation/etapa-6/fechamento.md`.
 - [x] Registrar limitações que permanecerem.
-- [ ] Só marcar Etapa 6 como concluída depois dos critérios de aceite locais em Windows 11 e da aceitação da candidata; instalação limpa, VM, Docker e Linux não são pré-requisitos (decisão `E6.9`).
+- [x] Etapa 6 marcada como concluída em 28/11/2026 após aceitação explícita da candidata (decisão `E6.10`); instalação limpa, VM, Docker e Linux não eram pré-requisitos (`E6.9`).
 
 ### Verificação final sugerida
 

@@ -954,3 +954,11 @@ Não foram criados `Cargo.toml`, `auditor.example.toml`, `.gitignore`, diretóri
 - **Alternativas rejeitadas:** VM Windows sem repositório/Rust/Node; container Docker (sem WebView2 para o desktop); matriz Linux/macOS no GitHub Actions; instalação em segundo host; adiar a candidata até esses ambientes existirem.
 - **Impacto:** “instalação limpa”, “CLI em host limpo” e “matriz Linux” saem das pendências e passam a limitação explícita. Nenhum arquivo de código, workflow, dependência ou artefato da release é alterado; `v0.6.0-rc.1` permanece como está.
 - **Verificação:** mudança somente documental; `git diff --check` = `0` e `node scripts/check-version.mjs` = `0` (`0.6.0-rc.1`) após o registro. Relatório atualizado em `docs/validation/etapa-6/fechamento.md`.
+
+### E6.10 — Aceitação da candidata e encerramento da Etapa 6 (28/11/2026)
+
+- **Decisão:** aceitar `0.6.0-rc.1` como resultado da Etapa 6 e marcar a etapa como concluída, sem criar a tag `v0.6.0` neste ato.
+- **Motivo:** o usuário confirmou explicitamente a aceitação depois de testar desktop e extensão nesta máquina Windows 11 e de acompanhar o E2E nos artefatos instalados. As verificações determinísticas, o CI remoto e a release por tag passaram no commit `04b4b74`.
+- **Alternativas rejeitadas:** manter a Etapa 6 em andamento aguardando host limpo/VM/Docker/Linux (fora de escopo por `E6.9`); publicar `0.6.0` como estável sem nova decisão; criar `0.6.0-rc.2` sem correção pendente; reabrir o checklist de itens já cobertos pelo E2E.
+- **Impacto:** `docs/ROADMAP.md`, `docs/validation/etapa-6/fechamento.md`, `PLANO_ETAPA_6_AMADURECIMENTO_ARQUITETURAL_E_DISTRIBUICAO.md`, `README.md` e `CHANGELOG.md` passam a registrar a Etapa 6 como concluída. Nenhum arquivo de código, workflow, dependência, artefato ou tag é alterado; inspeção visual local, Builder após diff, persistência, atualização e remoção de dados seguem como limitações para fase posterior.
+- **Verificação:** mudança somente documental; `git diff --check` = `0` e `node scripts/check-version.mjs` = `0` (`0.6.0-rc.1`) após o registro. Tag `v0.6.0-rc.1` continua em `04b4b7447ef6381e82a1ec985f9120e62dcf3099`.

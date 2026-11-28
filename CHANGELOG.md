@@ -6,7 +6,7 @@ A primeira versão publicada é a pré-release `0.6.0-rc.1`, disponível em `htt
 
 ## 0.6.0-rc.1 — 28/11/2026 (pré-release)
 
-Primeira candidata de release pública. Reúne o núcleo de auditoria determinístico, a CLI, a aplicação desktop Tauri, a extensão VS Code, o histórico SQLite e o empacotamento Windows. Nenhuma regra de auditoria ou `auditor.toml` de projeto auditado foi alterado nesta versão em relação à Etapa 6.7.
+Primeira candidata de release pública. Reúne o núcleo de auditoria determinístico, a CLI, a aplicação desktop Tauri, a extensão VS Code, o histórico SQLite e o empacotamento Windows. Nenhuma regra de auditoria ou `auditor.toml` de projeto auditado foi alterado nesta versão em relação à Etapa 6.7. A candidata foi aceita pelo usuário em 28/11/2026, encerrando a Etapa 6; a versão estável `0.6.0` depende de nova decisão e tag.
 
 ### Distribuição
 

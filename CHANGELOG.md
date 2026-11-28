@@ -2,7 +2,7 @@
 
 A numeração acompanha os quatro manifestos verificados por `node scripts/check-version.mjs`.
 
-A primeira versão publicada é a pré-release `0.6.0-rc.1`, disponível em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.1`.
+A primeira versão publicada é a pré-release `0.6.0-rc.1`, disponível em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.1`. A candidata `0.6.0-rc.2` está preparada e validada localmente, mas ainda não publicada.
 
 ## 0.6.0-rc.1 — 28/11/2026 (pré-release)
 
@@ -42,6 +42,27 @@ Executadas em 28/11/2026 sem nova release, decisão `E6.11`:
 - Suíte completa reexecutada sem falhas; tag `v0.6.0-rc.1` e artefatos publicados permanecem inalterados.
 
 Relatório completo: `docs/validation/etapa-6/fechamento.md`.
+
+## 0.6.0-rc.2 — 28/11/2026 (preparada, não publicada)
+
+Candidata de correção da Etapa 7. Reúne a estabilização visual da janela, a limpeza explícita de dados no desinstalar, a assinatura Windows no workflow de release e o atualizador manual com manifesto assinado. Nenhuma regra de auditoria, `auditor.toml` de projeto auditado, schema do histórico ou dependência de runtime foi alterada além dos plugins oficiais do atualizador. A versão estável `0.6.0` continua dependente de nova decisão.
+
+### Correções e recursos
+
+- Seletor de pasta nativo ancorado à janela principal e cor de fundo do WebView2 alinhada ao CSS; a janela permanece visível desde a criação.
+- Desinstalador remove o diretório de dados do aplicativo e os `auditor.toml` das raízes registradas somente após confirmação explícita; `/S` exige `/DELETEAPPDATA`, e atualizações preservam dados.
+- Workflow de release exige `WINDOWS_CERTIFICATE` e `WINDOWS_CERTIFICATE_PASSWORD`, importa o PFX no runner e falha se `Get-AuthenticodeSignature` não indicar assinatura válida.
+- Atualizador manual verifica `latest.json` assinado por chave pública Tauri; download e instalação só começam após confirmação, sem reinício automático. A chave privada está apenas no segredo `TAURI_SIGNING_PRIVATE_KEY`.
+
+### Validação local
+
+Suíte completa verde: 331 testes Rust, 44 testes desktop, 8 testes de versão/manifesto, 10 testes CLI E2E, 21 testes da extensão, E2E da extensão em host real e E2E desktop no app instalado (`3 passed`, `7 passing`). Build Tauri com `.sig`, geração do `latest.json` e instalação silenciosa do NSIS terminaram com código `0`. Detalhes e comandos em `docs/validation/etapa-7/fechamento.md`.
+
+### Limitações
+
+- Não há tag `v0.6.0-rc.2`, release pública, instalador assinado por CA ou `latest.json` publicado. Builds locais não são releases oficiais.
+- Assinatura real no GitHub Actions e download/confirmação do atualizador contra GitHub Releases ainda não foram exercitados.
+- O repaint claro inicial da janela, o diálogo interativo do desinstalador e a validação fora do Windows 11 local permanecem pendentes.
 
 ## 0.6.0 — planejada
 

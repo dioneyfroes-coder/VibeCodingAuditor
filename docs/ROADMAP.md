@@ -18,6 +18,7 @@ Estado consolidado das Etapas 0–10 e dos trabalhos posteriores. Decisões e es
 | 4 (nova fase) | Descoberta automática e Architecture Builder | Concluída em 27/11/2026 — descoberta, Builder, consistência, validação automatizada e validação manual desktop/VS Code confirmadas; ressalvas e UX registrados |
 | 5 (nova fase) | Suíte de testes E2E dedicada | Concluída em 27/11/2026 — CLI, extensão, desktop e CI Windows verdes no run `46067832029` |
 | 6 (nova fase) | Amadurecimento arquitetural e distribuição | Concluída em 28/11/2026 — 6.0 baseline registrado em `docs/validation/etapa-6/baseline.md`; 6.1 documentação coerente, 6.2 descoberta multi-ecossistema e 6.3 resolução determinística concluídas em 27/11/2026; 6.4.0 proposta aprovada e 6.4.1 contrato v3 implementado em 27/11/2026; 6.5 autoauditoria multi-stack e 6.6 segurança/CI concluídas e publicadas em 28/11/2026; 6.7.0 aprovada, 6.7.1 bundle NSIS/CLI e 6.7.2 release por tag implementados e validados localmente em 28/11/2026; 6.8 documentação, CI corrigido, primeira candidata `0.6.0-rc.1` publicada e E2E nos artefatos instalados concluídos (release `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.1`); escopo restrito ao Windows 11 local por decisão `E6.9`; candidata aceita pelo usuário em 28/11/2026 (`E6.10`); pendências locais registradas como limitações para fase posterior |
+| 7 (nova fase) | Correções de distribuição e confiabilidade da candidata | Concluída em 28/11/2026 — 7.1 estabilização visual e bump para `0.6.0-rc.2`, 7.2 limpeza explícita no desinstalar, 7.3 assinatura Windows no CI, 7.4 atualizador manual assinado e 7.5 fechamento com suíte completa verde. Código validado localmente, mas sem tag, release ou build oficial: publicação depende de certificado, CI aprovado e manifesto assinado (`E7.5`). Relatório em `docs/validation/etapa-7/fechamento.md` |
 
 Etapa 2 (confiabilidade do motor): concluída em 26/11/2026 — itens 2.1 a 2.8 verificados localmente no Windows e cobertos pelo workflow de CI, cuja primeira execução remota (`CI Windows` #1, commit `7a07286`) terminou com sucesso.
 
@@ -809,7 +810,7 @@ Nova fase iniciada em 26/11/2026 a partir de `PLANO_ETAPA_4_DESCOBERTA_E_ARCHITE
 
 Esta seção será atualizada somente com evidência de testes e comportamentos realmente implementados.
 
-### Etapa 7 — Correções de distribuição e confiabilidade da candidata — Em andamento em 28/11/2026
+### Etapa 7 — Correções de distribuição e confiabilidade da candidata — Concluída em 28/11/2026, sem release oficial
 
 #### Etapa 7.0 — Escopo da Etapa 7 — Definido em 28/11/2026
 
@@ -849,4 +850,10 @@ Esta seção será atualizada somente com evidência de testes e comportamentos 
 - [x] Validação: `cargo fmt --all --check` = `0`, `cargo check --workspace --all-targets` = `0`, `npm --prefix apps/desktop test` = `0` (44), `node --test tests/updateManifest.test.mjs` = `0` (4), `npx --yes js-yaml .github/workflows/release.yml` = `0` e build Tauri com chave local = `0` com `.sig` gerado. Relatório em `docs/validation/etapa-7/atualizador.md` e decisão `E7.4`.
 - [ ] Limitação: fluxo de download/confirmação e assinatura de código no GitHub Actions dependem da release `v0.6.0-rc.2`; endpoints e manifesto ainda não foram exercitados em GitHub Releases.
 
-#### Etapa 7.5 — Fechamento e candidata `0.6.0-rc.2` — Pendente
+#### Etapa 7.5 — Fechamento e candidata `0.6.0-rc.2` — Concluída em 28/11/2026
+
+- [x] Decisão `E7.5`: fechar a Etapa 7 sem tag, release ou build oficial; publicação depende de certificado Windows, CI aprovado, assinatura real e `latest.json` publicado.
+- [x] Suíte completa: `cargo fmt --all --check` = `0`, `cargo check --workspace --all-targets` = `0`, `cargo test --workspace` = `0` (331), `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings` = `0`, `node scripts/check-version.mjs` = `0` (`0.6.0-rc.2`), `node --test tests/version.test.mjs tests/updateManifest.test.mjs` = `0` (8), `node --test tests/e2e/cli/cli.e2e.test.mjs` = `0` (10), `npm --prefix apps/desktop test` = `0` (44), `npm --prefix extensions/vscode test` = `0` (21), `npm --prefix extensions/vscode run test:e2e` = `0` e `npx --yes js-yaml .github/workflows/release.yml` = `0`.
+- [x] E2E da candidata instalada: `npm --prefix apps/desktop run test:e2e` = `0` (`3 passed, 3 total`; `7 passing`) com `VCA_APP_BINARY` apontando para `%LOCALAPPDATA%\Vibe Coding Auditor\auditor-desktop.exe`, `TAURI_DRIVER_PATH` e `VCA_EDGEDRIVER_DIR` locais, executado via `scripts/windows/run-deelevated.ps1`.
+- [x] Documentação final: `README.md`, `CHANGELOG.md` e relatório em `docs/validation/etapa-7/fechamento.md`. Commits das fases anteriores: `af10d3b`, `c2dce50`, `1313652` e `23df079`.
+- [ ] Limitação: assinatura real no GitHub Actions e download/confirmação do atualizador em release publicada não exercitados; repaint claro inicial, diálogo interativo do desinstalador e validação fora do Windows 11 local permanecem pendentes. Tag `v0.6.0-rc.1` permanece em `04b4b7447ef6381e82a1ec985f9120e62dcf3099`; `v0.6.0-rc.2` e `v0.6.0` não foram criadas. A exclusão pré-existente de `PLANO_ETAPA_3_MODIFICACOES_E_EXECUCOES.md` foi preservada fora dos commits.

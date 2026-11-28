@@ -16,11 +16,11 @@ function writeManifest(root, relative, version) {
   writeFileSync(path, `${JSON.stringify({ version }, null, 2)}\n`);
 }
 
-function createRoot(version, tauriVersion = version) {
+function createRoot(version, tauriVersion = version, cargoVersion = version) {
   const root = mkdtempSync(join(tmpdir(), 'vca-versao-'));
   writeFileSync(
     join(root, 'Cargo.toml'),
-    '[workspace]\nresolver = "2"\n\n[workspace.package]\nversion = "1.2.3"\n',
+    `[workspace]\nresolver = "2"\n\n[workspace.package]\nversion = "${cargoVersion}"\n`,
   );
   writeManifest(root, 'apps/desktop/src-tauri/tauri.conf.json', tauriVersion);
   writeManifest(root, 'apps/desktop/package.json', version);
@@ -44,6 +44,11 @@ test('manifesto consistente é aceito', () => {
     extension: '1.2.3',
   });
   assert.equal(assertMatchingVersions(versions), '1.2.3');
+});
+
+test('versão candidata é aceita em todos os manifestos', () => {
+  const versions = readVersions(createRoot('0.6.0-rc.1'));
+  assert.equal(assertMatchingVersions(versions), '0.6.0-rc.1');
 });
 
 test('versão divergente é rejeitada com todos os valores', () => {

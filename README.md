@@ -2,7 +2,7 @@
 
 Ferramenta local para comparar a arquitetura pretendida de um projeto com a arquitetura realmente implementada. Cada achado deve apontar a regra violada, os arquivos envolvidos e, quando possível, as linhas relevantes. O contrato arquitetural (`auditor.toml`) pertence ao usuário e é versionado junto ao projeto auditado.
 
-**Status atual:** Etapas 0–3 e a fase inicial 4–10 concluídas; na nova fase, a Etapa 4 (descoberta e Architecture Builder) e a Etapa 5 (suíte E2E) foram concluídas em 27/11/2026, com ajustes posteriores de nome da CLI, visibilidade da extensão e interface já validados. A Etapa 6 está em andamento: o baseline 6.0 está em [docs/validation/etapa-6/baseline.md](docs/validation/etapa-6/baseline.md), a reconciliação documental 6.1 foi aplicada e a descoberta de manifests multi-ecossistema 6.2, a resolução determinística 6.3, o contrato v3 (6.4.0 proposta aprovada e 6.4.1 implementado), a autoauditoria multi-stack 6.5 e a segurança/CI 6.6 foram concluídos. Os relatórios estão em [docs/validation/etapa-6/autoauditoria.md](docs/validation/etapa-6/autoauditoria.md) e [docs/validation/etapa-6/seguranca-ci.md](docs/validation/etapa-6/seguranca-ci.md). A Etapa 6.7 implementou o bundle NSIS, a CLI incluída no instalador, o pipeline de release por tag e a checagem de versão; o relatório está em [docs/validation/etapa-6/distribuicao.md](docs/validation/etapa-6/distribuicao.md). A subetapa 6.8 permanece planejada.
+**Status atual:** Etapas 0–3 e a fase inicial 4–10 concluídas; na nova fase, a Etapa 4 (descoberta e Architecture Builder) e a Etapa 5 (suíte E2E) foram concluídas em 27/11/2026, com ajustes posteriores de nome da CLI, visibilidade da extensão e interface já validados. A Etapa 6 está em andamento: o baseline 6.0 está em [docs/validation/etapa-6/baseline.md](docs/validation/etapa-6/baseline.md), a reconciliação documental 6.1 foi aplicada e a descoberta de manifests multi-ecossistema 6.2, a resolução determinística 6.3, o contrato v3 (6.4.0 proposta aprovada e 6.4.1 implementado), a autoauditoria multi-stack 6.5 e a segurança/CI 6.6 foram concluídos. Os relatórios estão em [docs/validation/etapa-6/autoauditoria.md](docs/validation/etapa-6/autoauditoria.md) e [docs/validation/etapa-6/seguranca-ci.md](docs/validation/etapa-6/seguranca-ci.md). A Etapa 6.7 implementou o bundle NSIS, a CLI incluída no instalador, o pipeline de release por tag e a checagem de versão; o relatório está em [docs/validation/etapa-6/distribuicao.md](docs/validation/etapa-6/distribuicao.md). A Etapa 6.8 fechou a documentação e preparou a primeira candidata `0.6.0-rc.1`; o relatório final está em [docs/validation/etapa-6/fechamento.md](docs/validation/etapa-6/fechamento.md). A versão estável planejada é `0.6.0`.
 
 A validação automatizada está registrada em [docs/validation/etapa-4](docs/validation/etapa-4) e no run `46067832029` ([E2E Windows](https://github.com/dioneyfroes-coder/VibeCodingAuditor/actions/runs/46067832029)); o usuário confirmou em 27/11/2026 a validação manual do desktop com os projetos VibeCodingAuditor e BackBet e, após reinstalação do `.vsix` e ajuste do `vibeCodingAuditor.cliPath` para `vibe-coding-auditor-cli`, confirmou a validação da extensão na host real do VS Code (descoberta sem `auditor.toml` sem violações de conformidade, status/resumo de descoberta e auditoria com contrato exibindo diagnósticos no Problems). A CLI cria um modelo de `auditor.toml`, inventaria arquivos, imprime o grafo de dependências, aplica regras determinísticas, gera relatórios em texto, JSON ou Markdown e registra execuções em SQLite. A aplicação desktop e a extensão VS Code reutilizam o mesmo núcleo. Regras personalizadas, sugestões com IA e auditoria agendada ficam fora desta fase por decisão registrada. Detalhes das fases anteriores em [docs/validation/etapa-3](docs/validation/etapa-3).
 
@@ -23,12 +23,27 @@ A validação automatizada está registrada em [docs/validation/etapa-4](docs/va
 
 ## Distribuição Windows
 
-- `npm --prefix apps/desktop run tauri -- build` gera o instalador NSIS em `target/release/bundle/nsis/Vibe Coding Auditor_0.1.0_x64-setup.exe`. O instalador é por usuário atual, em `%LOCALAPPDATA%\Vibe Coding Auditor`, e não exige administrador.
+- `npm --prefix apps/desktop run tauri -- build` gera o instalador NSIS em `target/release/bundle/nsis/Vibe Coding Auditor_0.6.0-rc.1_x64-setup.exe`. O instalador é por usuário atual, em `%LOCALAPPDATA%\Vibe Coding Auditor`, e não exige administrador.
 - O script `apps/desktop/scripts/prepare-bundle.mjs` compila a CLI release e a copia para `resources/cli/vibe-coding-auditor-cli.exe` antes do build Tauri. O destino final no instalador é `%LOCALAPPDATA%\Vibe Coding Auditor\resources\cli\vibe-coding-auditor-cli.exe`.
 - A desktop usa por padrão `%APPDATA%\com.vibecodingauditor.desktop\auditor.db`; o campo “Banco de histórico” permite escolher outro caminho. A CLI isolada continua usando `data/auditor.db` e aceita `--database`.
 - A extensão procura a CLI em: `vibeCodingAuditor.cliPath`, `PATH`, diretórios de desenvolvimento conhecidos e a CLI instalada pelo NSIS. Nenhuma varredura arbitrária é feita.
-- Tags `vX.Y.Z` disparam `.github/workflows/release.yml`, que exige CI aprovado no commit da tag, valida as quatro versões dos manifestos e publica instalador, ZIP da CLI, `.vsix`, `SHA256SUMS.txt` e notas. O instalador não é assinado nesta primeira release.
+- Tags `vX.Y.Z` disparam `.github/workflows/release.yml`, que exige CI aprovado no commit da tag, valida as quatro versões dos manifestos e publica instalador, ZIP da CLI, `.vsix`, `SHA256SUMS.txt` e notas. Tags com sufixo `-rc.N`, como `v0.6.0-rc.1`, são publicadas como pré-release; `v0.6.0` será a estável. O instalador não é assinado.
 - Não há atualizador automático: uma nova versão é instalada sobre a anterior e o banco em `%APPDATA%` é preservado. A desinstalação padrão não apaga dados do usuário; o desinstalador oferece uma opção explícita para removê-los.
+
+### Instalação e solução de problemas
+
+1. Baixe o instalador `-setup.exe`, o ZIP da CLI e o `.vsix` da release desejada; confira os hashes em `SHA256SUMS.txt` com `Get-FileHash <arquivo> -Algorithm SHA256`.
+2. Execute o instalador. Ele instala em `%LOCALAPPDATA%\Vibe Coding Auditor` sem elevação e não altera o `PATH`.
+3. Instale a extensão pelo `.vsix`. Se a CLI não for encontrada, defina `vibeCodingAuditor.cliPath` nas Configurações do VS Code apontando para `%LOCALAPPDATA%\Vibe Coding Auditor\resources\cli\vibe-coding-auditor-cli.exe`.
+4. Para usar a CLI fora do instalador, extraia o ZIP em qualquer diretório. O histórico da CLI isolada fica em `data/auditor.db` por padrão; fixe outro caminho com `--database` quando necessário.
+
+| Sintoma | Ação |
+|---|---|
+| SmartScreen avisa que o publicador é desconhecido | O instalador não é assinado; confirme o hash com `SHA256SUMS.txt` antes de continuar. |
+| A extensão não encontra a CLI | Configure `vibeCodingAuditor.cliPath`; não é feita varredura recursiva nem alteração do `PATH`. |
+| A desktop não encontra o histórico esperado | Confira o campo “Banco de histórico”; o padrão é `%APPDATA%\com.vibecodingauditor.desktop\auditor.db`, diferente da CLI isolada. |
+| `tauri build` falha dizendo que a CLI não existe | O `bundle:prepare` exige `cargo` disponível; rode `cargo build --release -p auditor-cli` e repita o build. |
+| Achados aparecem ao auditar este repositório | Código de saída `1` significa “há achados”, não falha operacional; use `--format json` para inspecioná-los. |
 
 ## Ambiente
 
@@ -284,7 +299,7 @@ npm test
 npm run package
 ```
 
-O comando `npm test` compila o TypeScript e executa 21 testes puros de conversão, resolução do executável da CLI, manifesto e paridade; `npm run package` gera `vibe-coding-auditor-0.1.0.vsix`. O executável usado vem de `vibeCodingAuditor.cliPath` (padrão `vibe-coding-auditor-cli`: procura no `PATH`, em `target/release`/`target/debug` da pasta aberta e do repositório da extensão e, no Windows, em `%LOCALAPPDATA%\Vibe Coding Auditor\resources\cli\`). O menu de contexto aparece em qualquer pasta, mesmo sem `auditor.toml`, e o comando executa descoberta quando não há contrato. A extensão aceita os códigos de saída `0` e `1` da CLI; somente códigos maiores que `1` são falha.
+O comando `npm test` compila o TypeScript e executa 21 testes puros de conversão, resolução do executável da CLI, manifesto e paridade; `npm run package` gera `vibe-coding-auditor-0.6.0-rc.1.vsix` a partir da versão declarada no manifesto. O executável usado vem de `vibeCodingAuditor.cliPath` (padrão `vibe-coding-auditor-cli`: procura no `PATH`, em `target/release`/`target/debug` da pasta aberta e do repositório da extensão e, no Windows, em `%LOCALAPPDATA%\Vibe Coding Auditor\resources\cli\`). O menu de contexto aparece em qualquer pasta, mesmo sem `auditor.toml`, e o comando executa descoberta quando não há contrato. A extensão aceita os códigos de saída `0` e `1` da CLI; somente códigos maiores que `1` são falha.
 
 Mapeamento: `error` → `Error`, `warning` e `needs_review` → `Warning`, `info` → `Information`. O `rule_id` vira código do diagnóstico e a mensagem inclui `id`, evidência, expectativa e sugestão. Nenhuma regra é avaliada na extensão e nenhum daemon é criado.
 

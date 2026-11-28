@@ -21,6 +21,8 @@ Construir uma aplicação desktop local para comparar a arquitetura pretendida d
 - Nunca criar ou alterar `auditor.toml` sem aprovação humana explícita; o Architecture Builder só grava depois de exibir o diff e receber confirmação separada.
 - Descoberta produz observações e sugestões, nunca aprovação de dependências nem violações.
 - Não depender de IA para as regras determinísticas do MVP.
+- Publicar release somente por tag `vX.Y.Z` após o CI do commit correspondente; sufixo `-rc.N` indica pré-release.
+- Não publicar builds locais como release oficial; não adicionar atualizador automático sem nova decisão.
 
 ## Processo de trabalho
 - Implementar uma etapa do ROADMAP por vez.
@@ -59,6 +61,9 @@ Construir uma aplicação desktop local para comparar a arquitetura pretendida d
 - `cargo run -p auditor-cli -- audit <raiz> --diff <patch>` (filtra achados por diff salvo do Git; somente leitura)
 - `cargo run -p auditor-cli -- history record <raiz>` (grava a execução no SQLite local no modo devolvido pelo núcleo)
 - `cargo run -p auditor-cli -- history list|show|compare` (consulta e comparação; somente leitura do banco)
+- `node scripts/check-version.mjs` e `node --test tests/version.test.mjs` (versão comum dos quatro manifestos)
+- `npm --prefix apps/desktop run tauri -- build` (gera o instalador NSIS e prepara a CLI em `resources/cli/`)
+- `npm --prefix extensions/vscode run package` (gera o `.vsix` com a versão do manifesto)
 - Se o OneDrive causar avisos de sessão incremental: `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings`
 
 ## Referências

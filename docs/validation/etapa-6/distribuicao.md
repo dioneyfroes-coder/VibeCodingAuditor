@@ -8,6 +8,8 @@ Base: `475b481` (`feat: segurança, dependências e consistência do CI — Etap
 
 Aprovação recebida: **Aprovar pacote (Recommended)**
 
+Nota: este relatório descreve o estado da Etapa 6.7, quando a versão corrente era `0.1.0`. A Etapa 6.8 definiu `0.6.0-rc.1` como primeira candidata pública; o fechamento está em `docs/validation/etapa-6/fechamento.md`.
+
 Este relatório registra a Etapa 6.7 sobre o próprio Vibe Coding Auditor. A estratégia aprovada combina instalador NSIS para o usuário atual, CLI incluída como recurso do instalador e publicada também em ZIP separado, banco da desktop no diretório de dados do aplicativo e releases por tag com checksums. Nenhum `auditor.toml`, contrato, regra determinística, dependência, lockfile ou projeto auditado foi alterado.
 
 ## 1. Decisão aprovada

@@ -45,12 +45,15 @@ jobs:
         shell: pwsh
         run: |
           $sha = (git rev-parse HEAD).Trim()
-          $lines = gh api --paginate --jq '.check_runs[] | {name, status, conclusion}' "repos/$env:GITHUB_REPOSITORY/commits/$sha/check-runs"
+          $lines = gh api --paginate --jq '.check_runs[] | [.name, .status, .conclusion] | @tsv' "repos/$env:GITHUB_REPOSITORY/commits/$sha/check-runs"
           if ($LASTEXITCODE -ne 0) { throw 'Falha ao consultar check-runs do commit' }
-          $checks = @($lines | ForEach-Object { $_ | ConvertFrom-Json })
+          $checks = @($lines | ForEach-Object {
+            $parts = $_ -split "`t"
+            [pscustomobject]@{ Name = $parts[0]; Status = $parts[1]; Conclusion = $parts[2] }
+          })
           foreach ($name in @('verify', 'E2E Windows')) {
             $match = $checks |
-              Where-Object { $_.name -eq $name -and $_.status -eq 'completed' } |
+              Where-Object { $_.Name -eq $name -and $_.Status -eq 'completed' } |
               Select-Object -First 1
             if (-not $match -or $match.conclusion -ne 'success') {
               throw "CI obrigatório ausente ou falho: $name"
@@ -169,7 +172,10 @@ jobs:
             (Get-ChildItem $staging -Filter 'SHA256SUMS.txt' -File).FullName
           ) | Where-Object { $_ }
           if ($assets.Count -ne 4) { throw "Artefatos de release incompletos: $($assets.Count)" }
-          gh release create '${{ github.ref_name }}' $assets `
-            --title "Vibe Coding Auditor $env:VERSION" `
-            --notes-file (Join-Path $staging 'release-notes.md')
+          $arguments = @('release', 'create', '${{ github.ref_name }}') + $assets + @(
+            '--title', "Vibe Coding Auditor $env:VERSION",
+            '--notes-file', (Join-Path $staging 'release-notes.md')
+          )
+          if ($env:VERSION -match '-') { $arguments += '--prerelease' }
+          & gh @arguments
           if ($LASTEXITCODE -ne 0) { throw 'Falha ao publicar a release' }

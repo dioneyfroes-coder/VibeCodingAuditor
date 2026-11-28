@@ -6,7 +6,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
+import { workspaceVersion } from '../../../scripts/check-version.mjs';
+
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const expectedVersion = workspaceVersion(readFileSync(path.join(repoRoot, 'Cargo.toml'), 'utf8'));
 const releaseCli = path.join(repoRoot, 'target', 'release', 'vibe-coding-auditor-cli.exe');
 const debugCli = path.join(repoRoot, 'target', 'debug', 'vibe-coding-auditor-cli.exe');
 const cli = existsSync(releaseCli) ? releaseCli : debugCli;
@@ -40,7 +43,7 @@ test('CLI E2E — ajuda e versão usam o executável real', () => {
 
   const version = runCli(['--version']);
   assert.equal(version.code, 0, version.stderr);
-  assert.match(version.stdout, /vibe-coding-auditor-cli 0\.1\.0/);
+  assert.equal(version.stdout.trim(), `vibe-coding-auditor-cli ${expectedVersion}`);
 });
 
 test('CLI E2E — execução sem argumentos mostra apresentação e ajuda', () => {
@@ -58,7 +61,7 @@ test('CLI E2E — atalho .cmd repassa argumentos sem pausar', () => {
     timeout: 60_000,
   });
   assert.equal(result.status, 0, result.stderr ?? '');
-  assert.match(result.stdout ?? '', /vibe-coding-auditor-cli 0\.1\.0/);
+  assert.equal((result.stdout ?? '').trim(), `vibe-coding-auditor-cli ${expectedVersion}`);
   assert.doesNotMatch(result.stdout ?? '', /Pressione qualquer tecla/);
 });
 

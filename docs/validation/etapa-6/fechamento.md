@@ -1,0 +1,96 @@
+# Fechamento da Etapa 6 e release candidata — Etapa 6.8
+
+Data: 28/11/2026
+
+Branch: `main`
+
+Base: `087d67e` (`feat: empacotamento e release da Etapa 6.7`)
+
+Aprovação recebida: publicar a primeira candidata e revisar o número da versão
+
+Este relatório fecha a Etapa 6 com a primeira candidata pública `0.6.0-rc.1`. O usuário escolheu `0.6.0-rc.1` como primeira release, com `0.6.0-rc.2` reservado a correções e `0.6.0` como estável. Nenhum contrato de projeto auditado, regra determinística, dependência ou lockfile de terceiros foi alterado além dos campos de versão do próprio projeto.
+
+## 1. Decisão, motivo e alternativas
+
+| Item | Registro |
+|---|---|
+| Decisão | Manter a sequência `0.6.0-rc.1` → `0.6.0-rc.2` (se houver correção) → `0.6.0`; publicar a candidata após o CI do commit final. |
+| Motivo | Não existia tag ou release anterior. A versão `0.1.0` era apenas a versão interna dos manifestos e não representava o estado maduro da Etapa 6. A numeração `0.6.x` foi definida pelo usuário. |
+| Alternativas rejeitadas | Publicar `v0.1.0`; publicar `0.6.0` como estável antes da validação manual; criar tag sem atualizar manifestos; publicar build local sem workflow; forçar assinatura antes da primeira distribuição. |
+| Impacto | Quatro manifestos e dois lockfiles npm passaram a `0.6.0-rc.1`; `Cargo.lock` foi atualizado pelo Cargo; `release.yml` marca sufixos `-` como pré-release; documentação e testes passaram a tratar a versão como dado, não como texto fixo. |
+
+## 2. Mudanças da Etapa 6.8
+
+- Versionamento: `Cargo.toml`, `apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/package.json`, `extensions/vscode/package.json`, `Cargo.lock` e os dois `package-lock.json`.
+- `scripts/check-version.mjs` e `tests/version.test.mjs`: cobrem explicitamente versão com sufixo `-rc.1`; o helper de teste passou a aceitar versão do Cargo diferente da dos JSON, preservando o teste de divergência.
+- `tests/e2e/cli/cli.e2e.test.mjs`: a versão esperada é lida de `Cargo.toml` por `workspaceVersion`, em vez de `0.1.0` literal nos testes de `--version` e do atalho `.cmd`.
+- `extensions/vscode/package.json`: `npm run package` deixou de fixar `0.1.0` no nome do `.vsix`.
+- `.github/workflows/release.yml`: `gh release create` recebe `--prerelease` quando a versão contém `-`; a consulta de check-runs usa `[.name, .status, .conclusion] | @tsv` para evitar parsing de JSON multilinha no PowerShell.
+- Documentação: `README.md` com instalação e troubleshooting, `AGENTS.md` com comandos de release, `CHANGELOG.md` novo, `docs/ROADMAP.md`, `docs/DECISIONS.md` (`E6.8`) e o plano da Etapa 6.
+
+## 3. Verificação executada
+
+Todos os comandos foram executados localmente no Windows. A suíte completa foi repetida após a mudança de versão e após cada correção de teste.
+
+| Comando | Código | Resultado |
+|---|---:|---|
+| `cargo fmt --all --check` | `0` | sem diferenças |
+| `cargo check --workspace --all-targets` | `0` | workspace compilado em `0.6.0-rc.1` |
+| `cargo test --workspace` | `0` | 328 testes: 13 unitários da CLI, 7 integração da CLI, 6 fixtures da CLI, 285 do núcleo, 17 do desktop, 0 doc-tests |
+| `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings` | `0` | sem avisos |
+| `node scripts/check-version.mjs` | `0` | `0.6.0-rc.1` |
+| `node --test tests/version.test.mjs` | `0` | 4 testes |
+| `node --test tests/e2e/cli/cli.e2e.test.mjs` | `0` | 10 testes |
+| `npm --prefix apps/desktop ci` | `0` | lockfile coerente, sem mudança de dependências |
+| `npm --prefix apps/desktop test` | `0` | 43 testes |
+| `npm --prefix apps/desktop run build` | `0` | frontend compilado |
+| `npm --prefix extensions/vscode ci` | `0` | lockfile coerente, 2 alertas dev-only |
+| `npm --prefix extensions/vscode test` | `0` | 21 testes |
+| `npm --prefix extensions/vscode run package` | `0` | 10 arquivos, 16.055 bytes |
+| `npm --prefix extensions/vscode run test:e2e` | `0` | host VS Code `1.146.0` |
+| `npm --prefix apps/desktop run tauri -- build` | `0` | instalador NSIS e CLI release gerados |
+| `npm --prefix apps/desktop run test:e2e` com `TAURI_DRIVER_PATH` e `VCA_EDGEDRIVER_DIR` definidos | `0` | WebView2 `158.0.4370.45`, 5 testes |
+| `npx --yes js-yaml .github/workflows/ci.yml > $null` | `0` | YAML válido |
+| `npx --yes js-yaml .github/workflows/release.yml > $null` | `0` | YAML válido |
+| `git diff --check` e `git diff --cached --check` | `0` | somente avisos esperados de LF→CRLF do OneDrive |
+| `.\target\release\vibe-coding-auditor-cli.exe --version` | `0` | `vibe-coding-auditor-cli 0.6.0-rc.1` |
+| `gh auth status` | `1` | `You are not logged into any GitHub hosts`; o workflow usa `GITHUB_TOKEN`, não as credenciais locais |
+
+Total de testes automatizados aprovados: **411** (328 Rust + 43 desktop + 21 extensão + 4 de versão + 10 E2E CLI + 5 E2E desktop), além da execução do host real do VS Code.
+
+### Falhas encontradas e corrigidas durante a verificação
+
+1. O E2E da CLI falhou inicialmente com `2` de `10` testes porque duas asserções comparavam a saída com `vibe-coding-auditor-cli 0.1.0`. A versão passou a ser lida de `Cargo.toml`; a repetição terminou com `10/10`.
+2. O E2E desktop falhou na primeira tentativa com `Unable to connect to http://127.0.0.1:4444`, porque `tauri-driver` e `msedgedriver` não estavam no ambiente daquele shell. Com `TAURI_DRIVER_PATH` apontando para o driver existente em `%TEMP%\vca-cargo-locked\bin` e `VCA_EDGEDRIVER_DIR` para o diretório do MSEdgeDriver `158.0.4370.45`, a suíte passou com `5/5`. Nenhuma mudança de produto foi necessária.
+3. A primeira execução do helper `run-deelevated.ps1` imprimiu os 5 testes aprovados, mas não gravou `exit.code` e foi encerrada por timeout. A execução direta com as variáveis de ambiente explícitas reproduziu o resultado com código `0`. O helper permanece como está; nenhuma alteração foi feita nele nesta etapa.
+
+## 4. Artefatos locais da candidata
+
+| Artefato | Tamanho (bytes) | SHA-256 |
+|---|---:|---|
+| `target\release\bundle\nsis\Vibe Coding Auditor_0.6.0-rc.1_x64-setup.exe` | 5.678.594 | `90c7cf7f624a9617a1153fe5faaccf7217f0117f7894fc11a6890aee36f91df5` |
+| `extensions\vscode\vibe-coding-auditor-0.6.0-rc.1.vsix` | 16.055 | `982809cd90e59f2c4508c1a696adba4c1a90def57d45353ab9fb3eac1df88127` |
+| `target\release\vibe-coding-auditor-cli.exe` | 6.996.992 | `33b54d361d9d3a297724941963605c33e0ae7c53e7314776a14b6bf7d4d75435` |
+
+O ZIP da CLI e o `SHA256SUMS.txt` definitivos são produzidos pelo job `build` de `.github/workflows/release.yml` em um runner limpo; os hashes acima são do build local e não devem ser usados como referência da release publicada. Os artefatos `0.1.0` gerados na Etapa 6.7 permanecem apenas no diretório de build local e não foram publicados.
+
+## 5. Workflows
+
+- `.github/workflows/ci.yml`: `verify` e `E2E Windows` com `needs: verify`, Node `24.22.3`, Rust `1.98.1`, checagem de versão, suítes Rust/Node e E2E real sem gerar instalador.
+- `.github/workflows/release.yml`: disparo por tag `v*`; `preflight` valida a tag contra os manifestos e exige `verify` e `E2E Windows` com `conclusion = success` no commit da tag; `build` gera instalador, ZIP da CLI, `.vsix`, `SHA256SUMS.txt`, notas e cria a release com `--prerelease` para sufixos `-rc.N`.
+- O workflow ainda não havia sido executado remotamente no momento desta redação; o resultado da tag `v0.6.0-rc.1` é registrado na seção final após a publicação.
+
+## 6. Limitações que permanecem
+
+- Instalação em VM ou host limpo sem repositório, Rust e Node não foi executada; a evidência disponível é instalação silenciosa em diretório isolado na máquina de desenvolvimento.
+- Fluxo manual do desktop instalado, criação de `auditor.toml` pelo Builder após diff confirmado, resolução da CLI pela extensão em host limpo e persistência do histórico após reinício permanecem no checklist manual.
+- Atualização entre versões e remoção explícita de dados pelo desinstalador não foram exercitadas; apenas a preservação padrão foi comprovada.
+- O instalador não é assinado e pode disparar SmartScreen. O ícone é técnico e substituível.
+- Node local é `24.19.0`; a versão fixada `24.22.3` só é exercitada no CI remoto. `gh` local não está autenticado, então o estado remoto só pode ser consultado pelo GitHub Actions com `GITHUB_TOKEN`.
+- Os 27 alertas de dependências de desenvolvimento permanecem documentados; `npm audit --omit=dev` retorna `0` nos dois projetos. `npm audit fix --force` não foi usado.
+- A autoauditoria do próprio repositório termina com código `1` por achados determinísticos conhecidos; isso não é falha da suíte.
+- Os documentos históricos das Etapas 6.0 a 6.7 registram `0.1.0` porque descrevem o estado daquele ponto; a versão corrente é `0.6.0-rc.1`.
+
+## 7. Estado
+
+Etapas 6.0 a 6.7 concluídas e publicadas; Etapa 6.8 com documentação, verificações e primeira candidata preparadas. A Etapa 6 só será marcada como concluída no roadmap após a validação manual pendente e a aceitação da candidata. A próxima iteração, se houver correção, será `0.6.0-rc.2`; a estável será `0.6.0`.

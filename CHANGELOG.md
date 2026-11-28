@@ -1,0 +1,36 @@
+# Changelog
+
+Todas as versões são locais até a primeira publicação. A numeração acompanha os quatro manifestos verificados por `node scripts/check-version.mjs`.
+
+## 0.6.0-rc.1 — 28/11/2026 (pré-release)
+
+Primeira candidata de release pública. Reúne o núcleo de auditoria determinístico, a CLI, a aplicação desktop Tauri, a extensão VS Code, o histórico SQLite e o empacotamento Windows. Nenhuma regra de auditoria ou `auditor.toml` de projeto auditado foi alterado nesta versão em relação à Etapa 6.7.
+
+### Distribuição
+
+- Instalador NSIS por usuário atual, sem elevação e sem alteração do `PATH`.
+- CLI incluída em `resources/cli/` do instalador e publicada também em ZIP separado.
+- Extensão VS Code publicada como `.vsix`, com detecção determinística da CLI instalada.
+- Banco da desktop em `%APPDATA%\com.vibecodingauditor.desktop\auditor.db`; CLI isolada continua em `data/auditor.db`.
+- Release por tag `vX.Y.Z` com `SHA256SUMS.txt` e notas; tags com `-rc.N` são marcadas como pré-release.
+
+### Consistência e correções desta candidata
+
+- Versão unificada em `0.6.0-rc.1` em `Cargo.toml`, `tauri.conf.json` e nos dois `package.json`, com lockfiles atualizados.
+- Novo teste cobrindo versão candidata com sufixo `-rc.1` no verificador de manifestos.
+- E2E da CLI passou a derivar a versão esperada de `Cargo.toml` em vez de manter `0.1.0` fixo.
+- Script de empacotamento da extensão deixou de fixar o nome do `.vsix`.
+- Leitura de check-runs no workflow de release passou a usar saída TSV, estável para o parsing no PowerShell.
+
+### Limitações conhecidas
+
+- Instalador não assinado; o Windows pode exibir SmartScreen.
+- Sem atualizador automático; reinstalação preserva o banco e os contratos dos projetos auditados.
+- Validação em VM limpa, fluxo manual do desktop instalado, atualização entre versões e remoção explícita de dados permanecem pendentes.
+- 27 alertas de dependências de desenvolvimento permanecem documentados; `npm audit --omit=dev` retorna `0`.
+
+Relatório completo: `docs/validation/etapa-6/fechamento.md`.
+
+## 0.6.0 — planejada
+
+Release estável após a validação manual pendente e a aceitação da candidata. A próxima correção, se necessária, será `0.6.0-rc.2`, sem alterar o intervalo de versão.

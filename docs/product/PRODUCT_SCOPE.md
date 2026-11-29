@@ -1,0 +1,84 @@
+# Escopo do produto
+
+Este documento descreve o que o Vibe Coding Auditor **realmente verifica** no código entregue, sem prometer capacidade que não existe. Ele é a referência da Etapa 8 para produto, documentação e interface. Decisões que mudam este escopo devem ser registradas em [DECISIONS.md](../DECISIONS.md).
+
+## Posicionamento
+
+> Uma ferramenta local que examina a estrutura de um projeto, encontra riscos e inconsistências que consegue comprovar, explica o que significam e orienta o próximo passo. Foi pensada também para quem cria software com ajuda de IA e ainda está aprendendo programação.
+
+A ferramenta **não**:
+
+- executar o projeto, seus scripts, builds ou testes;
+- garantir correção funcional, segurança ou ausência de bugs;
+- substituir testes, revisão humana ou ferramentas especializadas;
+- aprovar uma arquitetura, alterar arquivos ou aplicar sugestões;
+- enviar código a serviços externos;
+- atribuir nota geral de qualidade ou prioridade automática sem metodologia validada.
+
+## Três tipos de resultado (distintos, nunca misturados)
+
+| Tipo | Quando acontece | O que produz | O que **não** produz |
+|---|---|---|---|
+| **Check-up rápido** | Fluxo novo da Etapa 8, sem exigir `auditor.toml` | Respostas sobre estrutura observável, problemas comprováveis, sinais para revisão e lacunas de verificação | Violação de arquitetura, aprovação de contrato, conclusão sobre código não analisado |
+| **Descoberta** | `audit`/`discover` sem contrato válido, ou `discover` explícito | Inventário, observações, candidatos a módulo, manifests, relações observadas e limitações | `findings` de conformidade; nenhuma observação vira violação |
+| **Conformidade arquitetural** | `auditor.toml` válido e aprovado pelo usuário | Achados das 12 regras com `rule_id`, severidade e evidência | Aprovação automática da arquitetura encontrada; mudança no contrato |
+
+O check-up é uma **camada aditiva** sobre os dados já produzidos pelo núcleo: ele não reclassifica observações de descoberta como violações. A ausência de contrato continua sendo informada como "conformidade ainda não verificada", não como aprovação.
+
+## O que o produto consegue verificar hoje
+
+### Regras de conformidade (exigem contrato)
+
+| `rule_id` | Severidade | Pré-requisito | Evidência usada | Limite que precisa ser dito |
+|---|---|---|---|---|
+| `dep.not_allowed` | `error` | Módulo declarado com `allowed_dependencies`; aresta resolvida | Arquivo, linha e declaração de import | Vale para o que o analisador consegue resolver; imports dinâmicos e símbolos sem arquivo não são concluídos |
+| `dep.layer_not_allowed` | `error` | Contrato v2/v3 com camadas | Aresta resolvida permitida pelo módulo, mas não pela camada | `dep.not_allowed` tem precedência; camada ausente em tempo de execução vira limitação |
+| `dep.domain_not_allowed` | `error` | Contrato v3 com domínios | Aresta resolvida permitida pelas dimensões anteriores | Módulo sem domínio gera limitação, não erro |
+| `dep.custom_not_allowed` | `error` ou `needs_review` | Regra declarada no contrato v3 | Aresta resolvida e definição da regra | Nenhuma regra executa código; severidade vem da declaração |
+| `dep.cycle` | `warning` | Grafo com arestas resolvidas | Componente fortemente conectado, até 8 arestas na evidência | Ciclo é sinal estrutural, não prova de defeito; um achado por componente |
+| `module.no_files` | `warning` | Módulo declarado no contrato | Inventário de arquivos do módulo | Não afirma que o código é inútil |
+| `module.concentration` | `needs_review` | Grafo resolvido; limite fixo de 3 origens ou destinos distintos | Pares origem/destino deduplicados | Limite é sinal para revisão, não limite ótimo universal |
+| `code.duplicated` | `needs_review` | Linhas já lidas pela análise, com 40+ caracteres | Linha idêntica em mais de um arquivo | Não detecta blocos, renomeações ou trechos reformatados |
+| `module.unreferenced` | `needs_review` | Módulo com arquivos incluídos e zero arestas incidentes | Grafo resolvido | É proxy por módulo, **não prova de código morto** |
+| `dep.unresolved` | `needs_review` | Import que não pôde ser associado a um único módulo | Especificador, candidatos e local | Indica limite da resolução, não uma dependência proibida |
+| `file.unmapped` | `needs_review` | Arquivo de código incluído fora de todos os módulos | Caminho do arquivo | Pode ser arquivo legítimo fora do escopo declarado |
+| `file.ambiguous_module` | `needs_review` | Arquivo que corresponde a mais de um `path` do contrato | Caminho e candidatos ordenados | Nenhum candidato é escolhido automaticamente |
+
+Ordem de precedência no v3: módulo → camada → domínio → regra personalizada. Exceções declaradas suprimem apenas o achado exato e continuam visíveis em `exceptions_applied` e nas limitações.
+
+### Verificações independentes de contrato (check-up e descoberta)
+
+- Inventário somente leitura, com motivos de exclusão e contagem de código incluído/analisado/não analisado (`coverage` e `skip_summary`).
+- Observações de dependências a partir de Rust, TypeScript/JavaScript e Python, com arquivo, linha e evidência — sem rótulo de permitida/proibida.
+- Candidatos a módulo e componentes a partir de manifests e diretórios, sempre como sugestão que exige confirmação.
+- Leitura de `Cargo.toml`, `package.json`, `pyproject.toml` e `go.mod`, separando dependências declaradas, built-ins e pacotes não confirmados.
+- Integrações explícitas reconhecidas em um subconjunto estreito (`invoke(...)` Tauri, comandos registrados e chamada literal da extensão à CLI); o resto vira revisão ou limitação.
+
+A lista de verificações **independentes de contrato que se tornarão achados do check-up** é decidida na 8.4 com matriz de valor, custo e falso positivo. Até lá, descoberta continua sem achados classificados.
+
+## O que ainda não consegue verificar
+
+- Código Go, Java, C#, C++ e Ruby: manifests e inventário são lidos, mas o código não tem analisador; a cobertura parcial é explícita.
+- Correção lógica, comportamento em execução, segurança, vulnerabilidades e versões desatualizadas (sem consulta externa).
+- Comportamento dinâmico: imports construídos em tempo de execução, macros complexas, código gerado, `tsconfig` externo e workspaces npm resolvidos por registry.
+- Semântica de duplicação: apenas repetição exata de linha longa.
+- Presença ou ausência de testes não é prova de qualidade; qualquer verificação nesse sentido no check-up será apresentada como lacuna de verificação.
+- A ferramenta não executa testes do projeto analisado nem altera `auditor.toml`. A gravação pelo Architecture Builder exige diff e confirmação separada.
+
+## Perguntas que o produto deve responder
+
+1. Meu projeto tem problemas estruturais visíveis? (check-up: sim/não/parcial, com evidência)
+2. Quais são os três pontos que merecem atenção primeiro? (somente quando houver critério determinístico de ordenação)
+3. O que cada ponto significa, em linguagem comum?
+4. O que pode acontecer se eu ignorar? (consequência plausível, nunca impacto inventado)
+5. Como posso pedir ajuda a uma IA sem perder contexto? (contexto copiável e revisável, sem envio automático)
+6. O que o auditor não conseguiu verificar? (cobertura, linguagens sem analisador, ambiguidades)
+
+## Regras de honestidade
+
+- "Não encontrou" ≠ "não existe"; "não conseguiu verificar" é sempre uma categoria separada.
+- `needs_review` nunca é tratado como erro confirmado; severidade não é prioridade automática.
+- Toda conclusão precisa de regra aplicável e evidência rastreável (arquivo, linha ou descrição do caminho).
+- A interface não implementa regras: textos explicativos vêm do núcleo ou de catálogos de apresentação sem lógica de auditoria.
+
+Os detalhes por linguagem e regra estão em [CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md) e as jornadas em [USER_JOURNEYS.md](USER_JOURNEYS.md).

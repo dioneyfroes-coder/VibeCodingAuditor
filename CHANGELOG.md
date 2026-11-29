@@ -51,7 +51,7 @@ Candidata de correção da Etapa 7. Reúne a estabilização visual da janela, a
 
 - Seletor de pasta nativo ancorado à janela principal e cor de fundo do WebView2 alinhada ao CSS; a janela permanece visível desde a criação.
 - Desinstalador remove o diretório de dados do aplicativo e os `auditor.toml` das raízes registradas somente após confirmação explícita; `/S` exige `/DELETEAPPDATA`, e atualizações preservam dados.
-- Workflow de release exige `WINDOWS_CERTIFICATE` e `WINDOWS_CERTIFICATE_PASSWORD`, importa um PFX autoassinado gerado pelo projeto e falha se `Get-AuthenticodeSignature` não indicar cadeia válida no runner (`E7.6`).
+- Workflow de release exige `WINDOWS_CERTIFICATE` e `WINDOWS_CERTIFICATE_PASSWORD`, importa um PFX autoassinado gerado pelo projeto, fixa a impressão digital do signatário e exige carimbo de tempo RFC3161 (`E7.7`).
 - Atualizador manual verifica `latest.json` assinado por chave pública Tauri; download e instalação só começam após confirmação, sem reinício automático. A chave privada está apenas no segredo `TAURI_SIGNING_PRIVATE_KEY`.
 
 ### Validação local
@@ -60,8 +60,8 @@ Suíte completa verde: 331 testes Rust, 44 testes desktop, 8 testes de versão/m
 
 ### Limitações
 
-- A assinatura é autoassinada: garante integridade, mas o Windows não confia na raiz do projeto fora do runner, então o instalador pode mostrar “Publicador desconhecido” e SmartScreen.
-- A assinatura real no GitHub Actions e o download/confirmação do atualizador contra GitHub Releases dependem da publicação da tag `v0.6.0-rc.2`; builds locais não são releases oficiais.
+- A assinatura é autoassinada: o CI fixa o signatário e o timestamp, mas o Windows dos usuários não confia na raiz do projeto, então o instalador pode mostrar “Publicador desconhecido” e SmartScreen.
+- A primeira execução da release foi cancelada após travar na importação do certificado; a tag `v0.6.0-rc.2` será recriada no commit corrigido. Assinatura real no GitHub Actions e download/confirmação do atualizador contra GitHub Releases seguem pendentes; builds locais não são releases oficiais.
 - O repaint claro inicial da janela, o diálogo interativo do desinstalador e a validação fora do Windows 11 local permanecem pendentes.
 
 ## 0.6.0 — planejada

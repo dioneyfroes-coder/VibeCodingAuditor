@@ -33,9 +33,9 @@ A validação automatizada está registrada em [docs/validation/etapa-4](docs/va
 
 ### Certificado de assinatura Windows
 
-Por decisão `E7.6`, o projeto não compra certificado. O workflow usa um certificado **autoassinado de Code Signing**, gerado localmente com ferramentas do Windows, com senha aleatória e chave privada guardada somente nos segredos `WINDOWS_CERTIFICATE` e `WINDOWS_CERTIFICATE_PASSWORD`. O certificado é importado apenas no runner; `scripts/import-windows-certificate.ps1` o coloca na raiz do usuário do runner para que `Get-AuthenticodeSignature` valide a cadeia durante o build. Nenhum `.pfx`, senha ou chave privada entra no repositório.
+Por decisões `E7.6` e `E7.7`, o projeto não compra certificado. O workflow usa um certificado **autoassinado de Code Signing**, gerado localmente com ferramentas do Windows, com senha aleatória e chave privada guardada somente nos segredos `WINDOWS_CERTIFICATE` e `WINDOWS_CERTIFICATE_PASSWORD`. O certificado é importado apenas no runner; `scripts/import-windows-certificate.ps1` devolve a impressão digital ao workflow, que fixa esse valor e exige assinatura com carimbo de tempo RFC3161. A loja raiz do runner não é alterada. Nenhum `.pfx`, senha ou chave privada entra no repositório.
 
-**Limitação importante:** a cadeia é confiável somente no runner. Em máquinas de usuários, o Windows não conhece essa raiz: o instalador pode exibir **“Publicador desconhecido”** e o SmartScreen. A assinatura prova que o artefato não foi alterado desde o build, mas não prova identidade pública. Para confiança pública gratuita, a alternativa é o SignPath Foundation para projetos open source, que exige candidatura e aprovação externa.
+**Limitação importante:** em máquinas de usuários, o Windows não conhece essa raiz: o instalador pode exibir **“Publicador desconhecido”** e o SmartScreen. A verificação no CI prova que o artefato foi assinado pela chave cuja impressão digital foi fixada e possui carimbo de tempo; não prova identidade pública. Para confiança pública gratuita, a alternativa é o SignPath Foundation para projetos open source, que exige candidatura e aprovação externa.
 
 Para rotacionar a credencial, gere um novo PFX autoassinado e repita os comandos abaixo fora do repositório:
 
@@ -54,7 +54,7 @@ gh secret set WINDOWS_CERTIFICATE_PASSWORD --body 'senha-do-pfx'
 
 | Sintoma | Ação |
 |---|---|
-| SmartScreen avisa que o publicador é desconhecido | Esperado com a assinatura autoassinada da decisão `E7.6`: o Windows não confia na raiz do projeto. Confira a assinatura nas propriedades do arquivo e, sobretudo, o hash em `SHA256SUMS.txt`. |
+| SmartScreen avisa que o publicador é desconhecido | Esperado com a assinatura autoassinada das decisões `E7.6`/`E7.7`: o Windows não confia na raiz do projeto. Confira o signatário nas propriedades do arquivo e, sobretudo, o hash em `SHA256SUMS.txt`. |
 | “Verificar atualizações” informa falha de rede ou manifesto ausente | O manifesto é publicado junto com a release da versão instalada. Confira se `latest.json` existe nessa tag; builds locais não publicam manifesto. |
 | A extensão não encontra a CLI | Configure `vibeCodingAuditor.cliPath`; não é feita varredura recursiva nem alteração do `PATH`. |
 | A desktop não encontra o histórico esperado | Confira o campo “Banco de histórico”; o padrão é `%APPDATA%\com.vibecodingauditor.desktop\auditor.db`, diferente da CLI isolada. |

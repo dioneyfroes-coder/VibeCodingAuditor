@@ -136,17 +136,35 @@ jobs:
 
       - name: Verificar assinatura do instalador
         shell: pwsh
+        env:
+          EXPECTED_THUMBPRINT: ${{ steps.signing.outputs.thumbprint }}
         run: |
           $installer = Get-ChildItem 'target/release/bundle/nsis' -Filter '*-setup.exe' -File |
             Select-Object -First 1
           if (-not $installer) { throw 'Instalador NSIS não encontrado para verificação da assinatura' }
-          $signature = Get-AuthenticodeSignature -FilePath $installer.FullName
-          if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate) {
-            throw "Assinatura inválida: $($signature.Status) - $($signature.StatusMessage)"
+          if ([string]::IsNullOrWhiteSpace($env:EXPECTED_THUMBPRINT)) {
+            throw 'A impressão digital esperada do certificado não foi informada.'
           }
-          Write-Host "Instalador assinado por $($signature.SignerCertificate.Subject)"
-          if ($signature.SignerCertificate.Subject -eq $signature.SignerCertificate.Issuer) {
-            Write-Host 'Aviso: certificado autoassinado; a cadeia é válida apenas neste runner, não para usuários finais.'
+          $signature = Get-AuthenticodeSignature -FilePath $installer.FullName
+          if (-not $signature.SignerCertificate) {
+            throw "Instalador sem certificado de assinatura: $($signature.Status) - $($signature.StatusMessage)"
+          }
+          $actualThumbprint = $signature.SignerCertificate.Thumbprint
+          if ($actualThumbprint -ne $env:EXPECTED_THUMBPRINT) {
+            throw "Signatário inesperado: $actualThumbprint (esperado $env:EXPECTED_THUMBPRINT)"
+          }
+          $selfSigned = $signature.SignerCertificate.Subject -eq $signature.SignerCertificate.Issuer
+          if ($signature.Status -eq 'Valid') {
+            Write-Host "Instalador assinado por $($signature.SignerCertificate.Subject)"
+          }
+          elseif ($selfSigned -and $signature.Status -eq 'UnknownError') {
+            Write-Host 'Aviso: certificado autoassinado; o Windows não confia na cadeia. Integridade confirmada pela impressão digital fixada.'
+          }
+          else {
+            throw "Assinatura inaceitável: $($signature.Status) - $($signature.StatusMessage)"
+          }
+          if (-not $signature.TimeStamperCertificate) {
+            throw 'A assinatura do instalador não possui carimbo de tempo RFC3161.'
           }
 
       - name: Verificar artefato do atualizador
@@ -220,7 +238,7 @@ jobs:
           ## Limitações conhecidas
 
           - O instalador é assinado no CI com um certificado autoassinado gerado pelo projeto e guardado nos segredos WINDOWS_CERTIFICATE e WINDOWS_CERTIFICATE_PASSWORD; builds locais continuam sem assinatura de código.
-          - A assinatura autoassinada prova integridade do artefato, mas não é uma cadeia confiável para o Windows. O instalador pode exibir "Publicador desconhecido" e o SmartScreen; confirme sempre o hash publicado em SHA256SUMS.txt.
+          - A assinatura autoassinada prova integridade do artefato: o CI fixa a impressão digital do signatário e exige carimbo de tempo. Ela não é uma cadeia confiável para o Windows; o instalador pode exibir "Publicador desconhecido" e o SmartScreen. Confirme sempre o hash publicado em SHA256SUMS.txt.
           - A validação em VM limpa e em matriz multiplataforma ainda depende de checklist manual; a desinstalação com confirmação é validada localmente.
           - Alertas de dependências dev-only permanecem documentados; as dependências de produção passam no gate npm audit --omit=dev.
           - A descoberta continua somente leitura e nunca cria auditor.toml sem confirmação explícita.

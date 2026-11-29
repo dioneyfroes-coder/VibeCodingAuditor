@@ -70,6 +70,11 @@ export async function clickEnabled(label) {
 
 /// Troca a raiz pelo campo de texto, equivalente à seleção de pasta sem diálogo nativo.
 export async function setProjectRoot(root) {
+  // A janela Tauri pode abrir antes da primeira pintura do React em hosts lentos.
+  await browser.waitUntil(
+    async () => (await $$('input')).length >= 1,
+    { timeout: 20_000, timeoutMsg: 'o campo de caminho da raiz não apareceu' },
+  );
   const inputs = await $$('input');
   assert.ok(inputs.length >= 1, 'o campo de caminho da raiz deve existir');
   await inputs[0].setValue(root);
@@ -78,7 +83,12 @@ export async function setProjectRoot(root) {
 /// Aponta o histórico para um banco temporário fora do repositório.
 export async function setDatabase(databasePath) {
   const settings = await $('details.painel-config summary');
+  await settings.waitForExist({ timeout: 20_000 });
   await settings.click();
+  await browser.waitUntil(
+    async () => (await $$('details.painel-config input')).length === 1,
+    { timeout: 20_000, timeoutMsg: 'o campo do banco de histórico não apareceu' },
+  );
   const inputs = await $$('details.painel-config input');
   assert.equal(inputs.length, 1, 'o campo do banco de histórico deve existir');
   await inputs[0].setValue(databasePath);

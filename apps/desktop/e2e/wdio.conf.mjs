@@ -20,7 +20,7 @@ const tauriDriverPath = process.env.TAURI_DRIVER_PATH;
 // diretório é explícito para não depender da ordem em que o runner aplica GITHUB_PATH.
 const edgeDriverDir = process.env.VCA_EDGEDRIVER_DIR;
 const driverEnv = edgeDriverDir
-  ? { PATH: `${edgeDriverDir};${process.env.PATH ?? ''}` }
+  ? { ...process.env, PATH: `${edgeDriverDir};${process.env.PATH ?? ''}` }
   : undefined;
 if (!existsSync(appBinaryPath)) {
   throw new Error(`Executável ausente: ${appBinaryPath}. Execute npm --prefix apps/desktop run tauri build antes do E2E.`);

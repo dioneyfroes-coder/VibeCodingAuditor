@@ -33,6 +33,12 @@ Todos os comandos abaixo foram executados nesta máquina e terminaram com códig
 
 O E2E desktop da candidata instalada foi executado com o binário em `%LOCALAPPDATA%\Vibe Coding Auditor\auditor-desktop.exe`, `TAURI_DRIVER_PATH` apontando para o `tauri-driver` local e `VCA_EDGEDRIVER_DIR` apontando para o `msedgedriver` 158. O comando foi envolvido por `scripts/windows/run-deelevated.ps1` para evitar a limitação do WebView2 com integridade alta. Resultado: `npm --prefix apps/desktop run test:e2e` = `0` (`3 passed, 3 total`, `7 passing`, WebView2 `158.0.4370.45`). Os três arquivos cobriram Builder, fluxos reais do desktop e persistência do histórico após reinício.
 
+## Diagnóstico do E2E no CI
+
+O CI do commit corrigido pela `E7.7` (`2f050bb`) falhou no E2E desktop: `runas.exe` iniciava o filho com um ambiente novo e não repassava `VCA_EDGEDRIVER_DIR`, `VCA_APP_BINARY` ou `TAURI_DRIVER_PATH`. A correção propagou essas variáveis, mas o CI `46217539322` ainda falhou: o `tauri-driver` não encontrava o `msedgedriver` 157 instalado pelo workflow e tentava baixá-lo, com erro de overload do `ExtractToDirectory` no PowerShell 5.1 do runner.
+
+O ambiente passado ao serviço continha apenas `PATH`, e o PATH do processo de integridade média não era propagado. A correção final repassa `PATH` em `scripts/windows/run-deelevated.ps1` e usa o ambiente completo em `apps/desktop/e2e/wdio.conf.mjs`, com o diretório do driver na frente. Validação local: `npm --prefix apps/desktop run test:e2e` = `0` (`3 passed, 3 total`, `7 testes`, WebView2 `158.0.4370.45`); `npm --prefix apps/desktop test` = `0` (44); parser do PowerShell = `0` erro; `git diff --check` = `0`. A verificação em CI com a correção ainda está pendente.
+
 ## Artefatos locais
 
 - Build Tauri com `TAURI_SIGNING_PRIVATE_KEY` fora do repositório: `0`; gerou `target\release\bundle\nsis\Vibe Coding Auditor_0.6.0-rc.2_x64-setup.exe` e o `.sig` correspondente.

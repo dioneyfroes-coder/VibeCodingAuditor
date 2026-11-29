@@ -34,10 +34,10 @@ $outputLog = Join-Path $root 'output.log'
 $exitFile = Join-Path $root 'exit.code'
 
 # runas.exe inicia o filho com um ambiente novo. As variáveis explícitas do E2E
-# precisam ser repassadas para o processo de integridade média; sem isso o
-# tauri-driver tenta baixar o msedgedriver novamente e falha em runners mais novos.
+# e o PATH precisam ser repassados ao processo de integridade média; sem o PATH
+# o tauri-driver não encontra o msedgedriver instalado pelo CI e tenta baixá-lo.
 $environmentLines = @()
-foreach ($name in @('VCA_APP_BINARY', 'VCA_EDGEDRIVER_DIR', 'TAURI_DRIVER_PATH')) {
+foreach ($name in @('VCA_APP_BINARY', 'VCA_EDGEDRIVER_DIR', 'TAURI_DRIVER_PATH', 'PATH')) {
   $value = [Environment]::GetEnvironmentVariable($name)
   if (-not [string]::IsNullOrWhiteSpace($value)) {
     $environmentLines += "set `"$name=$value`""

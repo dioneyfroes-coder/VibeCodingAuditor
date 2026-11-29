@@ -625,6 +625,96 @@ pre.contrato {
   font-size: 12px;
 }
 
+.checkup-indicadores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+}
+
+.checkup-indicadores li {
+  display: grid;
+  gap: 2px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 10px 12px;
+}
+
+.checkup-indicador-valor {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.checkup-comeco,
+.achado-grupo {
+  border-top: 1px solid var(--borda);
+  margin-top: 16px;
+  padding-top: 8px;
+}
+
+.checkup-comeco ol {
+  margin: 8px 0;
+  padding-left: 22px;
+}
+
+.checkup-comeco li + li {
+  margin-top: 8px;
+}
+
+.achado-explicacao p {
+  margin: 6px 0;
+}
+
+.proximo-passo {
+  border-left: 3px solid var(--sucesso);
+  border-radius: 8px;
+  background: rgba(87, 211, 140, 0.08);
+  margin-top: 16px;
+  padding: 10px 12px;
+}
+
+.builder-choices {
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  margin: 12px 0;
+  padding: 10px 12px;
+}
+
+.builder-choices legend {
+  font-weight: 700;
+  padding: 0 6px;
+}
+
+.builder-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  margin: 10px 0;
+}
+
+.builder-choice input {
+  margin-top: 3px;
+  width: auto;
+}
+
+.builder-choice strong,
+.builder-choice .detail {
+  display: block;
+}
+
+.builder-choice .exemplo {
+  font-size: 12px;
+  color: var(--acento);
+}
+
+.mudanca-contagens {
+  margin: 4px 0 0 20px;
+}
+
 @media (max-width: 1100px) {
   .workspace {
     grid-template-columns: 1fr;

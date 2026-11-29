@@ -8,9 +8,13 @@
   "include": [
     "src/skipSummary.ts",
     "src/reportView.ts",
+    "src/checkupView.ts",
+    "src/model.ts",
     "src/status.ts",
     "src/viewState.ts",
     "src/builderFlow.ts",
-    "src/BuilderWizard.tsx"
+    "src/BuilderWizard.tsx",
+    "src/BuilderChoices.tsx",
+    "src/CheckupPanel.tsx"
   ]
 }

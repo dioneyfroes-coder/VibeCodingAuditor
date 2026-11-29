@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  BUILDER_CHOICES,
   BUILDER_STEPS,
   addDraftDomain,
   addDraftException,
   addDraftLayer,
   addDraftModule,
   addDraftRule,
+  choiceForProfile,
   complianceLines,
   decideDependency,
   decideObservedDependency,
@@ -21,6 +23,7 @@ import {
   observationLines,
   observedDecisionItems,
   previousStep,
+  profileForChoice,
   removeDraftDomain,
   removeDraftException,
   removeDraftModule,
@@ -101,6 +104,27 @@ function withReferences() {
     resolved_ambiguities: [{ subject: 'origem', detail: 'conflito', choice: 'domain' }],
   };
 }
+
+test('as escolhas simples usam somente perfis suportados pelo núcleo', () => {
+  assert.deepEqual(
+    BUILDER_CHOICES.map((choice) => [choice.id, choice.profile]),
+    [
+      ['basico', 'modular_monolith'],
+      ['camadas', 'layered_monolith'],
+      ['padrao', 'clean_hexagonal'],
+      ['nao_sei', 'modular_monolith'],
+    ],
+  );
+  assert.equal(profileForChoice('nao_sei'), 'modular_monolith');
+  assert.equal(profileForChoice('desconhecido'), 'modular_monolith');
+  assert.equal(choiceForProfile('modular_monolith'), 'basico');
+  assert.equal(choiceForProfile('layered_monolith'), 'camadas');
+  assert.equal(choiceForProfile('clean_hexagonal'), 'padrao');
+  for (const choice of BUILDER_CHOICES) {
+    assert.ok(choice.description.length > 0);
+    assert.match(choice.example, /Exemplo:/);
+  }
+});
 
 test('as dez etapas mantêm ordem fixa e navegação limitada', () => {
   assert.deepEqual(

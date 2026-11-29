@@ -84,7 +84,7 @@ Na descoberta:
 - Candidatos a módulo vêm de diretórios e manifests, têm `needs_confirmation: true` e não são aprovados automaticamente.
 - Dependências declaradas em `package.json`, `pyproject.toml`, `go.mod` e `Cargo.toml` são observações com origem e evidência; nenhuma é aprovada ou rejeitada pelo Auditor.
 
-O Builder percorre dez etapas: descoberta, escopo, organização, módulos, camadas, domínios, regras, exceções, dependências e revisão. Escolhas como “Não sei; quero começar com algo simples” são ponto de partida, não aprovação da estrutura encontrada.
+O Builder percorre dez etapas: descoberta, escopo, organização, módulos, camadas, domínios, regras, exceções, dependências e revisão. A primeira etapa começa pelo nome do projeto e por uma pergunta simples: ver a estrutura básica, separar por camadas, usar um padrão com direções definidas ou “Não sei; quero começar com algo simples”. Cada opção mostra um exemplo do que muda; nenhuma aprova a estrutura encontrada. A etapa de organização repete as mesmas opções com os nomes técnicos.
 
 ## Analisar apenas mudanças
 
@@ -114,7 +114,9 @@ A desktop usa por padrão `%APPDATA%\com.vibecodingauditor.desktop\auditor.db`. 
 
 ## Desktop e extensão VS Code
 
-A desktop mostra abas de resultados, mapa de módulos, contrato somente leitura e histórico. Trocar de projeto limpa resultados, mensagens e filtros anteriores.
+A desktop mostra abas de resultados, mapa de módulos, contrato somente leitura e histórico. O resultado em conformidade começa pelo resumo do que foi verificado, por **Por onde começar** e pelas seções **Encontramos**, **Precisa de atenção**, **Não conseguimos verificar** e **Informações**. Cada achado traz a explicação simples primeiro; caminho, linha, regra, evidência e identificador ficam em **Detalhes técnicos**. Números de módulos, pacotes e ligações também ficam nessa área recolhida. Trocar de projeto limpa resultados, mensagens e filtros anteriores.
+
+No histórico da desktop, cada execução registrada mostra a mudança nas contagens em relação à anterior. Isso não substitui `history compare`: a desktop compara números já gravados, enquanto a CLI compara a identidade estável de cada achado.
 
 A extensão oferece **Auditar ou descobrir projeto** pela paleta ou pelo menu de contexto, inclusive sem contrato. Em conformidade, os achados viram diagnósticos no painel **Problems**, preservando regra, severidade, arquivo e linha. Em descoberta, ela limpa diagnósticos antigos e mostra as observações no canal `Vibe Coding Auditor`. Nenhuma regra é reavaliada na extensão.
 

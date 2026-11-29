@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { useEffect, useState, type ReactNode } from 'react';
 
+import BuilderChoices from './BuilderChoices.js';
 import {
   BUILDER_STEPS,
   addDraftDomain,
@@ -8,6 +9,7 @@ import {
   addDraftLayer,
   addDraftModule,
   addDraftRule,
+  choiceForProfile,
   complianceLines,
   decideObservedDependency,
   detectedStatus,
@@ -20,6 +22,7 @@ import {
   observationLines,
   observedDecisionItems,
   previousStep,
+  profileForChoice,
   removeDraftDomain,
   removeDraftException,
   removeDraftModule,
@@ -39,6 +42,7 @@ import {
   updateDraftRule,
   validationMessage,
   warningText,
+  type BuilderChoiceId,
   type ContractDiff,
   type ContractDraft,
   type DiscoveryReport,
@@ -75,6 +79,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
   const [draft, setDraft] = useState<ContractDraft | null>(null);
   const [report, setReport] = useState<DiscoveryReport | null>(null);
   const [step, setStep] = useState(0);
+  const [choiceId, setChoiceId] = useState<BuilderChoiceId>('basico');
   const [validation, setValidation] = useState<ValidationResult | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [effects, setEffects] = useState<DraftEffects | null>(null);
@@ -101,6 +106,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
           return;
         }
         setDraft(initialDraft);
+        setChoiceId(choiceForProfile(initialDraft.profile));
         setReport(discovery);
         onStatus(builderStatus(detectedStatus(mode), 'success'));
       } catch (failure) {
@@ -139,6 +145,12 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
     } catch (failure) {
       onStatus(builderStatus(String(failure), 'error'));
     }
+  };
+
+  /// Primeira pergunta: escolhe um perfil já suportado pelo núcleo, sem gravar nada.
+  const chooseSimple = (id: BuilderChoiceId) => {
+    setChoiceId(id);
+    void chooseProfile(profileForChoice(id));
   };
 
   const review = async () => {
@@ -246,8 +258,27 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
   const discoveryStep = () => (
     <>
+      <h3>Primeiro, sobre seu projeto</h3>
+      <label>
+        Nome do projeto
+        <input
+          value={draft.project_name}
+          onChange={(event) => mutate((currentDraft) => ({
+            ...currentDraft,
+            project_name: event.target.value,
+          }))}
+        />
+      </label>
+      <p className="detail">
+        Não é preciso conhecer camadas ou domínios. Escolha uma intenção; você pode mudar depois.
+      </p>
+      <BuilderChoices selected={choiceId} onSelect={chooseSimple} />
+      <p className="hint">
+        A escolha apenas orienta a proposta inicial. Nenhum arquivo é criado ou alterado nesta etapa.
+      </p>
       <p className="hint">{warningText()}</p>
-      <h3>Módulos candidatos</h3>
+      <h3>O que o programa observou</h3>
+      <h4>Módulos candidatos</h4>
       {report?.candidates.candidate_modules.length ? (
         <ul className="builder-list">
           {report.candidates.candidate_modules.map((candidate) => (
@@ -264,7 +295,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
       ) : (
         <p className="detail">Nenhum módulo candidato; é possível configurar manualmente.</p>
       )}
-      <h3>Relações observadas</h3>
+      <h4>Relações observadas</h4>
       {report?.candidates.observed_dependencies.length ? (
         <ul className="builder-list">
           {report.candidates.observed_dependencies.map((dependency) => (
@@ -280,7 +311,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
       ) : (
         <p className="detail">Nenhuma relação observada nos analisadores disponíveis.</p>
       )}
-      <h3>Cobertura</h3>
+      <h4>Cobertura</h4>
       {report?.candidates.languages.length ? (
         <ul className="detail">
           {report.candidates.languages.map((language) => (
@@ -293,7 +324,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
       ) : (
         <p className="detail">Nenhum arquivo com analisador conhecido.</p>
       )}
-      <h3>Ambiguidades e limitações</h3>
+      <h4>Ambiguidades e limitações</h4>
       <ul className="detail">
         {(report?.candidates.ambiguities ?? []).map((ambiguity) => (
           <li key={`${ambiguity.subject}-${ambiguity.detail}`}>
@@ -352,36 +383,13 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
   const organizationStep = () => (
     <>
-      <label className="choice">
-        <input
-          type="radio"
-          name="perfil"
-          checked={draft.profile === 'modular_monolith'}
-          onChange={() => void chooseProfile('modular_monolith')}
-        />
-        Monólito modular sem camadas
-      </label>
-      <label className="choice">
-        <input
-          type="radio"
-          name="perfil"
-          checked={draft.profile === 'layered_monolith'}
-          onChange={() => void chooseProfile('layered_monolith')}
-        />
-        Monólito modular em camadas
-      </label>
-      <label className="choice">
-        <input
-          type="radio"
-          name="perfil"
-          checked={draft.profile === 'clean_hexagonal'}
-          onChange={() => void chooseProfile('clean_hexagonal')}
-        />
-        Clean/Hexagonal (preset de camadas explícitas)
-      </label>
       <p className="detail">
-        Estilo: <code>{draft.style}</code>. Perfis em camadas gravam <code>architecture.layers</code>;
-        o perfil não é escrito no contrato.
+        Estas são as mesmas opções da primeira etapa, com os nomes técnicos ao lado. O perfil
+        escolhido não é escrito no contrato; somente as camadas resultantes.
+      </p>
+      <BuilderChoices selected={choiceId} onSelect={chooseSimple} />
+      <p className="detail">
+        Estilo: <code>{draft.style}</code>. Perfis em camadas gravam <code>architecture.layers</code>.
       </p>
     </>
   );

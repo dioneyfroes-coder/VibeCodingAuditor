@@ -238,6 +238,67 @@ export const BUILDER_STEPS: BuilderStep[] = [
   { id: 'revisao', label: 'Revisão', hint: 'Prévia e efeitos das regras' },
 ];
 
+/// Escolha simples da primeira pergunta; nunca é gravada no contrato.
+export type BuilderChoiceId = 'basico' | 'camadas' | 'padrao' | 'nao_sei';
+
+export interface BuilderChoice {
+  id: BuilderChoiceId;
+  label: string;
+  description: string;
+  example: string;
+  profile: BuilderProfile;
+}
+
+/// Opções apresentadas antes de qualquer campo técnico.
+///
+/// "Não sei" usa o mesmo perfil simples, sem criar um modelo novo no núcleo.
+export const BUILDER_CHOICES: BuilderChoice[] = [
+  {
+    id: 'basico',
+    label: 'Quero ver a estrutura básica',
+    description: 'Organiza o projeto por partes, sem camadas obrigatórias.',
+    example: 'Exemplo: módulos como dominio, aplicacao e infraestrutura.',
+    profile: 'modular_monolith',
+  },
+  {
+    id: 'camadas',
+    label: 'Quero separar por camadas',
+    description: 'Cada parte entra em uma camada e as ligações permitidas são explícitas.',
+    example: 'Exemplo: uma camada de interface pode usar a de aplicação.',
+    profile: 'layered_monolith',
+  },
+  {
+    id: 'padrao',
+    label: 'Quero um padrão com direções definidas',
+    description: 'Usa o modelo Clean/Hexagonal com camadas e direções do núcleo.',
+    example: 'Exemplo: o centro da aplicação não depende da interface.',
+    profile: 'clean_hexagonal',
+  },
+  {
+    id: 'nao_sei',
+    label: 'Não sei; quero começar com algo simples',
+    description: 'Começa como estrutura básica. Nada impede revisar depois.',
+    example: 'Exemplo: só os módulos encontrados, sem camadas.',
+    profile: 'modular_monolith',
+  },
+];
+
+/// Perfil efetivo de cada opção; a interface não cria perfis próprios.
+export function profileForChoice(id: BuilderChoiceId): BuilderProfile {
+  return BUILDER_CHOICES.find((choice) => choice.id === id)?.profile ?? 'modular_monolith';
+}
+
+/// Opção exibida quando o rascunho já traz um perfil definido.
+export function choiceForProfile(profile: BuilderProfile): BuilderChoiceId {
+  if (profile === 'layered_monolith') {
+    return 'camadas';
+  }
+  if (profile === 'clean_hexagonal') {
+    return 'padrao';
+  }
+  return 'basico';
+}
+
 /// Aviso exibido em todas as etapas com sugestões vindas da descoberta.
 export const BUILDER_WARNING =
   'As dependências observadas não são aprovadas automaticamente.';

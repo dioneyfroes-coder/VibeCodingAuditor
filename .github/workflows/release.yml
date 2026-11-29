@@ -198,12 +198,16 @@ jobs:
           $installer = Get-ChildItem 'target/release/bundle/nsis' -Filter '*-setup.exe' -File |
             Select-Object -First 1
           if (-not $installer) { throw 'Instalador NSIS não encontrado' }
-          Copy-Item $installer.FullName $staging
+          # O gh CLI publica assets com espaços no nome usando pontos. Normalizar antes
+          # mantém latest.json e SHA256SUMS.txt iguais aos nomes baixados da release.
+          $installerAssetName = $installer.Name.Replace(' ', '.')
+          Copy-Item $installer.FullName (Join-Path $staging $installerAssetName)
 
           $signature = Get-ChildItem 'target/release/bundle/nsis' -Filter '*-setup.exe.sig' -File |
             Select-Object -First 1
           if (-not $signature) { throw 'Assinatura do atualizador não encontrada' }
-          Copy-Item $signature.FullName $staging
+          $signatureAssetName = $signature.Name.Replace(' ', '.')
+          Copy-Item $signature.FullName (Join-Path $staging $signatureAssetName)
 
           $vsix = Get-ChildItem 'extensions/vscode' -Filter '*.vsix' -File | Select-Object -First 1
           if (-not $vsix) { throw 'VSIX não encontrado' }
@@ -245,10 +249,10 @@ jobs:
           "@
           Set-Content -Path (Join-Path $staging 'release-notes.md') -Value $notes -Encoding utf8
 
-          $assetUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/$([uri]::EscapeDataString($installer.Name))"
+          $assetUrl = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/$([uri]::EscapeDataString($installerAssetName))"
           node scripts/build-update-manifest.mjs `
             --version $env:VERSION `
-            --signature (Join-Path $staging $signature.Name) `
+            --signature (Join-Path $staging $signatureAssetName) `
             --url $assetUrl `
             --output (Join-Path $staging 'latest.json') `
             --notes-file (Join-Path $staging 'release-notes.md')

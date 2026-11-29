@@ -47,9 +47,16 @@ interface CheckupPanelProps {
   onRuleFilter: (value: string) => void;
   onShowAll: () => void;
   onShowLess: () => void;
+  onCopyContext?: (id: string | null) => void;
 }
 
-function FindingCard({ finding }: { finding: Finding }) {
+function FindingCard({
+  finding,
+  onCopyContext,
+}: {
+  finding: Finding;
+  onCopyContext?: (id: string) => void;
+}) {
   const lines = explanationLines(finding.explanation, finding.message);
   return (
     <li className="achado-cartao">
@@ -74,6 +81,11 @@ function FindingCard({ finding }: { finding: Finding }) {
           </p>
         ))}
       </details>
+      {onCopyContext && (
+        <button type="button" className="secundario" onClick={() => onCopyContext(finding.id)}>
+          Copiar contexto deste achado
+        </button>
+      )}
     </li>
   );
 }
@@ -87,6 +99,7 @@ export default function CheckupPanel({
   onRuleFilter,
   onShowAll,
   onShowLess,
+  onCopyContext,
 }: CheckupPanelProps) {
   const severities = availableSeverities(report.findings);
   const rules = availableRules(report.findings);
@@ -107,6 +120,12 @@ export default function CheckupPanel({
       <h2>Resultado: {report.project}</h2>
       <p className="detail">{modeDescription}</p>
       <p className="summary">{reportSummaryPhrase(report.summary)}</p>
+
+      {onCopyContext && (
+        <button type="button" className="secundario" onClick={() => onCopyContext(null)}>
+          Copiar contexto do resumo
+        </button>
+      )}
 
       {coverageNotice && (
         <p className="checkup-aviso-cobertura" role="note">
@@ -210,7 +229,11 @@ export default function CheckupPanel({
                 <h3>{FINDING_GROUP_LABELS[group]}</h3>
                 <ul className="findings">
                   {grouped[group].map((finding) => (
-                    <FindingCard key={finding.id} finding={finding} />
+                    <FindingCard
+                      key={finding.id}
+                      finding={finding}
+                      onCopyContext={onCopyContext}
+                    />
                   ))}
                 </ul>
               </section>

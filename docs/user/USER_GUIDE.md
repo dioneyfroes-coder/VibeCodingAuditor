@@ -64,6 +64,24 @@ Interpretação das severidades:
 
 Severidade não é prioridade automática. Um `needs_review` pode ser mais importante para você do que um `warning`, dependendo do contexto.
 
+## Pedir ajuda a uma IA
+
+Na desktop, cada achado tem o botão **Copiar contexto deste achado**; acima da lista há **Copiar contexto do resumo**. O texto aparece em uma caixa editável: leia, remova o que não quiser compartilhar e só depois clique em **Copiar texto revisado**. A janela confirma a cópia; nada é enviado enquanto você não cola o texto em outro lugar.
+
+Pela CLI:
+
+```sh
+vibe-coding-auditor-cli context <pasta> --checkup
+vibe-coding-auditor-cli context <pasta> --checkup --finding "<id do achado>"
+vibe-coding-auditor-cli context <pasta>
+```
+
+Sem `--checkup`, o texto usa o modo escolhido pelo contrato. Em descoberta (`findings` vazio), a CLI informa que não há contexto de achado. A saída vai para o terminal: redirecione para um arquivo somente se você decidir guardá-la.
+
+O texto traz o modo, a explicação do núcleo, a regra técnica, caminho e linha, um trecho limitado de evidência, limitações/cobertura e um pedido explícito: explicar a causa provável, apresentar opções e riscos antes de propor alterações, sem mudar arquivos, remover regras ou dispensas e sem aprovar a arquitetura. Evidência, esperado e sugestão passam por mascaramento de padrões óbvios (senhas, tokens, chaves de API, credenciais em URL e chaves privadas). **O mascaramento é heurístico**: segredos em nomes ou formatos incomuns podem passar. Revise o texto antes de copiar, especialmente em projetos com dados sensíveis.
+
+O contexto é recalculado dos arquivos atuais no momento da ação e não é gravado no histórico. Se o projeto mudou desde a última execução exibida, o texto pode diferir do relatório na tela. A ferramenta continua funcionando sem internet e sem IA; nenhuma integração externa é automática.
+
 ## Contrato arquitetural
 
 `auditor.toml` descreve a arquitetura que você aprovou. Ele pertence ao projeto auditado e nunca é reescrito silenciosamente.

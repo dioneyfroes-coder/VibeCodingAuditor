@@ -5,6 +5,7 @@
 //! Será reutilizado pela CLI e, no futuro, pelo adaptador desktop.
 //! Persistência em SQLite pertence a uma etapa posterior.
 
+pub mod ai_context;
 pub mod analysis;
 pub mod audit;
 pub mod builder;

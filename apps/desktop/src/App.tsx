@@ -8,6 +8,8 @@ import { ask } from '@tauri-apps/plugin-dialog';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { useCallback, useEffect, useState } from 'react';
 
+import AiContextPanel from './AiContextPanel.js';
+import { contextTargetLabel, copyText } from './aiContextView.js';
 import BuilderWizard from './BuilderWizard.js';
 import {
   detectedStatus,
@@ -30,6 +32,7 @@ import {
   builderStatus,
   cancelledSelectionStatus,
   contractStatus,
+  contextStatus,
   errorStatus,
   graphStatus,
   historyStatus,
@@ -74,6 +77,9 @@ export default function App() {
   const [showAllObservations, setShowAllObservations] = useState(
     INITIAL_VIEW.showAllObservations,
   );
+  const [aiContext, setAiContext] = useState<{ text: string; target: string } | null>(null);
+  const [aiContextCopied, setAiContextCopied] = useState(false);
+  const [aiContextBusy, setAiContextBusy] = useState(false);
 
   useEffect(() => {
     let ativo = true;
@@ -114,6 +120,9 @@ export default function App() {
     setActivePanel(INITIAL_VIEW.activePanel);
     setShowAllFindings(INITIAL_VIEW.showAllFindings);
     setShowAllObservations(INITIAL_VIEW.showAllObservations);
+    setAiContext(null);
+    setAiContextCopied(false);
+    setAiContextBusy(false);
   }, []);
 
   /// Toda mudança de raiz começa do zero, inclusive quando o caminho é digitado.
@@ -278,6 +287,44 @@ export default function App() {
       reveal('resultado');
     });
 
+  /// Pede ao núcleo o texto de um achado ou do resumo; nada é enviado.
+  const openAiContext = (findingId: string | null) =>
+    execute('context', async () => {
+      setAiContextBusy(true);
+      try {
+        const text = await invoke<string>('ai_context', {
+          path: projectPath,
+          finding: findingId,
+          checkup: report?.mode === 'checkup',
+        });
+        setAiContext({ text, target: contextTargetLabel(findingId) });
+        setAiContextCopied(false);
+        pushStatus(contextStatus(`texto preparado: ${contextTargetLabel(findingId)}`));
+      } finally {
+        setAiContextBusy(false);
+      }
+    });
+
+  /// Edição manual do texto antes da cópia não altera o relatório.
+  const editAiContext = (text: string) => {
+    setAiContext((current) => (current ? { ...current, text } : current));
+    setAiContextCopied(false);
+  };
+
+  /// Cópia explícita e local; falha da janela vira status, nunca reenvio.
+  const copyAiContext = async () => {
+    if (aiContext === null) {
+      return;
+    }
+    try {
+      await copyText(aiContext.text);
+      setAiContextCopied(true);
+      pushStatus(contextStatus('texto revisado copiado para a área de transferência'));
+    } catch (failure) {
+      pushStatus(errorStatus('context', failure));
+    }
+  };
+
   const showGraph = () =>
     execute('graph', async () => {
       const result = await invoke<Analysis>('analyze_project', { path: projectPath });
@@ -427,7 +474,19 @@ export default function App() {
                     onRuleFilter={setRuleFilter}
                     onShowAll={() => setShowAllFindings(true)}
                     onShowLess={() => setShowAllFindings(false)}
+                    onCopyContext={openAiContext}
                   />
+                  {aiContext && (
+                    <AiContextPanel
+                      text={aiContext.text}
+                      target={aiContext.target}
+                      copied={aiContextCopied}
+                      busy={aiContextBusy}
+                      onTextChange={editAiContext}
+                      onCopy={copyAiContext}
+                      onClose={() => setAiContext(null)}
+                    />
+                  )}
                   <p className="proximo-passo">
                     <strong>Próximo passo:</strong>{' '}
                     {nextActionLine(

@@ -14,6 +14,7 @@ export type ActionName =
   | 'contract'
   | 'record'
   | 'history'
+  | 'context'
   | 'builder'
   | 'update';
 
@@ -37,6 +38,7 @@ const ACTION_LABELS: Record<ActionName, string> = {
   contract: 'Contrato',
   record: 'Registro',
   history: 'Histórico',
+  context: 'Contexto para IA',
   builder: 'Assistente',
   update: 'Atualização',
 };
@@ -109,6 +111,11 @@ export function historyStatus(count: number): ActionStatus {
         message: `${countLabel(count, 'execução', 'execuções')} no banco`,
       }
     : { action: 'history', kind: 'info', message: 'nenhuma execução registrada' };
+}
+
+/// Contexto local preparado ou copiado explicitamente pelo usuário.
+export function contextStatus(message: string, kind: StatusKind = 'success'): ActionStatus {
+  return { action: 'context', kind, message };
 }
 
 /// Estado do assistente: detecção, validação ou falha operacional.

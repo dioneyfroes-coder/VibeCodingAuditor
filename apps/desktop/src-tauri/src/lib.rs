@@ -8,6 +8,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use auditor_core::ai_context;
 use auditor_core::analysis::{self, Analysis};
 use auditor_core::audit::{self, DiscoveryReport, ProjectRun};
 use auditor_core::builder::{
@@ -87,6 +88,30 @@ fn audit_project(path: String) -> Result<AuditReport, String> {
 #[tauri::command]
 fn checkup_project(path: String) -> Result<AuditReport, String> {
     audit::checkup_project(Path::new(&path)).map_err(|error| error.to_string())
+}
+
+/// Gera o contexto local de um achado, ou do relatório inteiro, para revisão.
+///
+/// O texto é recalculado pelo núcleo a partir da raiz atual: a interface não
+/// reavalia regras e não envia o relatório de volta ao adaptador. Nenhum
+/// arquivo é gravado e nenhum serviço externo é contatado.
+#[tauri::command]
+fn ai_context(path: String, finding: Option<String>, checkup: bool) -> Result<String, String> {
+    let root = Path::new(&path);
+    let report = if checkup {
+        audit::checkup_project(root).map_err(|error| error.to_string())?
+    } else {
+        match audit::project_run(root).map_err(|error| error.to_string())? {
+            audit::ProjectRun::Compliance(run) => run.report,
+            audit::ProjectRun::Discovery(_) => {
+                return Err(
+                    "descoberta não produz achados; execute um check-up ou audite com contrato"
+                        .to_owned(),
+                );
+            }
+        }
+    };
+    ai_context::context(&report, finding.as_deref()).map_err(|error| error.to_string())
 }
 
 /// Produz o grafo de dependências com as classificações feitas pelo núcleo.
@@ -260,6 +285,7 @@ pub fn run() {
             default_database,
             audit_project,
             checkup_project,
+            ai_context,
             analyze_project,
             read_contract,
             load_project,
@@ -678,5 +704,38 @@ mod tests {
                 .rule_ids
                 .contains(&"dep.layer_not_allowed".to_owned())
         );
+    }
+
+    #[test]
+    fn ai_context_command_delegates_to_the_core() {
+        let root = project_fixture("checkup_cycle");
+        let report = audit::checkup_project(&root).expect("core must succeed");
+        let id = report.findings[0].id.clone();
+        let text = ai_context(root.to_string_lossy().into_owned(), Some(id.clone()), true)
+            .expect("command must succeed");
+
+        assert_eq!(
+            text,
+            ai_context::context(&report, Some(&id)).expect("core must succeed")
+        );
+        assert!(text.contains("checkup.cycle"));
+        assert!(text.contains("Revise antes de copiar"));
+    }
+
+    #[test]
+    fn ai_context_command_refuses_unknown_finding_and_discovery() {
+        let root = project_fixture("checkup_cycle");
+        let error = ai_context(
+            root.to_string_lossy().into_owned(),
+            Some("inexistente".to_owned()),
+            true,
+        )
+        .expect_err("unknown finding must fail");
+        assert!(error.contains("achado não encontrado"));
+
+        let discovery = project_fixture("discovery_no_contract");
+        let error = ai_context(discovery.to_string_lossy().into_owned(), None, false)
+            .expect_err("discovery must not produce a context");
+        assert!(error.contains("descoberta"));
     }
 }

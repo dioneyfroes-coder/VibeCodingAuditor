@@ -52,6 +52,17 @@ enum Commands {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Gera um contexto local para revisar e copiar manualmente para uma IA.
+    Context {
+        /// Diretório raiz do projeto já auditado.
+        root: PathBuf,
+        /// Identificador de um achado; sem este argumento, inclui todos.
+        #[arg(long)]
+        finding: Option<String>,
+        /// Executa o check-up rápido em vez de escolher o modo pelo contrato.
+        #[arg(long)]
+        checkup: bool,
+    },
     /// Aplica as regras e gera um relatório de auditoria.
     Audit {
         /// Diretório raiz do projeto a ser auditado.
@@ -169,6 +180,11 @@ fn dispatch_command(args: Args) -> Result<u8, Box<dyn std::error::Error>> {
             format,
             output,
         }) => checkup_command(&root, format, output.as_deref()),
+        Some(Commands::Context {
+            root,
+            finding,
+            checkup,
+        }) => context_command(&root, finding.as_deref(), checkup),
         Some(Commands::Audit {
             root,
             format,
@@ -428,6 +444,33 @@ fn checkup_command(
     Ok(0)
 }
 
+/// Gera texto local para compartilhar manualmente um achado com uma IA.
+///
+/// Nenhum arquivo é gravado e nenhuma rede é acessada: a saída destina-se à
+/// revisão da pessoa antes de qualquer cópia.
+fn context_command(
+    root: &Path,
+    finding: Option<&str>,
+    checkup: bool,
+) -> Result<u8, Box<dyn std::error::Error>> {
+    let report = if checkup {
+        auditor_core::audit::checkup_project(root)?
+    } else {
+        match auditor_core::audit::project_run(root)? {
+            auditor_core::audit::ProjectRun::Compliance(run) => run.report,
+            auditor_core::audit::ProjectRun::Discovery(_) => {
+                println!(
+                    "Modo descoberta: não há achados que possam ser compartilhados como contexto."
+                );
+                return Ok(0);
+            }
+        }
+    };
+
+    println!("{}", auditor_core::ai_context::context(&report, finding)?);
+    Ok(0)
+}
+
 /// Executa a auditoria, renderiza o relatório e o envia ao destino escolhido.
 fn audit_command(
     root: &Path,
@@ -664,6 +707,35 @@ mod tests {
 
         let error = Args::try_parse_from(["vibe-coding-auditor-cli", "discover"])
             .expect_err("discover must require a root");
+        assert_eq!(error.kind(), ErrorKind::MissingRequiredArgument);
+    }
+
+    #[test]
+    fn context_subcommand_parses_finding_and_checkup() {
+        let args = Args::try_parse_from([
+            "vibe-coding-auditor-cli",
+            "context",
+            "projeto",
+            "--finding",
+            "checkup.cycle:src/a.rs",
+            "--checkup",
+        ])
+        .expect("context must parse");
+        match args.command {
+            Some(Commands::Context {
+                root,
+                finding,
+                checkup,
+            }) => {
+                assert_eq!(root.as_path(), Path::new("projeto"));
+                assert_eq!(finding.as_deref(), Some("checkup.cycle:src/a.rs"));
+                assert!(checkup);
+            }
+            _ => panic!("context command must be selected"),
+        }
+
+        let error = Args::try_parse_from(["vibe-coding-auditor-cli", "context"])
+            .expect_err("context must require a root");
         assert_eq!(error.kind(), ErrorKind::MissingRequiredArgument);
     }
 

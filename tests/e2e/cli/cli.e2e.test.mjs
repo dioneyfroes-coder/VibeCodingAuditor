@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +41,16 @@ function fixture(name) {
 
 function tempDir(label) {
   return mkdtempSync(path.join(tmpdir(), `vca-e2e-${label}-`));
+}
+
+/// Nomes relativos dos arquivos de uma raiz, para provar que a leitura é só leitura.
+function fileList(root, directory = root) {
+  return readdirSync(directory, { withFileTypes: true })
+    .flatMap((entry) => {
+      const full = path.join(directory, entry.name);
+      return entry.isDirectory() ? fileList(root, full) : [path.relative(root, full)];
+    })
+    .sort();
 }
 
 test('CLI E2E — ajuda e versão usam o executável real', () => {
@@ -178,4 +196,48 @@ test('CLI E2E — histórico registra descoberta e consulta o banco', () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('CLI E2E — contexto vem do núcleo, é local e não grava no projeto', () => {
+  const root = tempDir('context');
+  const project = path.join(root, 'projeto');
+  try {
+    cpSync(fixture('checkup_cycle'), project, { recursive: true });
+    const before = fileList(project);
+    const run = runCli(['context', project, '--checkup']);
+
+    assert.equal(run.code, 0, run.stderr);
+    assert.match(run.stdout, /# Contexto para IA/);
+    assert.match(run.stdout, /Revise antes de copiar: nada foi enviado automaticamente/);
+    assert.match(run.stdout, /segredos óbvios mascarados/);
+    assert.match(run.stdout, /checkup\.cycle/);
+    assert.match(run.stdout, /Não altere arquivos/);
+    assert.deepEqual(fileList(project), before, 'contexto não pode criar arquivos');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI E2E — contexto seleciona um achado e recusa identificador inexistente', () => {
+  const project = fixture('checkup_cycle');
+  const reportRun = runCli(['checkup', project, '--format', 'json']);
+  assert.equal(reportRun.code, 0, reportRun.stderr);
+  const report = JSON.parse(reportRun.stdout);
+  assert.ok(report.findings.length > 0);
+
+  const id = report.findings[0].id;
+  const one = runCli(['context', project, '--checkup', '--finding', id]);
+  assert.equal(one.code, 0, one.stderr);
+  assert.ok(one.stdout.includes(`Identificador: ${id}`));
+  assert.match(one.stdout, /Achados incluídos: 1 de 1/);
+
+  const missing = runCli(['context', project, '--checkup', '--finding', 'inexistente']);
+  assert.equal(missing.code, 2);
+  assert.match(missing.stderr, /achado não encontrado/);
+});
+
+test('CLI E2E — descoberta não inventa contexto de achado', () => {
+  const run = runCli(['context', fixture('discovery_no_contract')]);
+  assert.equal(run.code, 0, run.stderr);
+  assert.match(run.stdout, /Modo descoberta: não há achados/);
 });

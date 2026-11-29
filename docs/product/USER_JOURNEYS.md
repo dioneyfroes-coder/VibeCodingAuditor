@@ -8,7 +8,7 @@ Jornadas descritas a partir da tarefa da pessoa, não dos módulos do motor. Ela
 2. Escolhe "Check-up rápido". Não precisa criar `auditor.toml`, nem saber o que ele é.
 3. O resumo responde: o que foi verificado, o que foi encontrado, o que precisa de revisão, o que não pôde ser analisado e qual é o próximo passo. Não há nota de 0 a 100 nem selo de "projeto saudável".
 4. Abre o primeiro item: título simples, o que encontramos, o que isso significa, por que merece atenção e o que fazer agora. Detalhes técnicos (regra, arquivo, linha, evidência) ficam em uma seção expansível.
-5. Copia o contexto para uma IA, revisa o texto antes de copiar e decide o que fazer. Nada é enviado automaticamente.
+5. Pede **Copiar contexto deste achado**, lê o texto gerado localmente, remove o que não quiser compartilhar e só então copia para a IA de sua escolha. O texto inclui limitações e pede causa, opções e riscos antes de qualquer alteração; nada é enviado automaticamente.
 6. Só depois, se fizer sentido, abre o Architecture Builder. Ele começa perguntando o que o projeto faz e termina com diff e confirmação separada antes de gravar qualquer contrato.
 
 **Critério de sucesso:** a pessoa consegue dizer o que o Auditor verificou e qual é o próximo passo sem conhecer os termos "módulo", "camada" ou "aresta".

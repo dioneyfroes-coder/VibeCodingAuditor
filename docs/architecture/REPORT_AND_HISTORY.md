@@ -65,6 +65,12 @@ A seção `checkup` distingue três resultados por verificação:
 
 Cada item de `checkup.checks` contém `id`, `label`, `status`, `detail` e `finding_count`; `checkup.limitations` registra fronteiras específicas da verificação e também é replicado em `report.limitations` para que a interface mostre as lacunas sem reavaliar regras. A ordem fixa é `checkup.cycle`, `checkup.duplicated_block` e `checkup.concentration`. O ciclo usa arquivos com analisador e arestas `Observed` associadas de forma inequívoca a arquivo incluído, com até oito arestas em `evidence`. O bloco repetido usa quatro linhas consecutivas normalizadas, doze caracteres por linha e até três localizações na evidência. A concentração usa três ou mais origens ou destinos distintos no grafo resolvido e até cinco exemplos por lado. Todos os achados usam `Severity::NeedsReview`; `dep.cycle`, `code.duplicated` e `module.concentration` permanecem regras de conformidade distintas, com contrato válido e suas severidades atuais.
 
+## Contexto para IA
+
+`context <raiz> [--finding <id>] [--checkup]` produz texto Markdown em stdout a partir de um `AuditReport` recalculado no momento da chamada. O comando Tauri `ai_context(path, finding, checkup)` delega à mesma função do núcleo; nenhuma das duas superfícies reavalia regras, gravam arquivo ou acessam rede. Em `mode: "discovery"`, a CLI informa que não há achado para compartilhar e o adaptador devolve erro explícito.
+
+O texto é determinístico para o mesmo relatório e o mesmo `finding`: identificação do achado, título legível, regra, localização, explicação do catálogo (ou mensagem do núcleo quando não há explicação), evidência limitada a oito linhas e 1.200 caracteres, limitações, cobertura e instruções de uso responsável. Antes de copiar, evidência, esperado e sugestão passam por mascaramento conservador de segredos. O resultado **não é campo de JSON, não é coluna SQLite e não é gravado no histórico**: a única persistência possível é a cópia manual feita pela pessoa, após revisão.
+
 ## Histórico SQLite
 
 Banco padrão da CLI: `data/auditor.db`, relativo ao diretório de execução. `--database <arquivo>` escolhe outro local. A desktop usa por padrão `%APPDATA%\com.vibecodingauditor.desktop\auditor.db`.

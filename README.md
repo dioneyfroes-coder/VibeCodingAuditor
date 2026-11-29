@@ -36,6 +36,7 @@ O certificado do instalador é autoassinado: o Windows pode mostrar “Publicado
 2. Execute a análise inicial. Sem contrato, você verá observações e limitações; com contrato aprovado, verá os achados de conformidade.
 3. Abra um item: a explicação simples vem primeiro, e arquivo, linha, regra e evidência ficam sob “Detalhes técnicos”.
 4. Se fizer sentido, use o Architecture Builder para descrever a arquitetura desejada. Ele mostra o diff e pede confirmação separada antes de gravar `auditor.toml`.
+5. Para pedir ajuda a uma IA, gere o contexto de um achado, revise o texto e copie manualmente. Nada é enviado automaticamente.
 
 Também é possível usar a CLI instalada:
 

@@ -77,6 +77,8 @@ Ordem de precedência no v3: módulo → camada → domínio → regra personali
 5. Como posso pedir ajuda a uma IA sem perder contexto? (contexto copiável e revisável, sem envio automático)
 6. O que o auditor não conseguiu verificar? (cobertura, linguagens sem analisador, ambiguidades)
 
+O contexto para IA responde à pergunta 5: o núcleo monta um texto a partir da explicação determinística, da regra, da localização, de um trecho curto de evidência e das limitações já presentes no relatório. A pessoa revê e edita esse texto antes de copiá-lo manualmente; o auditor não escolhe provedor, não abre conexão e não envia código. Padrões óbvios de segredo são mascarados, mas o mascaramento é heurístico: a revisão continua sendo uma decisão humana. O texto não é gravado no histórico. O passo a passo está em [USER_GUIDE.md](../user/USER_GUIDE.md).
+
 ## Regras de honestidade
 
 - "Não encontrou" ≠ "não existe"; "não conseguiu verificar" é sempre uma categoria separada. Cobertura parcial é destaque no resumo, não detalhe escondido nem campo novo de JSON.

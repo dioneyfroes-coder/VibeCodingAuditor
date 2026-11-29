@@ -78,7 +78,7 @@ O formato completo dos campos está em [CONTRACT_FORMAT.md](../architecture/CONT
 
 ## Check-up rápido
 
-`checkup <pasta>` procura ciclos entre arquivos com analisador disponível. Um ciclo aparece como `checkup.cycle` com severidade `needs_review`, arquivo, linha e a declaração observada; é um sinal para você revisar, não uma violação. A seção `checkup` do relatório separa três situações: “não encontrou”, “precisa de revisão” e “não conseguiu verificar”. A verificação usa somente importações estáticas resolvidas para arquivos incluídos, portanto não cobre carregamento dinâmico, código gerado, linguagens sem analisador nem pacotes externos.
+`checkup <pasta>` faz três verificações que não usam contrato: ciclos entre arquivos (`checkup.cycle`), blocos repetidos (`checkup.duplicated_block`) e concentração de ligações (`checkup.concentration`). Todas aparecem com severidade `needs_review`: são sinais para você revisar, não violações. A seção `checkup` do relatório separa três situações: “não encontrou”, “precisa de revisão” e “não conseguiu verificar”. Ciclos e concentração usam somente importações estáticas resolvidas para arquivos incluídos; blocos repetidos comparam quatro linhas consecutivas após normalização simples. Carregamento dinâmico, código gerado, linguagens sem analisador, pacotes externos, renomeações e funções ficam fora. A ausência de testes, lint ou formatação reconhecidos na raiz aparece só em “O que este resultado não cobre”, nunca como achado.
 
 O check-up não lê nem grava `auditor.toml` e nunca altera o código. Na desktop, o resultado aparece em **Verificações do check-up**; na extensão, as verificações aparecem no canal de saída sem virar diagnósticos.
 

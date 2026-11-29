@@ -269,6 +269,60 @@ fn checkup_reports_reviews_without_contract_or_violation_exit_code() {
 }
 
 #[test]
+fn checkup_reports_duplication_and_concentration_as_reviews_without_violations() {
+    for (project, rule_id) in [
+        ("checkup_duplicated_block", "checkup.duplicated_block"),
+        ("checkup_concentration", "checkup.concentration"),
+    ] {
+        let root = fixture(project);
+        let (code, stdout, stderr) =
+            run(&[arg("checkup"), root.as_path(), arg("--format"), arg("json")]);
+        assert_eq!(code, 0, "{project}: {stderr}");
+        assert!(stdout.contains("\"mode\": \"checkup\""), "{project}");
+        assert!(stdout.contains("\"report_schema_version\": 3"), "{project}");
+        assert!(
+            stdout.contains(&format!("\"rule_id\": \"{rule_id}\"")),
+            "{project}"
+        );
+        assert!(
+            stdout.contains("\"severity\": \"needs_review\""),
+            "{project}"
+        );
+        assert!(stdout.contains("\"errors\": 0"), "{project}");
+        assert!(stdout.contains("\"warnings\": 0"), "{project}");
+        assert!(
+            stdout.contains("Não foram encontrados diretórios"),
+            "{project}"
+        );
+        assert!(stdout.contains("não prova ausência de testes"), "{project}");
+
+        let (code, stdout, stderr) = run(&[arg("checkup"), root.as_path()]);
+        assert_eq!(code, 0, "{project}: {stderr}");
+        assert!(stdout.contains("Blocos repetidos"), "{project}");
+        assert!(stdout.contains("Concentração de ligações"), "{project}");
+    }
+}
+
+#[test]
+fn checkup_negative_fixtures_do_not_invent_new_findings() {
+    for (project, rule_id) in [
+        ("checkup_duplicated_block_no", "checkup.duplicated_block"),
+        ("checkup_concentration_no", "checkup.concentration"),
+    ] {
+        let root = fixture(project);
+        let (code, stdout, stderr) =
+            run(&[arg("checkup"), root.as_path(), arg("--format"), arg("json")]);
+        assert_eq!(code, 0, "{project}: {stderr}");
+        assert!(
+            !stdout.contains(&format!("\"rule_id\": \"{rule_id}\"")),
+            "{project}"
+        );
+        assert!(stdout.contains("\"status\": \"no_findings\""), "{project}");
+        assert!(stdout.contains("\"needs_review\": 0"), "{project}");
+    }
+}
+
+#[test]
 fn audit_keeps_discovery_and_checkup_is_an_explicit_subcommand() {
     let root = fixture("checkup_cycle");
     let (code, stdout, stderr) = run(&[arg("audit"), root.as_path(), arg("--format"), arg("json")]);

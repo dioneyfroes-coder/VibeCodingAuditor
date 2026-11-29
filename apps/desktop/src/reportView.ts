@@ -69,7 +69,9 @@ const RELATION_LABELS: Record<DependencyKind, string> = {
 
 /// Nomes amigáveis para regras conhecidas; identificadores desconhecidos seguem literais.
 const RULE_LABELS: Record<string, string> = {
+  'checkup.concentration': 'Concentração de ligações observadas',
   'checkup.cycle': 'Ciclo entre arquivos observados',
+  'checkup.duplicated_block': 'Bloco de código repetido',
   'dep.not_allowed': 'Dependência não permitida',
   'dep.layer_not_allowed': 'Dependência entre camadas não permitida',
   'dep.unresolved': 'Dependência não identificada',

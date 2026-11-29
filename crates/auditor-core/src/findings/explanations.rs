@@ -124,8 +124,21 @@ struct RuleExplanation {
     scope: &'static str,
 }
 
-/// Catálogo completo das 12 regras atuais, ordenado por identificador.
+/// Catálogo completo das regras atuais, ordenado por identificador.
 const EXPLANATIONS: &[RuleExplanation] = &[
+    RuleExplanation {
+        rule_id: "checkup.concentration",
+        plain_title: "Um arquivo concentra muitas ligações observadas",
+        observed: "O mesmo arquivo aparece como destino de três origens ou como origem de três destinos distintos.",
+        meaning: "O check-up encontrou um ponto de concentração no grafo observado, mas não sabe se ele é intencional.",
+        why_it_matters: "Mudanças nesse arquivo podem alcançar várias partes; um hub de integração também pode ser uma escolha legítima.",
+        next_steps: &[
+            "Veja as origens e os destinos indicados na evidência.",
+            "Se a concentração for deliberada, registre a decisão; se não for, revise o desenho antes de mexer no código.",
+        ],
+        review_before_changing: "Não conclua que há acoplamento indevido apenas pelo número de ligações.",
+        scope: "Mede arquivos no grafo de importações estáticas resolvidas; funções, chamadas dinâmicas e pacotes externos não entram.",
+    },
     RuleExplanation {
         rule_id: "checkup.cycle",
         plain_title: "Alguns arquivos formam um ciclo de ligações",
@@ -138,6 +151,19 @@ const EXPLANATIONS: &[RuleExplanation] = &[
         ],
         review_before_changing: "Não trate este item como violação: sem contrato aprovado não há regra declarada para comparar.",
         scope: "Usa somente importações estáticas resolvidas para arquivos incluídos; código dinâmico e linguagens sem analisador podem não aparecer.",
+    },
+    RuleExplanation {
+        rule_id: "checkup.duplicated_block",
+        plain_title: "Um bloco de código aparece em mais de um arquivo",
+        observed: "Quatro ou mais linhas consecutivas, após normalização simples, aparecem em pelo menos dois arquivos incluídos.",
+        meaning: "Há repetição textual que pode indicar código copiado; o check-up não avalia se ela é prejudicial.",
+        why_it_matters: "Trechos repetidos podem divergir com o tempo, mas bootstrap, configuração e código gerado também podem ser iguais.",
+        next_steps: &[
+            "Compare as localizações indicadas na evidência.",
+            "Se a repetição não for intencional, extraia uma parte comum; caso contrário, registre a decisão.",
+        ],
+        review_before_changing: "Não altere os arquivos somente por causa deste aviso: a evidência mostra texto normalizado, não semântica.",
+        scope: "Compara blocos de quatro linhas com 12 ou mais caracteres por linha após remover espaços; ignora comentários, importações e linhas curtas.",
     },
     RuleExplanation {
         rule_id: "code.duplicated",
@@ -299,7 +325,9 @@ const EXPLANATIONS: &[RuleExplanation] = &[
 
 /// Identificadores das regras com explicação catalogada nesta versão.
 pub const EXPLAINED_RULE_IDS: &[&str] = &[
+    "checkup.concentration",
     "checkup.cycle",
+    "checkup.duplicated_block",
     "code.duplicated",
     "dep.cycle",
     "dep.custom_not_allowed",
@@ -364,7 +392,9 @@ pub fn explain_findings(findings: &mut [super::Finding]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::checkup::RULE_CHECKUP_CYCLE;
+    use crate::checkup::{
+        RULE_CHECKUP_CONCENTRATION, RULE_CHECKUP_CYCLE, RULE_CHECKUP_DUPLICATED_BLOCK,
+    };
     use crate::rules::{
         RULE_CODE_DUPLICATED, RULE_CUSTOM_NOT_ALLOWED, RULE_DEPENDENCY_CYCLE,
         RULE_DEPENDENCY_NOT_ALLOWED, RULE_DEPENDENCY_UNRESOLVED, RULE_DOMAIN_NOT_ALLOWED,
@@ -389,8 +419,12 @@ mod tests {
             RULE_MODULE_UNREFERENCED,
         ];
         assert_eq!(rules.len(), 12);
-        assert_eq!(EXPLAINED_RULE_IDS.len(), rules.len() + 1);
-        for rule in rules.iter().copied().chain([RULE_CHECKUP_CYCLE]) {
+        assert_eq!(EXPLAINED_RULE_IDS.len(), rules.len() + 3);
+        for rule in rules.iter().copied().chain([
+            RULE_CHECKUP_CONCENTRATION,
+            RULE_CHECKUP_CYCLE,
+            RULE_CHECKUP_DUPLICATED_BLOCK,
+        ]) {
             assert!(
                 EXPLAINED_RULE_IDS.contains(&rule),
                 "regra sem catálogo: {rule}"

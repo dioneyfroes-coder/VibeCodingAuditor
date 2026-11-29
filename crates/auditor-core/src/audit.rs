@@ -326,15 +326,24 @@ pub fn checkup_project(root: &Path) -> Result<AuditReport, AuditError> {
     let inventory = discovery::discover_without_contract(root)?;
     let analysis = analysis::analyze_observations(root, &inventory)?;
     let candidates = candidates::build_candidates(&inventory, &analysis);
-    let (mut findings, section) =
-        checkup::evaluate(&candidates.observed_dependencies, &analysis.coverage);
+    let (mut findings, section) = checkup::evaluate_project(
+        root,
+        &inventory,
+        &candidates.observed_dependencies,
+        &analysis.coverage,
+    );
     explain_findings(&mut findings);
 
+    let checkup_limitations = section.limitations.clone();
     let mut report =
         AuditReport::from_checkup_pipeline(root, &inventory, &analysis, findings, section);
-    for limitation in candidates.limitations {
-        if !report.limitations.contains(&limitation) {
-            report.limitations.push(limitation);
+    for limitation in candidates
+        .limitations
+        .iter()
+        .chain(checkup_limitations.iter())
+    {
+        if !report.limitations.contains(limitation) {
+            report.limitations.push(limitation.clone());
         }
     }
     report.limitations.sort();
@@ -1536,5 +1545,81 @@ mod tests {
         assert_eq!(report.mode, ExecutionMode::Checkup);
         assert_eq!(report.contract, ContractStatus::Missing);
         assert_eq!(report.schema_version, 0);
+    }
+
+    /// Bloco repetido vira revisão com evidência e limitações no relatório.
+    #[test]
+    fn checkup_duplicated_block_fixture_reports_review_and_maintenance_limits() {
+        let root = project_fixture("checkup_duplicated_block");
+        let report = checkup_project(&root).expect("check-up must succeed");
+
+        assert_eq!(report.mode, ExecutionMode::Checkup);
+        assert_eq!(report.findings.len(), 1);
+        assert_eq!(
+            report.findings[0].rule_id,
+            crate::checkup::RULE_CHECKUP_DUPLICATED_BLOCK
+        );
+        assert_eq!(report.findings[0].severity, Severity::NeedsReview);
+        assert!(
+            report.findings[0]
+                .evidence
+                .as_deref()
+                .unwrap_or("")
+                .contains("src/a.ts:2-5")
+        );
+        let section = report
+            .checkup
+            .as_ref()
+            .expect("check-up section must exist");
+        assert_eq!(section.checks.len(), 3);
+        assert_eq!(section.checks[0].id, crate::checkup::RULE_CHECKUP_CYCLE);
+        assert_eq!(
+            section.checks[1].id,
+            crate::checkup::RULE_CHECKUP_DUPLICATED_BLOCK
+        );
+        assert_eq!(
+            section.checks[2].id,
+            crate::checkup::RULE_CHECKUP_CONCENTRATION
+        );
+        assert!(
+            section
+                .limitations
+                .iter()
+                .any(|item| item.contains("testes"))
+        );
+        assert!(
+            report
+                .limitations
+                .iter()
+                .any(|item| item.contains("formatação"))
+        );
+    }
+
+    /// Concentração vira revisão sem transformar o hub em violação.
+    #[test]
+    fn checkup_concentration_fixture_reports_one_hub_review() {
+        let root = project_fixture("checkup_concentration");
+        let report = checkup_project(&root).expect("check-up must succeed");
+
+        assert_eq!(report.mode, ExecutionMode::Checkup);
+        assert_eq!(report.findings.len(), 1);
+        assert_eq!(
+            report.findings[0].rule_id,
+            crate::checkup::RULE_CHECKUP_CONCENTRATION
+        );
+        assert_eq!(report.findings[0].path, "src/hub.ts");
+        assert_eq!(report.findings[0].severity, Severity::NeedsReview);
+        assert_eq!(report.summary.errors, 0);
+        assert_eq!(report.summary.warnings, 0);
+        assert_eq!(report.summary.needs_review, 1);
+        let section = report
+            .checkup
+            .as_ref()
+            .expect("check-up section must exist");
+        assert_eq!(section.checks[2].finding_count, 1);
+        assert_eq!(
+            section.checks[2].status,
+            crate::report::CheckupStatus::NeedsReview
+        );
     }
 }

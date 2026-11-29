@@ -61,7 +61,7 @@ A seção `checkup` distingue três resultados por verificação:
 | `needs_review` | precisa de revisão | Encontrou algo que exige decisão humana. Não é erro confirmado. |
 | `not_verified` | não conseguiu verificar | Não havia informação suficiente para executar a verificação. |
 
-Cada item de `checkup.checks` contém `id`, `label`, `status`, `detail` e `finding_count`; `checkup.limitations` registra fronteiras específicas da verificação. Em 8.4.1, a única verificação implementada é `checkup.cycle`, para arquivos com analisador disponível e arestas `Observed` cujo destino foi associado de forma inequívoca a arquivo incluído. O achado usa `Severity::NeedsReview`, um por componente, com até oito arestas em `evidence`. `dep.cycle` permanece uma regra de conformidade distinta, com contrato válido e severidade `warning`.
+Cada item de `checkup.checks` contém `id`, `label`, `status`, `detail` e `finding_count`; `checkup.limitations` registra fronteiras específicas da verificação e também é replicado em `report.limitations` para que a interface mostre as lacunas sem reavaliar regras. A ordem fixa é `checkup.cycle`, `checkup.duplicated_block` e `checkup.concentration`. O ciclo usa arquivos com analisador e arestas `Observed` associadas de forma inequívoca a arquivo incluído, com até oito arestas em `evidence`. O bloco repetido usa quatro linhas consecutivas normalizadas, doze caracteres por linha e até três localizações na evidência. A concentração usa três ou mais origens ou destinos distintos no grafo resolvido e até cinco exemplos por lado. Todos os achados usam `Severity::NeedsReview`; `dep.cycle`, `code.duplicated` e `module.concentration` permanecem regras de conformidade distintas, com contrato válido e suas severidades atuais.
 
 ## Histórico SQLite
 

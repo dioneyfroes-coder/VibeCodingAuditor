@@ -848,7 +848,10 @@ fn module_concentration_findings(contract: &Contract, analysis: &Analysis) -> Ve
 }
 
 /// Hash FNV-1a estável para identificar um trecho duplicado sem depender da versão do Rust.
-fn stable_hash(text: &str) -> u64 {
+///
+/// Também é usado pelo check-up para dar identidade determinística a blocos
+/// repetidos, sem reimplementar a função em outro módulo.
+pub(crate) fn stable_hash(text: &str) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
     for byte in text.as_bytes() {
         hash ^= u64::from(*byte);

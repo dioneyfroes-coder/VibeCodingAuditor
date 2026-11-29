@@ -131,7 +131,9 @@ test('histórico mostra modo e contrato sem transformar ausência em aprovação
 });
 
 test('rótulos de regras conhecidas são legíveis e desconhecidas permanecem literais', () => {
+  assert.equal(ruleLabel('checkup.concentration'), 'Concentração de ligações observadas');
   assert.equal(ruleLabel('checkup.cycle'), 'Ciclo entre arquivos observados');
+  assert.equal(ruleLabel('checkup.duplicated_block'), 'Bloco de código repetido');
   assert.equal(ruleLabel('dep.not_allowed'), 'Dependência não permitida');
   assert.equal(ruleLabel('code.duplicated'), 'Código repetido');
   assert.equal(ruleLabel('regra.nova'), 'regra.nova');

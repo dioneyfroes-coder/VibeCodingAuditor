@@ -25,7 +25,15 @@ Precedência no contrato v3: módulo → camada → domínio → regra personali
 
 ## Check-up rápido
 
-`checkup <pasta>` verifica ciclos entre arquivos com analisador disponível, mesmo quando existe `auditor.toml`: o contrato não é usado. O achado `checkup.cycle` tem severidade `needs_review`, um por componente, com arquivo, linha e declaração de até oito arestas. Relações externas, ambíguas ou não resolvidas não entram no grafo; carregamento dinâmico e código gerado também ficam fora. O relatório diz quando não encontrou ciclos e quando não conseguiu verificar, sem transformar sinal em violação.
+`checkup <pasta>` executa três verificações mesmo quando existe `auditor.toml`: o contrato não é usado.
+
+| Verificação | O que encontra | Evidência | O que fica fora |
+|---|---|---|---|
+| `checkup.cycle` | Ciclo com pelo menos dois arquivos no grafo de importações resolvidas | Componente e até oito arestas com arquivo, linha e declaração | Ligações externas, ambíguas, dinâmicas, geradas ou sem analisador |
+| `checkup.duplicated_block` | Quatro ou mais linhas consecutivas semelhantes após normalização em dois ou mais arquivos | Hash estável e até três localizações com linhas, mais contagem do restante | Renomeações, reordenação, semântica e conteúdo integral dos arquivos |
+| `checkup.concentration` | Arquivo com três ou mais origens ou destinos distintos no grafo resolvido | Arquivo, contagens e até cinco exemplos por lado | Funções, chamadas dinâmicas e conclusão de acoplamento indevido |
+
+Todos os itens são `needs_review`: o relatório diz quando não encontrou, quando precisa de revisão e quando não conseguiu verificar, sem transformar sinal em violação. A ausência de diretórios de teste ou de arquivos de lint/formatação reconhecidos na raiz aparece apenas como limitação; não é achado e não prova qualidade baixa.
 
 ## Sem contrato
 

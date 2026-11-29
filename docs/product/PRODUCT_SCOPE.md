@@ -54,7 +54,7 @@ Ordem de precedência no v3: módulo → camada → domínio → regra personali
 - Leitura de `Cargo.toml`, `package.json`, `pyproject.toml` e `go.mod`, separando dependências declaradas, built-ins e pacotes não confirmados.
 - Integrações explícitas reconhecidas em um subconjunto estreito (`invoke(...)` Tauri, comandos registrados e chamada literal da extensão à CLI); o resto vira revisão ou limitação.
 
-A lista de verificações **independentes de contrato que se tornarão achados do check-up** é decidida na 8.4 com matriz de valor, custo e falso positivo. Até lá, descoberta continua sem achados classificados.
+Na 8.4.0 a lista final foi fixada: `checkup.cycle`, `checkup.duplicated_block` e `checkup.concentration` serão achados de revisão independentes de contrato; ausência de testes, lint ou formatação aparecerá apenas como lacuna de verificação; dependência declarada sem uso não será implementada por falta de resolução confiável. Os limites e a ordem estão em [CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md). A implementação está prevista para 8.4.1 e 8.4.2; até lá, descoberta continua sem achados classificados.
 
 ## O que ainda não consegue verificar
 
@@ -62,7 +62,7 @@ A lista de verificações **independentes de contrato que se tornarão achados d
 - Correção lógica, comportamento em execução, segurança, vulnerabilidades e versões desatualizadas (sem consulta externa).
 - Comportamento dinâmico: imports construídos em tempo de execução, macros complexas, código gerado, `tsconfig` externo e workspaces npm resolvidos por registry.
 - Semântica de duplicação: apenas repetição exata de linha longa.
-- Presença ou ausência de testes não é prova de qualidade; qualquer verificação nesse sentido no check-up será apresentada como lacuna de verificação.
+- Presença ou ausência de testes não é prova de qualidade; por decisão da 8.4.0, essa verificação nunca vira achado e aparece somente como lacuna de verificação.
 - A ferramenta não executa testes do projeto analisado nem altera `auditor.toml`. A gravação pelo Architecture Builder exige diff e confirmação separada.
 
 ## Perguntas que o produto deve responder

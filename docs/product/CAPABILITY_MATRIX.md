@@ -33,14 +33,18 @@ Base: `0.6.0-rc.2`, inspeção do código e execução das fixtures em 29/11/202
 | Go | Nenhuma | Nenhuma relação de código | `go.mod` (`module`, `require`, `replace`, `exclude`) | Todo o código `.go`; diretivas não compreendidas viram limitação |
 | Java / C# / C++ / Ruby | Nenhuma | Nenhuma | Nenhum | Código e dependências; contados como sem analisador quando a extensão é conhecida |
 
-## Verificações candidatas ao check-up (decisão da 8.4)
+## Verificações do check-up — decisão final da 8.4.0
 
-| Candidata | Valor observado na baseline | Custo | Risco de falso positivo | Decisão preliminar |
-|---|---|---|---|---|
-| Ciclos entre arquivos descobertos | Alto: ciclo é estrutura observável e já existe algoritmo no núcleo | Baixo (reusa SCC) | Baixo se evidência for obrigatória e severidade for revisão | Implementar primeiro |
-| Duplicação de blocos com normalização conservadora | Médio-alto em projeto de IA (`ai_assisted`) | Médio (leitura de linhas já feita) | Médio; exige limite e evidência de todos os trechos | Implementar com limites estreitos e medição |
-| Dependência declarada sem uso | Médio | Médio | Alto quando a resolução não é completa | Não implementar sem resolução confiável |
-| Concentração/acoplamento em componentes descobertos | Médio | Baixo-médio | Médio; é sinal contextual | Avaliar depois de ciclos e duplicação |
-| Ausência de testes/lint/formatação | Médio para quem está aprendendo | Baixo (presença de arquivos/config) | Alto como "prova" de qualidade | Mostrar apenas como lacuna de verificação, nunca como erro |
+Ordem decidida pelo valor observado em [baseline.md](../validation/etapa-8/baseline.md), pelo custo de execução e pelo risco de conclusão injustificada. Nenhuma verificação abaixo depende de `auditor.toml`. Status “decidido” significa que a regra ainda será implementada na 8.4.1 ou 8.4.2.
 
-A lista final, os limites numéricos e as permissões de severidade são fixados na 8.4, com fixtures positivas e negativas e medição em [baseline.md](../validation/etapa-8/baseline.md).
+| Ordem | Identificador ou categoria | Implementação | Severidade | Pré-requisito | Evidência obrigatória | Limite conservador | Status |
+|---:|---|---|---|---|---|---|---|
+| 1 | `checkup.cycle` | 8.4.1 | `needs_review` | Arestas observadas entre arquivos com analisador disponível | Componente e até 8 arestas com arquivo, linha e declaração | Mínimo 2 nós; somente destinos associáveis de forma inequívoca a arquivo incluído; um achado por componente | Decidido |
+| 2 | `checkup.duplicated_block` | 8.4.2 | `needs_review` | Arquivos de código com analisador já lidos pela varredura | Bloco normalizado e todos os pares arquivo/linha; no máximo 3 localizações na evidência, com contagem do restante | Mínimo 4 linhas consecutivas, cada uma com 12+ caracteres após normalização; ignorar vazias, comentários, importações e pontuação isolada | Decidido |
+| 3 | `checkup.concentration` | 8.4.2 | `needs_review` | Grafo observado com destinos resolvidos | Arquivo, número de origens/destinos distintos e até 5 exemplos | Mínimo 3 origens ou 3 destinos distintos para o mesmo arquivo; sinal contextual, não conclusão de acoplamento indevido | Decidido |
+| — | Lacuna de testes, lint ou formatação | 8.4.2 | Não é achado: linha em `limitations` | Ausência de configuração reconhecida na raiz | Nomes procurados e diretório analisado | Nunca afirma qualidade baixa; apenas informa o que não pôde ser verificado | Decidido |
+| — | Dependência declarada sem uso | Não implementar | — | Resolução confiável de pacotes externos | — | A resolução atual não distingue uso dinâmico, reexportação e ferramentas de build com segurança suficiente | Rejeitado |
+
+As 12 regras de conformidade existentes permanecem dependentes de contrato válido e não mudam de `rule_id`, severidade ou evidência. O ciclo em check-up usa identificador próprio e `needs_review`, para não ser confundido com `dep.cycle` de conformidade (`warning`). O relatório de check-up será representado por `ExecutionMode::Checkup` e campo aditivo `checkup`, com `report_schema_version = 3` somente nesse modo; relatórios antigos e de conformidade continuam legíveis sem o campo.
+
+Cada regra implementada terá fixture positiva e negativa, explicação no catálogo determinístico do núcleo e medição de falsos positivos contra as fixtures de referência antes de ser considerada pronta.

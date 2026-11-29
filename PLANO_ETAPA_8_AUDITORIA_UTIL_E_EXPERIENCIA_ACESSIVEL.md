@@ -1,8 +1,10 @@
 # Etapa 8 — Auditoria útil e experiência acessível
 
-**Status:** proposta; ainda não iniciada  
-**Base da análise:** `VibeCodingAuditor-main(1).zip`, versão declarada `0.6.0-rc.2`  
+**Status:** concluída em 29/11/2026 **com ressalva** — decisão `E8.7`; piloto com pessoas iniciantes pendente<br>
+**Base da análise:** `VibeCodingAuditor-main(1).zip`, versão declarada `0.6.0-rc.2`<br>
 **Objetivo central:** fazer o Vibe Coding Auditor entregar diagnósticos que uma pessoa sem formação em programação consiga entender e usar, sem perder precisão técnica nem transformar o produto em um amontoado de verificações superficiais.
+
+> **Fechamento em 29/11/2026:** as fases 8.0 a 8.6 foram implementadas, testadas e publicadas em `main`. A fase 8.7 foi encerrada com validação manual feita **somente pelo desenvolvedor**, sem participantes iniciantes; por isso as metas de 80% de compreensão **não foram medidas** e não são afirmadas. Nenhuma tag ou release foi publicada nesta etapa: a versão oficial continua `0.6.0-rc.2`, e o instalador NSIS gerado localmente não é assinado nem é release oficial. Evidência em [docs/validation/etapa-8/8.7.md](docs/validation/etapa-8/8.7.md), [docs/ROADMAP.md](docs/ROADMAP.md), [docs/DECISIONS.md](docs/DECISIONS.md) (`E8.7`) e [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -422,6 +424,8 @@ O motor determinístico continua funcionando sem internet, sem chave de API e se
 
 **Objetivo:** provar que a nova experiência funciona para o público pretendido, e não apenas que compila.
 
+**Resultado registrado:** a validação manual foi feita somente pelo desenvolvedor. Não houve participantes iniciantes, portanto os cenários, tarefas e percentuais abaixo permanecem como metas **não medidas**; o piloto segue pendente. Ver [docs/validation/etapa-8/8.7.md](docs/validation/etapa-8/8.7.md) e decisão `E8.7`.
+
 ### Cenários de validação
 
 - Pessoa que nunca abriu o auditor e não conhece arquitetura de software.
@@ -501,6 +505,8 @@ A etapa poderá ser considerada concluída quando:
 - Desktop, VS Code e CLI mantiverem paridade de significado.
 - A etapa tiver sido validada com pessoas do público pretendido.
 - Documentação, testes, histórico e release estiverem coerentes com a implementação real.
+
+**Registro de fechamento (29/11/2026):** os itens técnicos foram concluídos nas fases 8.0–8.6 e verificados com suíte automatizada verde. O item “A etapa tiver sido validada com pessoas do público pretendido” **não foi satisfeito**: não houve piloto com iniciantes e os percentuais sugeridos não foram medidos. Quanto ao último item, nenhuma tag ou release nova foi publicada; a release oficial `0.6.0-rc.2` permanece a da Etapa 7, e a documentação da Etapa 8 registra essa distinção. Por decisão explícita do usuário (`E8.7`), a Etapa 8 foi encerrada **com ressalva**, com o piloto mantido como pendência.
 
 ---
 

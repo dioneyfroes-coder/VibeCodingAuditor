@@ -1,0 +1,74 @@
+# O que o Auditor verifica
+
+Este documento descreve capacidade real, não intenção. A matriz completa por regra, linguagem, pré-requisito e limite está em [CAPABILITY_MATRIX.md](../product/CAPABILITY_MATRIX.md).
+
+## Regras com contrato
+
+As 12 regras exigem `auditor.toml` válido. Os identificadores são estáveis e aparecem em JSON, histórico, desktop e extensão.
+
+| `rule_id` | Severidade | O que sinaliza | Limite que precisa ser lembrado |
+|---|---|---|---|
+| `dep.not_allowed` | `error` | Dependência entre módulos não permitida por `allowed_dependencies` | Vale somente para o que o analisador conseguiu resolver. |
+| `dep.layer_not_allowed` | `error` | Dependência permitida pelo módulo, mas não pela camada de origem | Tem precedência do módulo; camada ausente em execução vira limitação. |
+| `dep.domain_not_allowed` | `error` | Dependência permitida pelas dimensões anteriores, mas não pelo domínio | Módulo sem domínio gera limitação, não erro. |
+| `dep.custom_not_allowed` | `error` ou `needs_review` | Dependência proibida por regra declarada no contrato v3 | Regras são declarativas: nenhuma executa código. |
+| `dep.unresolved` | `needs_review` | Import que não pôde ser associado a um único módulo | Não é uma dependência proibida comprovada. |
+| `file.unmapped` | `needs_review` | Arquivo de código incluído fora de todos os módulos | Pode ser intencional. |
+| `file.ambiguous_module` | `needs_review` | Arquivo que corresponde a mais de um módulo | Nenhum candidato é escolhido automaticamente. |
+| `dep.cycle` | `warning` | Componente fortemente conectado no grafo resolvido | Ciclo é sinal estrutural, não prova de defeito. |
+| `module.no_files` | `warning` | Módulo declarado sem arquivos correspondentes | Não afirma que o código é inútil. |
+| `module.concentration` | `needs_review` | Módulo com 3 ou mais origens ou destinos distintos | Limite fixo; um hub legítimo pode aparecer. |
+| `code.duplicated` | `needs_review` | Linha idêntica com 40 ou mais caracteres em mais de um arquivo | Não detecta blocos, renomeações ou semântica. |
+| `module.unreferenced` | `needs_review` | Módulo com arquivos e zero arestas resolvidas | É proxy, não prova de código morto. |
+
+Precedência no contrato v3: módulo → camada → domínio → regra personalizada. A primeira negação encerra a avaliação da aresta. Exceções suprimem apenas o achado exato e continuam visíveis em `exceptions_applied` e nas limitações.
+
+## Sem contrato
+
+Sem `auditor.toml`, o Auditor executa descoberta:
+
+- inventário somente leitura, com motivos de exclusão e contagens de cobertura;
+- relações observadas em Rust, TypeScript/JavaScript e Python, com arquivo e linha;
+- candidatos a módulo e componentes a partir de diretórios e manifests;
+- leitura de `Cargo.toml`, `package.json`, `pyproject.toml` e `go.mod`;
+- integrações explícitas reconhecidas em um subconjunto estreito (`invoke(...)` Tauri, comandos registrados e chamada literal da extensão à CLI);
+- limitações para tudo o que não pôde ser determinado.
+
+Observação nunca vira violação sem contrato aprovado. Sugestão nunca vira aprovação de dependência.
+
+## Cobertura por linguagem
+
+| Linguagem | Código analisado | Formas cobertas | Manifesto lido | Não coberto |
+|---|---|---|---|---|
+| Rust | `.rs` | `mod`, `use`, `crate::`, `self::`, `super::`, dependências `path` e externas declaradas | `Cargo.toml` | Imports em corpos de função, macros complexas, código gerado, nomes dinâmicos |
+| TypeScript / JavaScript | `.ts`, `.tsx`, `.js`, `.jsx` | `import`, `export ... from`, `require(...)`, `import(...)` com literal; `tsconfig` local | `package.json` | `tsconfig` externo, workspaces via registry, templates, imports dinâmicos construídos em tempo de execução |
+| Python | `.py` | `import` e `from ... import`, com comentários e strings mascarados | `pyproject.toml` (PEP 621) | `import *`, nomes absolutos sem sufixo, Poetry/uv específicos, resolução dinâmica |
+| Go | Nenhum | Nenhuma relação de código | `go.mod` | Todo o código `.go` |
+| Java / C# / C++ / Ruby | Nenhum | Nenhuma | Nenhum | Código e dependências |
+
+Ler um manifesto **não** significa analisar a linguagem. Arquivos `.go`, `.java`, `.cs`, `.cpp` e `.rb` entram no inventário como código sem analisador e aparecem em `coverage.unsupported_code_extensions`.
+
+## Cobertura do relatório
+
+O campo `coverage` informa:
+
+- `code_files_included`: arquivos de código incluídos no inventário;
+- `code_files_analyzed`: arquivos efetivamente processados;
+- `code_files_not_analyzed`: arquivos com analisador, mas com falha de leitura ou parse;
+- `unsupported_code_extensions`: extensões reconhecidas sem analisador;
+- `partial`: `true` quando pelo menos um arquivo de código incluído não foi analisado.
+
+O campo `skip_summary` separa exclusões intencionais de lacunas de cobertura. Diretórios ignorados por padrão, exclusões do contrato e arquivos fora de `include` são intencionais; link simbólico, entrada inacessível e tipo não tratado reduzem a cobertura.
+
+**Nenhum problema encontrado vale apenas para o código analisado.** Cobertura parcial sempre aparece no resumo.
+
+## Falsos positivos e limitações conhecidas
+
+- `module.unreferenced`: módulos sem arestas podem ser usados por caminho dinâmico; nunca descreva isso como código morto.
+- `code.duplicated`: apenas linhas exatamente iguais e longas; linhas repetidas de bootstrap podem aparecer sem indicar problema.
+- `module.concentration`: limite fixo de 3; pode sinalizar uma escolha legítima.
+- Ciclos: podem ser intencionais e não provam falha.
+- `dep.unresolved`, `file.unmapped` e `file.ambiguous_module`: indicam informação insuficiente, não ausência de problema.
+- Integrações entre processos são reconhecidas somente quando há literal e correspondência determinística; o resto vira revisão ou limitação.
+
+O Auditor não executa scripts, builds ou testes do projeto, não consulta serviços externos, não verifica vulnerabilidades ou versões desatualizadas e não garante correção funcional ou segurança.

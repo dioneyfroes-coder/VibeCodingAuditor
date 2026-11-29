@@ -1,0 +1,120 @@
+# Guia do usuário
+
+Este guia mostra como executar uma análise e interpretar o resultado. A ferramenta lê arquivos; ela não executa o projeto e não altera o que está sendo analisado.
+
+## Primeira análise
+
+1. Abra a aplicação desktop e escolha uma pasta.
+2. Clique em **Auditar / descobrir**.
+3. Leia o resumo: ele informa o modo da execução, quantos problemas foram encontrados, quantos pontos precisam de revisão e o que não pôde ser analisado.
+4. Abra um item da lista. A explicação vem primeiro; caminho, linha, regra e evidência ficam em **Detalhes técnicos**.
+5. Registre a execução no histórico somente se quiser compará-la depois.
+
+Não é necessário criar `auditor.toml` para começar. Sem contrato, a execução é de descoberta: você vê estrutura observada, sugestões e limitações, mas nenhuma violação de arquitetura.
+
+Pela CLI instalada, o comando equivalente é:
+
+```sh
+vibe-coding-auditor-cli audit <pasta>
+```
+
+Use `--format json` para automação, `--format markdown` para compartilhar ou `--output <arquivo>` para salvar o relatório. O projeto auditado nunca é modificado.
+
+## Entender o modo da execução
+
+| Modo | Como aparece | O que significa |
+|---|---|---|
+| `discovery` | `Modo: descoberta (sem contrato)` | Não há contrato válido. Há observações, sugestões e limitações; `findings` está vazio. A conformidade ainda não foi verificada. |
+| `compliance` | `Modo: conformidade` | Existe `auditor.toml` válido. Os achados vêm das regras determinísticas declaradas no contrato. |
+| `contract_invalid` | erro explícito | O arquivo existe, mas não passou na validação. Não há fallback automático para descoberta. |
+
+O comando `discover <pasta>` força a descoberta mesmo quando existe contrato válido; o relatório continua informando o estado real do contrato.
+
+## Entender os achados
+
+Cada achado traz:
+
+- `rule_id`: identificador estável da regra.
+- `severity`: `error`, `warning`, `info` ou `needs_review`.
+- `title` e `message`: o que foi encontrado.
+- `path`, `line_start` e `line_end`: onde foi encontrado, quando há localização.
+- `evidence`: trecho observado.
+- `expected` e `suggestion`: o que o contrato esperava e uma orientação, sem aplicação automática.
+- `confidence`: sempre vazio nas regras determinísticas; o Auditor não inventa precisão numérica.
+
+Interpretação das severidades:
+
+- **error:** regra do contrato comprovadamente violada, com evidência.
+- **warning:** sinal estrutural, como um ciclo; pode ser intencional e exige decisão humana.
+- **info:** informação sobre a execução.
+- **needs_review:** o Auditor não tinha informação suficiente para decidir. **Não é um erro confirmado.**
+
+Severidade não é prioridade automática. Um `needs_review` pode ser mais importante para você do que um `warning`, dependendo do contexto.
+
+## Contrato arquitetural
+
+`auditor.toml` descreve a arquitetura que você aprovou. Ele pertence ao projeto auditado e nunca é reescrito silenciosamente.
+
+- `auditor init <diretorio>` cria um modelo v3 **sem sobrescrever** um arquivo existente. Revise o modelo antes de considerá-lo aprovado.
+- O Architecture Builder da desktop transforma a descoberta em um rascunho editável. Ele mostra o diff e exige uma confirmação separada antes de gravar.
+- Fechar ou cancelar o assistente não cria nem altera arquivo.
+- O contrato gerado pelo `init` e pelo Builder é v3; o núcleo lê v1, v2 e v3.
+- O perfil escolhido no Builder (`modular_monolith`, `layered_monolith`, `clean_hexagonal`) não é gravado no contrato: ele serve para gerar camadas iniciais.
+
+O formato completo dos campos está em [CONTRACT_FORMAT.md](../architecture/CONTRACT_FORMAT.md). A proposta v3 está em [CONTRACT_V3_PROPOSAL.md](../architecture/CONTRACT_V3_PROPOSAL.md).
+
+## Descoberta e Architecture Builder
+
+Na descoberta:
+
+- `scan` inventaria arquivos e motivos de exclusão.
+- `analyze` mostra relações **observadas**, sem rótulos de permitidas ou proibidas.
+- `audit` entrega o mesmo conteúdo em texto, JSON ou Markdown, com `mode: "discovery"` e `findings: []`.
+- Candidatos a módulo vêm de diretórios e manifests, têm `needs_confirmation: true` e não são aprovados automaticamente.
+- Dependências declaradas em `package.json`, `pyproject.toml`, `go.mod` e `Cargo.toml` são observações com origem e evidência; nenhuma é aprovada ou rejeitada pelo Auditor.
+
+O Builder percorre dez etapas: descoberta, escopo, organização, módulos, camadas, domínios, regras, exceções, dependências e revisão. Escolhas como “Não sei; quero começar com algo simples” são ponto de partida, não aprovação da estrutura encontrada.
+
+## Analisar apenas mudanças
+
+```sh
+git diff > alteracoes.patch
+vibe-coding-auditor-cli audit <pasta> --diff alteracoes.patch
+```
+
+O filtro mantém somente achados cujo arquivo e linha aparecem no patch. É uma visão parcial: não muda regras, severidades nem identificadores, e registra uma limitação dizendo que achados fora do diff foram omitidos. O relatório completo continua sendo `audit <pasta>` sem `--diff`.
+
+Diffs combinados (`@@@`) e caminhos com escapes não são interpretados. Renomeações sem blocos são tratadas como mudança do caminho de destino.
+
+## Histórico
+
+```sh
+vibe-coding-auditor-cli history record <pasta>
+vibe-coding-auditor-cli history list
+vibe-coding-auditor-cli history show <id>
+vibe-coding-auditor-cli history compare <antes> <depois>
+```
+
+A gravação é explícita: executar `audit` sozinho não salva nada. São gravados metadados da execução, resumo, achados, limitações e contagens de cobertura. **O conteúdo integral dos arquivos nunca é gravado.**
+
+`history compare` usa o `id` estável de cada achado. Mudar uma linha ou a evidência não cria um achado novo; mudar regra, origem, destino ou arquivo cria. A comparação recusa modos diferentes e conformidades com identidade de contrato diferente ou desconhecida.
+
+A desktop usa por padrão `%APPDATA%\com.vibecodingauditor.desktop\auditor.db`. A CLI isolada usa `data/auditor.db` no diretório de execução e aceita `--database <arquivo>`.
+
+## Desktop e extensão VS Code
+
+A desktop mostra abas de resultados, mapa de módulos, contrato somente leitura e histórico. Trocar de projeto limpa resultados, mensagens e filtros anteriores.
+
+A extensão oferece **Auditar ou descobrir projeto** pela paleta ou pelo menu de contexto, inclusive sem contrato. Em conformidade, os achados viram diagnósticos no painel **Problems**, preservando regra, severidade, arquivo e linha. Em descoberta, ela limpa diagnósticos antigos e mostra as observações no canal `Vibe Coding Auditor`. Nenhuma regra é reavaliada na extensão.
+
+Se a CLI não for encontrada, configure `vibeCodingAuditor.cliPath`. Veja [Solução de problemas](TROUBLESHOOTING.md).
+
+## Códigos de saída da CLI
+
+| Código | Significado |
+|---|---|
+| `0` | Operação concluída sem achados de conformidade, inclusive descoberta com observações. |
+| `1` | Pelo menos um achado de conformidade. Não é falha operacional. |
+| `2` | Falha operacional, contrato inválido ou argumento inválido. |
+
+Ausência de `auditor.toml` não produz código `2` em `scan`, `analyze`, `audit` ou `history record`.

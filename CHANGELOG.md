@@ -71,6 +71,12 @@ Suíte completa verde: 331 testes Rust, 44 testes desktop, 8 testes de versão/m
 - O download e a confirmação do atualizador pela interface não foram exercitados em um Windows de usuário fora desta máquina; a URL, a assinatura do manifesto e o `.sig` publicados foram validados diretamente.
 - O repaint claro inicial da janela, o diálogo interativo do desinstalador e a validação fora do Windows 11 local permanecem pendentes.
 
+## Etapa 8 — 29/11/2026 (concluída com ressalva)
+
+A Etapa 8 de auditoria útil e experiência acessível foi encerrada nas fases 8.0 a 8.7, sem mudança de versão: os quatro manifestos continuam em `0.6.0-rc.2`. A CLI passou a oferecer check-up sem contrato, contexto copiável para IA e apresentação inicial consistente com a desktop e a extensão; a extensão passou a separar diagnóstico curto de explicação completa. Nenhum `rule_id`, contrato de projeto auditado, JSON, SQLite, dependência, workflow, tag ou release foi alterado.
+
+A validação manual foi feita somente pelo desenvolvedor. **Não houve participantes iniciantes**, portanto as metas de 80% de compreensão do plano não foram medidas e não são afirmadas; o piloto com o público pretendido segue como pendência registrada. O instalador NSIS local foi gerado, mas é não assinado e não é release oficial. Detalhes em `docs/validation/etapa-8/8.7.md` e decisão `E8.7` em `docs/DECISIONS.md`.
+
 ## 0.6.0 — planejada
 
 Release estável após nova decisão, validação manual e aceitação da candidata. A próxima correção, se necessária, será `0.6.0-rc.3`, sem alterar o intervalo de versão.

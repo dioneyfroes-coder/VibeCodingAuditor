@@ -9,6 +9,7 @@ import {
   checkupHighlights,
   checkupStartItems,
   coverageGapLines,
+  coverageScopeNotice,
   explanationLines,
   findingTitle,
   groupFindings,
@@ -94,6 +95,7 @@ export default function CheckupPanel({
   const grouped = groupFindings(preview.visible);
   const startItems = checkupStartItems(report.findings);
   const gaps = coverageGapLines(report.coverage, report.limitations);
+  const coverageNotice = coverageScopeNotice(report.coverage);
   const severitiesLabel = severities.length === 1 ? 'severidade' : 'severidades';
   const rulesLabel = rules.length === 1 ? 'tipo' : 'tipos';
   const modeDescription = report.mode === 'checkup'
@@ -105,6 +107,12 @@ export default function CheckupPanel({
       <h2>Resultado: {report.project}</h2>
       <p className="detail">{modeDescription}</p>
       <p className="summary">{reportSummaryPhrase(report.summary)}</p>
+
+      {coverageNotice && (
+        <p className="checkup-aviso-cobertura" role="note">
+          {coverageNotice}
+        </p>
+      )}
 
       {report.checkup && (
         <details className="detalhe-bloco">

@@ -306,6 +306,9 @@ fn analyze_project(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
         "Cobertura do código: {} de {} arquivo(s) analisados",
         analysis.coverage.code_files_analyzed, analysis.coverage.code_files_included
     );
+    if let Some(notice) = auditor_core::report::coverage_scope_notice(&analysis.coverage) {
+        println!("{notice}");
+    }
     if !analysis.coverage.unsupported_code_extensions.is_empty() {
         println!(
             "  sem analisador: {}",

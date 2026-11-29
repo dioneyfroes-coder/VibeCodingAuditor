@@ -93,6 +93,29 @@ fn scan_analyze_and_audit_work_without_contract() {
 }
 
 #[test]
+fn partial_coverage_notice_is_shown_in_human_formats_without_changing_json() {
+    let root = fixture("partial_coverage");
+    let notice = "Cobertura parcial: nem todo o código foi analisado. \"Nenhum problema encontrado\" vale somente para os arquivos analisados.";
+
+    let (code, stdout, stderr) = run(&[arg("analyze"), root.as_path()]);
+    assert_eq!(code, 0, "stderr: {stderr}");
+    assert!(stdout.contains(notice), "saída: {stdout}");
+
+    for format in ["text", "markdown"] {
+        let (code, stdout, stderr) =
+            run(&[arg("audit"), root.as_path(), arg("--format"), arg(format)]);
+        assert_eq!(code, 0, "stderr: {stderr}");
+        assert!(stdout.contains(notice), "saída {format}: {stdout}");
+    }
+
+    let (code, stdout, stderr) =
+        run(&[arg("checkup"), root.as_path(), arg("--format"), arg("json")]);
+    assert_eq!(code, 0, "stderr: {stderr}");
+    assert!(!stdout.contains(notice), "JSON não deve ganhar campo novo");
+    assert!(stdout.contains("\"coverage\""));
+}
+
+#[test]
 fn compliance_exit_codes_and_json_fields_are_preserved() {
     let clean = fixture("clean");
     let (code, stdout, stderr) =

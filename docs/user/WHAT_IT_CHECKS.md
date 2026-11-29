@@ -50,15 +50,15 @@ Observação nunca vira violação sem contrato aprovado. Sugestão nunca vira a
 
 ## Cobertura por linguagem
 
-| Linguagem | Código analisado | Formas cobertas | Manifesto lido | Não coberto |
-|---|---|---|---|---|
-| Rust | `.rs` | `mod`, `use`, `crate::`, `self::`, `super::`, dependências `path` e externas declaradas | `Cargo.toml` | Imports em corpos de função, macros complexas, código gerado, nomes dinâmicos |
-| TypeScript / JavaScript | `.ts`, `.tsx`, `.js`, `.jsx` | `import`, `export ... from`, `require(...)`, `import(...)` com literal; `tsconfig` local | `package.json` | `tsconfig` externo, workspaces via registry, templates, imports dinâmicos construídos em tempo de execução |
-| Python | `.py` | `import` e `from ... import`, com comentários e strings mascarados | `pyproject.toml` (PEP 621) | `import *`, nomes absolutos sem sufixo, Poetry/uv específicos, resolução dinâmica |
-| Go | Nenhum | Nenhuma relação de código | `go.mod` | Todo o código `.go` |
-| Java / C# / C++ / Ruby | Nenhum | Nenhuma | Nenhum | Código e dependências |
+| Linguagem | Código analisado | Formas cobertas | Manifesto lido | Confiança | Não coberto |
+|---|---|---|---|---|---|
+| Rust | `.rs` | `mod`, `use`, `crate::`, `self::`, `super::`, dependências `path` e externas declaradas | `Cargo.toml` | Alta no subconjunto | Imports em corpos de função, macros complexas, código gerado, nomes dinâmicos |
+| TypeScript / JavaScript | `.ts`, `.tsx`, `.js`, `.jsx` | `import`, `export ... from`, `require(...)`, `import(...)` com literal; `tsconfig` local | `package.json` | Alta no subconjunto | `tsconfig` externo, workspaces via registry, templates, imports dinâmicos construídos em tempo de execução |
+| Python | `.py` | `import` e `from ... import`, com comentários e strings mascarados | `pyproject.toml` (PEP 621) | Alta no subconjunto | `import *`, nomes absolutos sem sufixo, Poetry/uv específicos, resolução dinâmica |
+| Go | Nenhum | Nenhuma relação de código | `go.mod` | Somente manifesto | Todo o código `.go` |
+| Java, C#, C/C++, Ruby, PHP, Swift, Kotlin e demais extensões listadas na matriz | Nenhum | Nenhuma | Nenhum | Nenhuma para código | Código e dependências |
 
-Ler um manifesto **não** significa analisar a linguagem. Arquivos `.go`, `.java`, `.cs`, `.cpp` e `.rb` entram no inventário como código sem analisador e aparecem em `coverage.unsupported_code_extensions`.
+Ler um manifesto **não** significa analisar a linguagem. As extensões sem analisador entram no inventário como código e aparecem em `coverage.unsupported_code_extensions`; a lista completa, com o critério para incluir novas linguagens, está em [CAPABILITY_MATRIX.md](../product/CAPABILITY_MATRIX.md).
 
 ## Cobertura do relatório
 
@@ -72,7 +72,7 @@ O campo `coverage` informa:
 
 O campo `skip_summary` separa exclusões intencionais de lacunas de cobertura. Diretórios ignorados por padrão, exclusões do contrato e arquivos fora de `include` são intencionais; link simbólico, entrada inacessível e tipo não tratado reduzem a cobertura.
 
-**Nenhum problema encontrado vale apenas para o código analisado.** Cobertura parcial sempre aparece no resumo.
+**Nenhum problema encontrado vale apenas para o código analisado.** Quando há cobertura parcial, o aviso aparece no resumo de `audit`, de `analyze` e da desktop, em texto e Markdown; o JSON continua com os mesmos campos, sem nota ou campo novo.
 
 ## Falsos positivos e limitações conhecidas
 

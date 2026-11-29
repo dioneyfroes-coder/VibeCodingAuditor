@@ -6,6 +6,7 @@ import {
   checkupHighlights,
   checkupStartItems,
   coverageGapLines,
+  coverageScopeNotice,
   explanationLines,
   findingTitle,
   groupFindings,
@@ -69,6 +70,17 @@ test('severidades viram seções sem criar nova classificação', () => {
   assert.deepEqual(grouped.found.map((item) => item.id), ['error-1']);
   assert.deepEqual(grouped.attention.map((item) => item.id), ['warning-2']);
   assert.deepEqual(grouped.review.map((item) => item.id), ['needs_review-1']);
+});
+
+test('aviso de cobertura aparece somente quando a análise foi parcial', () => {
+  const notice =
+    'Cobertura parcial: nem todo o código foi analisado. "Nenhum problema encontrado" vale somente para os arquivos analisados.';
+  assert.equal(coverageScopeNotice({ ...coverage(), partial: false, code_files_not_analyzed: 0 }), null);
+  assert.equal(coverageScopeNotice({ ...coverage(), partial: true }), notice);
+  assert.equal(
+    coverageScopeNotice({ ...coverage(), partial: false, code_files_not_analyzed: 1 }),
+    notice,
+  );
 });
 
 test('resumo mostra contagens do núcleo e lacunas recebidas', () => {

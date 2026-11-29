@@ -93,6 +93,52 @@ test('painel começa pela explicação e deixa números em detalhes', () => {
   );
 });
 
+test('cobertura parcial aparece em destaque antes dos detalhes', () => {
+  const partial = report();
+  partial.coverage = {
+    ...partial.coverage,
+    code_files_analyzed: 3,
+    code_files_not_analyzed: 1,
+    partial: true,
+  };
+  const markup = renderToStaticMarkup(
+    createElement(CheckupPanel, {
+      report: partial,
+      severityFilter: 'all',
+      ruleFilter: 'all',
+      showAllFindings: false,
+      onSeverityFilter: () => {},
+      onRuleFilter: () => {},
+      onShowAll: () => {},
+      onShowLess: () => {},
+    }),
+  );
+
+  assert.match(markup, /Cobertura parcial: nem todo o código foi analisado\. &quot;Nenhum problema encontrado&quot; vale somente para os arquivos analisados\./);
+  assert.ok(
+    markup.indexOf('Cobertura parcial:') < markup.indexOf('Por onde começar'),
+    'aviso deve virar parte do resumo',
+  );
+  assert.match(markup, /checkup-aviso-cobertura/);
+});
+
+test('cobertura completa não recebe aviso de escopo', () => {
+  const markup = renderToStaticMarkup(
+    createElement(CheckupPanel, {
+      report: report(),
+      severityFilter: 'all',
+      ruleFilter: 'all',
+      showAllFindings: false,
+      onSeverityFilter: () => {},
+      onRuleFilter: () => {},
+      onShowAll: () => {},
+      onShowLess: () => {},
+    }),
+  );
+
+  assert.doesNotMatch(markup, /Cobertura parcial:/);
+});
+
 test('primeira pergunta oferece exemplo e opção para quem não sabe', () => {
   const markup = renderToStaticMarkup(
     createElement(BuilderChoices, { selected: 'basico', onSelect: () => {} }),

@@ -25,13 +25,50 @@ Base: `0.6.0-rc.2`, inspeção do código e execução das fixtures em 29/11/202
 
 ## Por linguagem
 
-| Linguagem | Extensões analisadas | Formas cobertas | Manifesto lido | Não coberto |
-|---|---|---|---|---|
-| Rust | `.rs` | `mod`, `use`, `crate::`, `self::`, `super::`, dependências `path` e externas declaradas | `Cargo.toml` (workspace, membros com `*` no último componente, tabelas de dependências) | Imports em corpos de função, macros complexas, código gerado, nomes dinâmicos |
-| TypeScript / JavaScript | `.ts`, `.tsx`, `.js`, `.jsx` | `import`, `export ... from`, `require(...)`, `import(...)` com literal; `tsconfig` local (`baseUrl`, `paths`, `extends`) | `package.json` (runtime/dev/peer/optional/workspace) | `tsconfig` externo, workspaces resolvidos por registry, templates, imports dinâmicos construídos em tempo de execução |
-| Python | `.py` | `import`, `from ... import`; comentários e strings triplas mascarados | `pyproject.toml` (PEP 621) | `import *`, nomes absolutos sem sufixo, imports relativos fora da raiz, Poetry/uv específicos, resolução dinâmica |
-| Go | Nenhuma | Nenhuma relação de código | `go.mod` (`module`, `require`, `replace`, `exclude`) | Todo o código `.go`; diretivas não compreendidas viram limitação |
-| Java / C# / C++ / Ruby | Nenhuma | Nenhuma | Nenhum | Código e dependências; contados como sem analisador quando a extensão é conhecida |
+Base: `0.6.0-rc.2`, decisão `E8.4.3`. “Código analisado” significa analisador determinístico de relações no núcleo; **ler um manifesto nunca implica analisar a linguagem**. “Confiança” descreve apenas o subconjunto declarado na coluna “Formas cobertas”: ela não avalia correção funcional, segurança ou qualidade do projeto.
+
+| Linguagem | Extensões | Formas cobertas | Recursos não cobertos | Manifesto reconhecido | Confiança |
+|---|---|---|---|---|---|
+| Rust | `.rs` | `mod`, `use` (grupos, apelidos e glob), `crate::`, `self::`, `super::`, caminhos qualificados de módulos declarados e dependências locais `path` | `use` dentro de corpos de função, macros complexas, código gerado, nomes construídos em tempo de execução | `Cargo.toml`: workspace, membros com `*` no último componente e tabelas de dependências | Alta no subconjunto |
+| TypeScript / JavaScript | `.ts`, `.tsx`, `.js`, `.jsx` | `import`, `export ... from`, `require(...)`, `import(...)` com literal estático; `tsconfig` local (`baseUrl`, `paths`, `extends`) | Especificadores dinâmicos, `tsconfig` externo, workspaces resolvidos por registry, templates e código gerado | `package.json`: runtime, dev, peer, optional e workspace | Alta no subconjunto |
+| Python | `.py` | `import`, `from ... import`, imports relativos; comentários e strings triplas mascarados | `import *`, nomes absolutos sem sufixo, imports relativos fora da raiz, Poetry/uv específicos e resolução dinâmica | `pyproject.toml` no subconjunto PEP 621 | Alta no subconjunto |
+| Go | `.go` | Nenhuma relação de código | Todo o código `.go`; diretivas fora do subconjunto viram limitação | `go.mod`: `module`, `require`, `replace`, `exclude` | Somente manifesto |
+| Java | `.java` | Nenhuma | Código e dependências | Nenhum | Nenhuma para código |
+| C# | `.cs` | Nenhuma | Código e dependências | Nenhum | Nenhuma para código |
+| C / C++ | `.c`, `.cc`, `.cpp`, `.cxx`, `.h`, `.hpp` | Nenhuma | Código, includes e dependências | Nenhum | Nenhuma para código |
+| Ruby | `.rb` | Nenhuma | Código e dependências | Nenhum | Nenhuma para código |
+| PHP | `.php` | Nenhuma | Código e dependências | Nenhum | Nenhuma para código |
+| Swift | `.swift` | Nenhuma | Código e dependências | Nenhum | Nenhuma para código |
+| Kotlin | `.kt`, `.kts` | Nenhuma | Código e dependências | Nenhum | Nenhuma para código |
+| Scala | `.scala` | Nenhuma | Código e dependências | Nenhum | Nenhuma para código |
+| Dart | `.dart` | Nenhuma | Código e dependências | Nenhum | Nenhuma para código |
+| Objective-C | `.m`, `.mm` | Nenhuma | Código e dependências | Nenhum | Nenhuma para código |
+| Clojure | `.clj`, `.cljs` | Nenhuma | Código e dependências | Nenhum | Nenhuma para código |
+| Elixir | `.ex`, `.exs` | Nenhuma | Código e dependências | Nenhum | Nenhuma para código |
+| Erlang | `.erl` | Nenhuma | Código e dependências | Nenhum | Nenhuma para código |
+| F# | `.fs`, `.fsx` | Nenhuma | Código e dependências | Nenhum | Nenhuma para código |
+| Haskell | `.hs` | Nenhuma | Código e dependências | Nenhum | Nenhuma para código |
+| Lua | `.lua` | Nenhuma | Código e dependências | Nenhum | Nenhuma para código |
+| Perl | `.pl` | Nenhuma | Código e dependências | Nenhum | Nenhuma para código |
+| PowerShell | `.ps1` | Nenhuma | Código e dependências | Nenhum | Nenhuma para código |
+| R | `.r` | Nenhuma | Código e dependências | Nenhum | Nenhuma para código |
+| Shell | `.sh` | Nenhuma | Código e dependências | Nenhum | Nenhuma para código |
+| Visual Basic | `.vb` | Nenhuma | Código e dependências | Nenhum | Nenhuma para código |
+| Python (legado) | `.pyw` | Nenhuma | Todo o código `.pyw`, embora `pyproject.toml` seja lido | `pyproject.toml` | Somente manifesto |
+
+Quando essas extensões entram no inventário, aparecem em `coverage.unsupported_code_extensions` e o resumo de `audit`, de `analyze` e da desktop informa explicitamente que a cobertura é parcial. O `checkup` e a descoberta sem contrato inventariam somente extensões com analisador e declaram essa limitação. Nenhuma dessas linguagens é anunciada como suportada por causa do manifesto.
+
+### Critério para incluir nova linguagem
+
+Nenhuma linguagem nova foi acrescentada nesta subfase. A inclusão futura exige, nesta ordem:
+
+1. Demanda real registrada (emissão, decisão ou fixture de projeto representativo), não suposição de mercado.
+2. Analisador determinístico e somente leitura, com evidência de arquivo, linha e especificador para cada relação observada.
+3. Fixtures positivas e negativas, incluindo casos que podem gerar falso positivo, com medição publicada no relatório da subfase.
+4. Definição explícita de formas cobertas e não cobertas nesta matriz; manifesto reconhecido permanece prova somente de dependências declaradas.
+5. Verificação de custo, limitações e privacidade, sem execução de código do projeto, scripts de build ou consulta externa.
+
+Quando houver demanda, a prioridade é avaliada por evidência registrada, disponibilidade de analisador sintático mantido e custo das fixtures de regressão. Go é o único caso com manifesto já lido e código ainda sem analisador; isso não cria prioridade automática.
 
 ## Verificações do check-up — decisão final da 8.4.0
 

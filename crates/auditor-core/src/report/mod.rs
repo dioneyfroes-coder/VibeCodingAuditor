@@ -465,6 +465,13 @@ impl AuditReport {
             ),
             String::new(),
         ];
+        if let Some(notice) = coverage_scope_notice(&self.coverage) {
+            let insertion = lines
+                .iter()
+                .position(|line| line.starts_with("Módulos:"))
+                .unwrap_or(lines.len());
+            lines.insert(insertion, notice);
+        }
 
         if let Some(checkup) = &self.checkup {
             let mut checkup_lines = vec![String::new(), "Check-up rápido:".to_owned()];
@@ -607,6 +614,14 @@ impl AuditReport {
             String::new(),
             "## Achados".to_owned(),
         ];
+
+        if let Some(notice) = coverage_scope_notice(&self.coverage) {
+            let insertion = lines
+                .iter()
+                .position(|line| line.starts_with("- Módulos:"))
+                .unwrap_or(lines.len());
+            lines.insert(insertion, format!("- **{notice}**"));
+        }
 
         if let Some(checkup) = &self.checkup {
             let mut checkup_lines = vec![String::new(), "## Check-up rápido".to_owned()];
@@ -796,6 +811,13 @@ impl DiscoveryReport {
             "Achados: nenhum (descoberta não emite achados de conformidade).".to_owned(),
             "Linguagens:".to_owned(),
         ];
+        if let Some(notice) = coverage_scope_notice(&self.analysis.coverage) {
+            let insertion = lines
+                .iter()
+                .position(|line| line.starts_with("Módulos candidatos:"))
+                .unwrap_or(lines.len());
+            lines.insert(insertion, notice);
+        }
 
         for language in &self.candidates.languages {
             let analyzer = language
@@ -965,6 +987,13 @@ impl DiscoveryReport {
             "- Achados: nenhum (descoberta não emite achados de conformidade)".to_owned(),
             "- Linguagens:".to_owned(),
         ];
+        if let Some(notice) = coverage_scope_notice(&self.analysis.coverage) {
+            let insertion = lines
+                .iter()
+                .position(|line| line.starts_with("- Módulos candidatos:"))
+                .unwrap_or(lines.len());
+            lines.insert(insertion, format!("- **{notice}**"));
+        }
 
         for language in &self.candidates.languages {
             let analyzer = language
@@ -1246,6 +1275,21 @@ fn integration_markdown_lines(observations: &[IntegrationObservation]) -> Vec<St
     lines
 }
 
+/// Aviso curto quando a análise não cobriu todo o código incluído.
+///
+/// Não é um achado nem uma nota: apenas impede que ausência de achados seja
+/// lida como exame completo do projeto.
+pub fn coverage_scope_notice(coverage: &AnalysisCoverage) -> Option<String> {
+    if coverage.partial || coverage.code_files_not_analyzed > 0 {
+        Some(
+            "Cobertura parcial: nem todo o código foi analisado. \"Nenhum problema encontrado\" vale somente para os arquivos analisados."
+                .to_owned(),
+        )
+    } else {
+        None
+    }
+}
+
 /// Resume a cobertura da análise sem inventar uma nota geral de qualidade.
 fn coverage_line(coverage: &AnalysisCoverage) -> String {
     let mut line = format!(
@@ -1469,6 +1513,54 @@ mod tests {
         assert!(output.contains("local: src/lib.rs:3"));
         assert!(output.contains("evidência: use application::Service;"));
         assert!(output.contains("Limitações:"));
+    }
+
+    #[test]
+    fn partial_coverage_notice_is_visible_in_text_and_markdown_only() {
+        let report = sample_report();
+        let expected = "Cobertura parcial: nem todo o código foi analisado. \"Nenhum problema encontrado\" vale somente para os arquivos analisados.";
+        let text = report
+            .render(ReportFormat::Text)
+            .expect("text rendering cannot fail");
+        let markdown = report
+            .render(ReportFormat::Markdown)
+            .expect("Markdown rendering cannot fail");
+        let json = report
+            .render(ReportFormat::Json)
+            .expect("JSON rendering must succeed");
+
+        assert!(text.contains(expected));
+        assert!(markdown.contains(&format!("- **{expected}**")));
+        assert!(!json.contains(expected));
+        assert!(
+            text.find(expected).expect("notice in text")
+                < text.find("Módulos:").expect("summary marker")
+        );
+        assert!(
+            markdown.find(expected).expect("notice in Markdown")
+                < markdown.find("- Módulos:").expect("summary marker")
+        );
+    }
+
+    #[test]
+    fn full_coverage_does_not_emit_a_scope_notice() {
+        let mut report = sample_report();
+        report.coverage = AnalysisCoverage {
+            code_files_included: 2,
+            code_files_analyzed: 2,
+            code_files_not_analyzed: 0,
+            unsupported_code_extensions: Vec::new(),
+            partial: false,
+        };
+        let text = report
+            .render(ReportFormat::Text)
+            .expect("text rendering cannot fail");
+        let markdown = report
+            .render(ReportFormat::Markdown)
+            .expect("Markdown rendering cannot fail");
+
+        assert!(!text.contains("Cobertura parcial:"));
+        assert!(!markdown.contains("Cobertura parcial:"));
     }
 
     #[test]
@@ -1865,6 +1957,46 @@ mod tests {
         }
         assert!(text.contains("direct"));
         assert!(text.contains("typescript_javascript"));
+    }
+
+    #[test]
+    fn discovery_report_marks_partial_coverage_before_the_summary() {
+        let mut report = crate::audit::discover_project(&project_fixture("discovery_candidates"))
+            .expect("discovery must succeed");
+        report.analysis.coverage = AnalysisCoverage {
+            code_files_included: 4,
+            code_files_analyzed: 3,
+            code_files_not_analyzed: 1,
+            unsupported_code_extensions: vec![UnsupportedCodeExtension {
+                extension: "go".to_owned(),
+                files: 1,
+            }],
+            partial: true,
+        };
+        let expected = "Cobertura parcial: nem todo o código foi analisado. \"Nenhum problema encontrado\" vale somente para os arquivos analisados.";
+        let text = report
+            .render(ReportFormat::Text)
+            .expect("text rendering cannot fail");
+        let markdown = report
+            .render(ReportFormat::Markdown)
+            .expect("Markdown rendering cannot fail");
+        let json = report
+            .render(ReportFormat::Json)
+            .expect("JSON rendering must succeed");
+
+        assert!(text.contains(expected));
+        assert!(markdown.contains(&format!("- **{expected}**")));
+        assert!(!json.contains(expected));
+        assert!(
+            text.find(expected).expect("notice in text")
+                < text.find("Módulos candidatos:").expect("summary marker")
+        );
+        assert!(
+            markdown.find(expected).expect("notice in Markdown")
+                < markdown
+                    .find("- Módulos candidatos:")
+                    .expect("summary marker")
+        );
     }
 
     #[test]

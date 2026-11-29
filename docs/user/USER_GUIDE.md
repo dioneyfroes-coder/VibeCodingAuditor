@@ -6,7 +6,7 @@ Este guia mostra como executar uma análise e interpretar o resultado. A ferrame
 
 1. Abra a aplicação desktop e escolha uma pasta.
 2. Clique em **Check-up rápido** para ver sinais observáveis sem contrato, ou em **Auditar / descobrir** para inventariar ou comparar com o contrato.
-3. Leia o resumo: ele informa o modo da execução, quantos problemas foram encontrados, quantos pontos precisam de revisão e o que não pôde ser analisado.
+3. Leia o resumo: ele informa o modo da execução, quantos problemas foram encontrados, quantos pontos precisam de revisão e o que não pôde ser analisado. Se a cobertura for parcial, há um aviso em destaque: “nenhum problema encontrado” vale somente para os arquivos analisados.
 4. Abra um item da lista. A explicação vem primeiro; caminho, linha, regra e evidência ficam em **Detalhes técnicos**.
 5. Registre a execução no histórico somente se quiser compará-la depois.
 
@@ -80,7 +80,7 @@ O formato completo dos campos está em [CONTRACT_FORMAT.md](../architecture/CONT
 
 `checkup <pasta>` faz três verificações que não usam contrato: ciclos entre arquivos (`checkup.cycle`), blocos repetidos (`checkup.duplicated_block`) e concentração de ligações (`checkup.concentration`). Todas aparecem com severidade `needs_review`: são sinais para você revisar, não violações. A seção `checkup` do relatório separa três situações: “não encontrou”, “precisa de revisão” e “não conseguiu verificar”. Ciclos e concentração usam somente importações estáticas resolvidas para arquivos incluídos; blocos repetidos comparam quatro linhas consecutivas após normalização simples. Carregamento dinâmico, código gerado, linguagens sem analisador, pacotes externos, renomeações e funções ficam fora. A ausência de testes, lint ou formatação reconhecidos na raiz aparece só em “O que este resultado não cobre”, nunca como achado.
 
-O check-up não lê nem grava `auditor.toml` e nunca altera o código. Na desktop, o resultado aparece em **Verificações do check-up**; na extensão, as verificações aparecem no canal de saída sem virar diagnósticos.
+O check-up não lê nem grava `auditor.toml` e nunca altera o código; ele inventaria somente extensões com analisador e diz isso nas limitações. Já em `audit` e `analyze`, se houver arquivo de código sem analisador no inventário, o resumo avisa que a cobertura é parcial; essa informação vem de `coverage` e não cria campo novo no JSON. A matriz de linguagens, formas de import cobertas e grau de confiança está em [CAPABILITY_MATRIX.md](../product/CAPABILITY_MATRIX.md). Na desktop, o resultado aparece em **Verificações do check-up**; na extensão, as verificações aparecem no canal de saída sem virar diagnósticos.
 
 ## Descoberta e Architecture Builder
 

@@ -22,6 +22,8 @@ Campos atuais do `AuditReport`:
 - `contract`: status real do contrato. No check-up, o status é sempre `missing`, o `schema_version` do relatório é `0` e o contrato não é lido nem usado, mesmo que exista um `auditor.toml`.
 - `checkup`: seção opcional, presente somente no modo `checkup`. Relatórios antigos e de conformidade/descoberta não têm o campo e continuam válidos.
 
+Quando `coverage.partial` é `true` ou `coverage.code_files_not_analyzed` é maior que zero, a renderização em texto, Markdown e saída legível da CLI inclui um aviso curto antes dos números: a cobertura é parcial e “nenhum problema encontrado” vale somente para os arquivos analisados. A desktop deriva o mesmo aviso dos campos já recebidos. Essa frase é apenas apresentação: JSON, SQLite, contrato e `report_schema_version` não mudam.
+
 Cada achado contém `id`, `rule_id`, `severity`, `title`, `message`, `path`, `line_start`, `line_end`, `evidence`, `expected`, `suggestion`, `confidence` e `explanation`. `confidence` é sempre nulo nas regras determinísticas: o Auditor não inventa precisão numérica.
 
 `explanation` é um campo opcional produzido pelo núcleo. Em relatórios antigos ele está ausente, e as interfaces devem usar `title` e `severity`. Quando presente, contém:

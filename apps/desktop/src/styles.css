@@ -625,6 +625,14 @@ pre.contrato {
   font-size: 12px;
 }
 
+.checkup-aviso-cobertura {
+  border-left: 4px solid var(--aviso);
+  border-radius: 8px;
+  background: rgba(242, 195, 92, 0.08);
+  margin: 12px 0 0;
+  padding: 10px 12px;
+}
+
 .checkup-indicadores {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

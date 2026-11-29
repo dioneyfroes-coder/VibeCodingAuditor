@@ -158,6 +158,17 @@ export function technicalLines(finding: Finding): LabeledLine[] {
   return lines;
 }
 
+/// Aviso de escopo derivado somente da cobertura recebida.
+///
+/// Não é achado nem nota: impede que "nenhum problema encontrado" seja lido
+/// como exame de todo o projeto quando parte do código ficou fora da análise.
+export function coverageScopeNotice(coverage: AnalysisCoverage): string | null {
+  if (!coverage.partial && coverage.code_files_not_analyzed === 0) {
+    return null;
+  }
+  return 'Cobertura parcial: nem todo o código foi analisado. "Nenhum problema encontrado" vale somente para os arquivos analisados.';
+}
+
 /// Lacunas de cobertura e limitações recebidas do núcleo, sem inferência.
 export function coverageGapLines(coverage: AnalysisCoverage, limitations: string[]): string[] {
   const gaps: string[] = [];

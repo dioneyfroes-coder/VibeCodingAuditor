@@ -61,7 +61,7 @@ Ordem de precedência no v3: módulo → camada → domínio → regra personali
 
 ## O que ainda não consegue verificar
 
-- Código Go, Java, C#, C++ e Ruby: manifests e inventário são lidos, mas o código não tem analisador; a cobertura parcial é explícita.
+- Código sem analisador: Go, Java, C#, C/C++, Ruby, PHP, Swift, Kotlin e demais extensões listadas em [CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md). O manifesto pode ser lido, mas isso nunca habilita a análise da linguagem; a cobertura parcial é explícita no resumo.
 - Correção lógica, comportamento em execução, segurança, vulnerabilidades e versões desatualizadas (sem consulta externa).
 - Comportamento dinâmico: imports construídos em tempo de execução, macros complexas, código gerado, `tsconfig` externo e workspaces npm resolvidos por registry. O `checkup.cycle` também não vê essas relações nem ciclos que passam por pacotes externos.
 - Semântica de duplicação: no check-up, apenas blocos normalizados; renomeações, reordenação e código gerado podem escapar ou aparecer sem indicar problema.
@@ -79,7 +79,7 @@ Ordem de precedência no v3: módulo → camada → domínio → regra personali
 
 ## Regras de honestidade
 
-- "Não encontrou" ≠ "não existe"; "não conseguiu verificar" é sempre uma categoria separada.
+- "Não encontrou" ≠ "não existe"; "não conseguiu verificar" é sempre uma categoria separada. Cobertura parcial é destaque no resumo, não detalhe escondido nem campo novo de JSON.
 - `needs_review` nunca é tratado como erro confirmado; severidade não é prioridade automática.
 - Toda conclusão precisa de regra aplicável e evidência rastreável (arquivo, linha ou descrição do caminho).
 - A interface não implementa regras: textos explicativos vêm do núcleo ou de catálogos de apresentação sem lógica de auditoria.

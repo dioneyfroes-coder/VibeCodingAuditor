@@ -15,7 +15,7 @@ use crate::contract::{self, Contract, ContractError};
 use crate::discovery::candidates::{self, DiscoveryCandidates};
 use crate::discovery::{self, DiscoveryError, Inventory};
 use crate::findings::Finding;
-use crate::report::{AuditReport, SkipReasonSummary};
+use crate::report::{AuditReport, REPORT_SCHEMA_VERSION, SkipReasonSummary};
 use crate::rules;
 
 /// Falha operacional em uma etapa do pipeline de auditoria.
@@ -114,6 +114,8 @@ pub fn execution_mode_label(mode: ExecutionMode, contract: &ContractStatus) -> S
 /// Resultado da descoberta sem contrato.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DiscoveryReport {
+    /// Versão do formato do relatório, distinta da versão do contrato.
+    pub report_schema_version: u32,
     /// Modo explícito da execução, sempre `discovery`.
     pub mode: ExecutionMode,
     /// Estado do contrato, sempre `missing` neste modo.
@@ -288,6 +290,7 @@ pub fn discover_project(root: &Path) -> Result<DiscoveryReport, AuditError> {
     let candidates = candidates::build_candidates(&inventory, &analysis);
     let skip_summary = SkipReasonSummary::from_entries(&inventory.skipped);
     Ok(DiscoveryReport {
+        report_schema_version: REPORT_SCHEMA_VERSION,
         mode: ExecutionMode::Discovery,
         contract: ContractStatus::Missing,
         inventory,

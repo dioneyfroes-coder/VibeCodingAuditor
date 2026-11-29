@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::analysis::{Analysis, DependencyEdge, DependencyKind, ReviewReason};
 use crate::contract::{Contract, CustomRule, Domain, Exception, Layer, RuleSeverity};
 use crate::discovery::{Inventory, matches_pattern};
-use crate::findings::{AppliedException, Finding, Severity};
+use crate::findings::{AppliedException, Finding, Severity, explain_findings};
 
 /// Identificador estável da regra de dependência proibida.
 pub const RULE_DEPENDENCY_NOT_ALLOWED: &str = "dep.not_allowed";
@@ -92,6 +92,7 @@ pub fn evaluate_detailed(
     findings.extend(duplicated_line_findings(analysis));
     findings.extend(unreferenced_module_findings(contract, inventory, analysis));
     findings.extend(module_without_files_findings(contract, inventory));
+    explain_findings(&mut findings);
     findings.sort_by(|left, right| {
         left.id
             .cmp(&right.id)
@@ -165,6 +166,7 @@ fn forbidden_dependency_candidates(
                         edge.to, edge.from
                     ),
                     confidence: None,
+                    explanation: None,
                 },
                 from: edge.from.clone(),
                 to: edge.to.clone(),
@@ -232,6 +234,7 @@ fn layer_dependency_candidates(contract: &Contract, analysis: &Analysis) -> Vec<
                         edge.to, source_layer.name
                     ),
                     confidence: None,
+                    explanation: None,
                 },
                 from: source_layer.name.clone(),
                 to: target_layer.name.clone(),
@@ -412,6 +415,7 @@ fn domain_dependency_candidates(contract: &Contract, analysis: &Analysis) -> Vec
                         edge.to, source_domain.name
                     ),
                     confidence: None,
+                    explanation: None,
                 },
                 from: source_domain.name.clone(),
                 to: target_domain.name.clone(),
@@ -471,6 +475,7 @@ fn custom_rule_candidates(contract: &Contract, analysis: &Analysis) -> Vec<Findi
                         from, to, rule.id
                     ),
                     confidence: None,
+                    explanation: None,
                 },
                 from: from.to_owned(),
                 to: to.to_owned(),
@@ -648,6 +653,7 @@ fn unresolved_dependency_findings(analysis: &Analysis) -> Vec<Finding> {
                 edge.to
             ),
             confidence: None,
+            explanation: None,
         })
         .collect()
 }
@@ -677,6 +683,7 @@ fn review_findings(analysis: &Analysis) -> Vec<Finding> {
                 suggestion: "Ajuste o path do módulo no contrato ou mova o arquivo após revisão."
                     .to_owned(),
                 confidence: None,
+                explanation: None,
             }),
             ReviewReason::AmbiguousModule => Some(Finding {
                 id: format!("{}:{}", RULE_FILE_AMBIGUOUS_MODULE, review.path),
@@ -696,6 +703,7 @@ fn review_findings(analysis: &Analysis) -> Vec<Finding> {
                 suggestion: "Torne os paths dos módulos mutuamente exclusivos no contrato."
                     .to_owned(),
                 confidence: None,
+                explanation: None,
             }),
         })
         .collect()
@@ -762,6 +770,7 @@ fn cycle_findings(analysis: &Analysis) -> Vec<Finding> {
                     "Inverta uma dependência ou extraia uma interface para quebrar o ciclo."
                         .to_owned(),
                 confidence: None,
+                explanation: None,
             }
         })
         .collect()
@@ -832,6 +841,7 @@ fn module_concentration_findings(contract: &Contract, analysis: &Analysis) -> Ve
                 suggestion: "Revise se parte das responsabilidades pode ser movida para outro módulo antes de aceitar esse acoplamento."
                     .to_owned(),
                 confidence: None,
+                    explanation: None,
             })
         })
         .collect()
@@ -879,6 +889,7 @@ fn duplicated_line_findings(analysis: &Analysis) -> Vec<Finding> {
             suggestion: "Extraia o trecho para uma função compartilhada ou confirme que a repetição é intencional."
                 .to_owned(),
             confidence: None,
+            explanation: None,
         })
         .collect()
 }
@@ -935,6 +946,7 @@ fn unreferenced_module_findings(
                 module.name
             ),
             confidence: None,
+            explanation: None,
         })
         .collect()
 }
@@ -978,6 +990,7 @@ fn module_without_files_findings(contract: &Contract, inventory: &Inventory) -> 
                 module.name
             ),
             confidence: None,
+            explanation: None,
         })
         .collect()
 }

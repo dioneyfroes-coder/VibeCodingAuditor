@@ -723,6 +723,7 @@ mod tests {
         AuditReport {
             project: "projeto".to_owned(),
             schema_version: 1,
+            report_schema_version: 2,
             summary: ReportSummary {
                 files_included: 0,
                 files_skipped: 0,

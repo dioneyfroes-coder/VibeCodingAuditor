@@ -4,6 +4,21 @@
 /// Severidade conforme serializada pelo núcleo.
 export type Severity = 'error' | 'warning' | 'info' | 'needs_review';
 
+/// Classificação orientada a pessoas, derivada pelo núcleo.
+export type FindingKindName = 'confirmed' | 'attention' | 'needs_review' | 'info';
+
+/// Explicação estruturada produzida pelo núcleo; ausente em relatórios antigos.
+export interface FindingExplanation {
+  plain_title: string;
+  kind: FindingKindName;
+  observed: string;
+  meaning: string;
+  why_it_matters: string;
+  next_steps: string[];
+  review_before_changing: string;
+  scope: string;
+}
+
 /// Classificação de aresta produzida pela análise.
 export type DependencyKind = 'allowed' | 'forbidden' | 'unresolved';
 

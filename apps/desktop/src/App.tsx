@@ -22,6 +22,7 @@ import {
   previewItems,
   reportSummaryPhrase,
   ruleLabel,
+  type FindingExplanation,
 } from './reportView';
 import {
   auditStatus,
@@ -66,6 +67,7 @@ interface Finding {
   expected: string;
   suggestion: string;
   confidence: string | null;
+  explanation?: FindingExplanation;
 }
 
 interface UnsupportedCodeExtension {
@@ -97,6 +99,7 @@ interface ReportSummary {
 interface AuditReport {
   project: string;
   schema_version: number;
+  report_schema_version?: number;
   summary: ReportSummary;
   skip_summary: SkipReasonSummary;
   findings: Finding[];

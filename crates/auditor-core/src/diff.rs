@@ -422,6 +422,7 @@ rename to src/new.rs\n";
             expected: "Esperado".to_owned(),
             suggestion: "Sugestão".to_owned(),
             confidence: None,
+            explanation: None,
         }
     }
 
@@ -430,6 +431,7 @@ rename to src/new.rs\n";
         let report = AuditReport {
             project: "projeto".to_owned(),
             schema_version: 1,
+            report_schema_version: 2,
             summary: ReportSummary {
                 files_included: 3,
                 files_skipped: 1,
@@ -468,6 +470,7 @@ rename to src/new.rs\n";
             .map(|item| item.id.as_str())
             .collect();
         assert_eq!(ids, vec!["linha-2", "sem-linha"]);
+        assert_eq!(scoped.report_schema_version, 2);
         assert_eq!(scoped.summary.findings, 2);
         assert_eq!(scoped.summary.errors, 1);
         assert_eq!(scoped.summary.warnings, 0);
@@ -485,6 +488,7 @@ rename to src/new.rs\n";
         let report = AuditReport {
             project: "projeto".to_owned(),
             schema_version: 1,
+            report_schema_version: 2,
             summary: ReportSummary {
                 files_included: 1,
                 files_skipped: 0,
@@ -530,6 +534,7 @@ rename to src/new.rs\n";
         let report = AuditReport {
             project: "projeto".to_owned(),
             schema_version: 1,
+            report_schema_version: 2,
             summary: ReportSummary {
                 files_included: 1,
                 files_skipped: 0,

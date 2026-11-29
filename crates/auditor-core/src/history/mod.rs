@@ -20,7 +20,7 @@ use crate::analysis::AnalysisCoverage;
 use crate::audit::{DiscoveryReport, ExecutionMode, ProjectRun};
 use crate::contract::{self, load_contract};
 use crate::discovery::SkipReason;
-use crate::findings::{AppliedException, Finding, Severity};
+use crate::findings::{AppliedException, Finding, FindingExplanation, FindingKind, Severity};
 use crate::report::{AuditReport, ReportSummary, SkipReasonSummary, finding_location};
 use crate::rules::{RULE_DEPENDENCY_NOT_ALLOWED, RULE_DEPENDENCY_UNRESOLVED};
 
@@ -28,7 +28,7 @@ use crate::rules::{RULE_DEPENDENCY_NOT_ALLOWED, RULE_DEPENDENCY_UNRESOLVED};
 pub const DEFAULT_DATABASE: &str = "data/auditor.db";
 
 /// Versão do schema de histórico suportada por esta versão do núcleo.
-pub const SCHEMA_VERSION: i64 = 3;
+pub const SCHEMA_VERSION: i64 = 4;
 
 /// Colunas persistidas de uma execução, na ordem usada nas consultas.
 const RUN_COLUMNS: &str = "id, recorded_at_unix, project_name, project_root, \
@@ -122,6 +122,21 @@ CREATE TABLE audit_coverage_skip_reasons (
 const MIGRATION_V3: &str = "
 ALTER TABLE audit_runs ADD COLUMN execution_mode TEXT NOT NULL DEFAULT 'compliance';
 ALTER TABLE audit_runs ADD COLUMN contract_identity TEXT;
+";
+
+/// Migração v4: explicações orientadas a pessoas, sem reescrever achados antigos.
+///
+/// Todas as colunas são anuláveis: linhas gravadas antes desta migração passam
+/// a ser exibidas somente com os campos técnicos que já possuíam.
+const MIGRATION_V4: &str = "
+ALTER TABLE audit_findings ADD COLUMN explanation_kind TEXT;
+ALTER TABLE audit_findings ADD COLUMN explanation_plain_title TEXT;
+ALTER TABLE audit_findings ADD COLUMN explanation_observed TEXT;
+ALTER TABLE audit_findings ADD COLUMN explanation_meaning TEXT;
+ALTER TABLE audit_findings ADD COLUMN explanation_why_it_matters TEXT;
+ALTER TABLE audit_findings ADD COLUMN explanation_next_steps TEXT;
+ALTER TABLE audit_findings ADD COLUMN explanation_review_before_changing TEXT;
+ALTER TABLE audit_findings ADD COLUMN explanation_scope TEXT;
 ";
 
 /// Falha operacional ao abrir, migrar, gravar ou consultar o histórico.
@@ -679,13 +694,25 @@ impl History {
         let run_id = transaction.last_insert_rowid();
 
         for finding in &execution.findings {
+            let explanation = finding.explanation.as_ref();
+            let next_steps = explanation.map(|item| {
+                serde_json::to_string(&item.next_steps)
+                    .expect("serializar uma lista de textos não falha")
+            });
             transaction
                 .execute(
                     "INSERT INTO audit_findings (
                         run_id, finding_id, rule_id, severity, title, message,
                         path, line_start, line_end, evidence, expected,
-                        suggestion, confidence
-                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                        suggestion, confidence, explanation_kind,
+                        explanation_plain_title, explanation_observed,
+                        explanation_meaning, explanation_why_it_matters,
+                        explanation_next_steps, explanation_review_before_changing,
+                        explanation_scope
+                     ) VALUES (
+                        ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13,
+                        ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21
+                     )",
                     params![
                         run_id,
                         finding.id,
@@ -700,6 +727,14 @@ impl History {
                         finding.expected,
                         finding.suggestion,
                         finding.confidence,
+                        explanation.map(|item| item.kind.as_str()),
+                        explanation.map(|item| item.plain_title.as_str()),
+                        explanation.map(|item| item.observed.as_str()),
+                        explanation.map(|item| item.meaning.as_str()),
+                        explanation.map(|item| item.why_it_matters.as_str()),
+                        next_steps,
+                        explanation.map(|item| item.review_before_changing.as_str()),
+                        explanation.map(|item| item.scope.as_str()),
                     ],
                 )
                 .map_err(|source| database_error(&database_path, source))?;
@@ -807,6 +842,7 @@ impl History {
             (1_i64, MIGRATION_V1),
             (2_i64, MIGRATION_V2),
             (3_i64, MIGRATION_V3),
+            (4_i64, MIGRATION_V4),
         ]
         .into_iter()
         .filter(|(version, _)| found.is_none_or(|applied| *version > applied))
@@ -834,7 +870,11 @@ impl History {
             .connection
             .prepare(
                 "SELECT finding_id, rule_id, severity, title, message, path,
-                        line_start, line_end, evidence, expected, suggestion, confidence
+                        line_start, line_end, evidence, expected, suggestion, confidence,
+                        explanation_kind, explanation_plain_title, explanation_observed,
+                        explanation_meaning, explanation_why_it_matters,
+                        explanation_next_steps, explanation_review_before_changing,
+                        explanation_scope
                  FROM audit_findings WHERE run_id = ?1 ORDER BY finding_id",
             )
             .map_err(|source| database_error(&self.path, source))?;
@@ -989,6 +1029,8 @@ impl History {
             )
         })?;
 
+        let explanation = read_explanation(row)?;
+
         Ok(Finding {
             id: row.get(0)?,
             rule_id: row.get(1)?,
@@ -1002,6 +1044,7 @@ impl History {
             expected: row.get(9)?,
             suggestion: row.get(10)?,
             confidence: row.get(11)?,
+            explanation,
         })
     }
 }
@@ -1363,20 +1406,30 @@ fn skip_reason_changes(before: &StoredCoverage, after: &StoredCoverage) -> Strin
 /// Acrescenta o cabeçalho comum de um achado às linhas de saída.
 fn push_finding_header(lines: &mut Vec<String>, finding: &Finding) {
     lines.push(format!(
-        "  [{}] {} — {}",
-        finding.severity.label(),
-        finding.rule_id,
-        finding.title
+        "  [{}] {}",
+        finding.person_kind_label(),
+        finding.person_title()
     ));
     lines.push(format!("    id: {}", finding.id));
     lines.push(format!("    local: {}", finding_location(finding)));
 }
 
-/// Acrescenta achados com mensagem, evidência e sugestão.
+/// Acrescenta achados com explicação simples antes dos detalhes técnicos.
 fn push_detailed_findings(lines: &mut Vec<String>, findings: &[Finding]) {
     for finding in findings {
         push_finding_header(lines, finding);
-        lines.push(format!("    mensagem: {}", finding.message));
+        if let Some(explanation) = &finding.explanation {
+            for (label, value) in explanation.presentation_fields() {
+                lines.push(format!("    {label}: {value}"));
+            }
+            lines.push(format!(
+                "    detalhes técnicos: [{}] {}",
+                finding.rule_id, finding.title
+            ));
+        }
+        lines.push(format!("    severidade: {}", finding.severity.label()));
+        lines.push(format!("    regra: {}", finding.rule_id));
+        lines.push(format!("    mensagem técnica: {}", finding.message));
         if let Some(evidence) = &finding.evidence {
             lines.push(format!("    evidência: {evidence}"));
         }
@@ -1466,6 +1519,43 @@ fn conversion_error(index: usize, message: &str) -> rusqlite::Error {
     )
 }
 
+/// Reconstrói a explicação acrescentada na migração v4, quando presente.
+fn read_explanation(row: &Row<'_>) -> rusqlite::Result<Option<FindingExplanation>> {
+    let Some(kind_text) = row.get::<_, Option<String>>(12)? else {
+        return Ok(None);
+    };
+    let kind = FindingKind::parse(&kind_text)
+        .ok_or_else(|| text_conversion_error(12, "classificação de achado desconhecida"))?;
+    let steps_text = read_required_text(row, 17)?;
+    let next_steps: Vec<String> = serde_json::from_str(&steps_text)
+        .map_err(|_| text_conversion_error(17, "próximos passos inválidos no histórico"))?;
+    Ok(Some(FindingExplanation {
+        plain_title: read_required_text(row, 13)?,
+        kind,
+        observed: read_required_text(row, 14)?,
+        meaning: read_required_text(row, 15)?,
+        why_it_matters: read_required_text(row, 16)?,
+        next_steps,
+        review_before_changing: read_required_text(row, 18)?,
+        scope: read_required_text(row, 19)?,
+    }))
+}
+
+/// Lê um texto obrigatório de uma coluna aditiva do histórico.
+fn read_required_text(row: &Row<'_>, index: usize) -> rusqlite::Result<String> {
+    row.get::<_, Option<String>>(index)?
+        .ok_or_else(|| text_conversion_error(index, "explicação incompleta no histórico"))
+}
+
+/// Cria um erro de conversão de texto que identifica a coluna afetada.
+fn text_conversion_error(index: usize, message: &str) -> rusqlite::Error {
+    rusqlite::Error::FromSqlConversionFailure(
+        index,
+        Type::Text,
+        Box::new(std::io::Error::other(message)),
+    )
+}
+
 /// Converte o valor persistido de severidade de volta para o modelo.
 fn parse_severity(value: &str) -> Option<Severity> {
     match value {
@@ -1481,7 +1571,7 @@ fn parse_severity(value: &str) -> Option<Severity> {
 mod tests {
     use super::*;
     use crate::audit::audit_project;
-    use crate::rules::RULE_LAYER_NOT_ALLOWED;
+    use crate::rules::{RULE_DEPENDENCY_NOT_ALLOWED, RULE_LAYER_NOT_ALLOWED};
     use std::sync::atomic::{AtomicU64, Ordering};
 
     static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
@@ -1659,6 +1749,70 @@ mod tests {
         connection.last_insert_rowid()
     }
 
+    /// Insere um achado no formato anterior à migração v4.
+    fn insert_legacy_finding(path: &Path, run_id: i64) {
+        let connection = Connection::open(path).expect("legacy database must open");
+        connection
+            .execute(
+                "INSERT INTO audit_findings (
+                    run_id, finding_id, rule_id, severity, title, message,
+                    path, line_start, line_end, evidence, expected,
+                    suggestion, confidence
+                 ) VALUES (
+                    ?1, 'dep.not_allowed:domain:application:src/lib.rs',
+                    'dep.not_allowed', 'error', 'Dependência não permitida',
+                    'Uso fora do contrato.', 'src/lib.rs', 3, 3,
+                    'use application::Service;', 'nenhuma', 'Revise o uso.', NULL
+                 )",
+                params![run_id],
+            )
+            .expect("legacy finding must be inserted");
+    }
+
+    #[test]
+    fn legacy_findings_keep_technical_fields_without_explanations() {
+        let database = TestDatabase::new();
+        let run_id = create_version_one_database(&database.path);
+        insert_legacy_finding(&database.path, run_id);
+
+        {
+            let history = database.open();
+            let detail = history
+                .get(run_id)
+                .expect("legacy finding must remain readable after migration");
+            assert_eq!(detail.findings.len(), 1);
+            assert_eq!(detail.findings[0].rule_id, RULE_DEPENDENCY_NOT_ALLOWED);
+            assert_eq!(detail.findings[0].explanation, None);
+        }
+        assert_eq!(applied_schema_version(&database.path), SCHEMA_VERSION);
+    }
+
+    #[test]
+    fn explanations_survive_record_and_get() {
+        let database = TestDatabase::new();
+        let report = fixture_report();
+        assert!(
+            report
+                .findings
+                .iter()
+                .all(|finding| finding.explanation.is_some())
+        );
+
+        let id = {
+            let mut history = database.open();
+            history
+                .record(&project_root(), &report)
+                .expect("record must succeed")
+        };
+        let history = database.open();
+        let detail = history.get(id).expect("recorded run must be readable");
+        assert_eq!(detail.findings, report.findings);
+        let text = render_run_detail(&detail);
+        assert!(text.contains("título simples:"));
+        assert!(text.contains("o que fazer agora:"));
+        assert!(text.contains("detalhes técnicos:"));
+    }
+
     #[test]
     fn version_one_database_is_migrated_to_current_version_without_losing_runs() {
         let database = TestDatabase::new();
@@ -1688,7 +1842,7 @@ mod tests {
     }
 
     #[test]
-    fn version_two_database_is_migrated_to_version_three_without_losing_runs() {
+    fn version_two_database_is_migrated_to_current_version_without_losing_runs() {
         let database = TestDatabase::new();
         let run_id = create_version_two_database(&database.path);
 
@@ -1703,7 +1857,7 @@ mod tests {
         }
         drop(database.open());
 
-        assert_eq!(applied_schema_version(&database.path), 3);
+        assert_eq!(applied_schema_version(&database.path), SCHEMA_VERSION);
         assert_eq!(legacy_run_count(&database.path), 1);
     }
 
@@ -2200,10 +2354,11 @@ mod tests {
         let database = TestDatabase::new();
         drop(database.open());
         let connection = Connection::open(&database.path).expect("database must exist");
+        let future_version = SCHEMA_VERSION + 1;
         connection
             .execute(
-                "UPDATE schema_migrations SET version = 4 WHERE version = 1",
-                [],
+                "UPDATE schema_migrations SET version = ?1 WHERE version = 1",
+                params![future_version],
             )
             .expect("schema version must be changed");
         drop(connection);
@@ -2214,9 +2369,9 @@ mod tests {
         assert!(matches!(
             error,
             HistoryError::UnsupportedSchema {
-                found: 4,
-                supported: 3
-            }
+                found,
+                supported,
+            } if found == future_version && supported == SCHEMA_VERSION
         ));
     }
 
@@ -2249,7 +2404,8 @@ mod tests {
         let output = render_run_detail(&detail);
 
         assert!(output.contains(&format!("Execução #{id}")));
-        assert!(output.contains("[erro] dep.not_allowed"));
+        assert!(output.contains("[problema comprovado] Uma parte do projeto depende"));
+        assert!(output.contains("detalhes técnicos: [dep.not_allowed]"));
         assert!(output.contains("evidência:"));
         assert!(output.contains("Limitações:"));
     }

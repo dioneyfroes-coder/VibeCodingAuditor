@@ -5,6 +5,12 @@
 
 use serde::Serialize;
 
+mod explanations;
+
+pub use explanations::{
+    EXPLAINED_RULE_IDS, FindingExplanation, FindingKind, explain_findings, explanation_for,
+};
+
 /// Severidade de um achado, conforme o modelo do plano.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -124,6 +130,29 @@ pub struct Finding {
     pub suggestion: String,
     /// Confiança declarada apenas para análises heurísticas; nulo nas regras determinísticas.
     pub confidence: Option<String>,
+    /// Explicação orientada a pessoas, omitida em relatórios antigos.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub explanation: Option<FindingExplanation>,
+}
+
+impl Finding {
+    /// Título para a primeira camada da interface, sem exigir jargão técnico.
+    pub fn person_title(&self) -> &str {
+        self.explanation
+            .as_ref()
+            .map_or(self.title.as_str(), |explanation| {
+                explanation.plain_title.as_str()
+            })
+    }
+
+    /// Classificação legível, derivada no núcleo para não ser reavaliada na interface.
+    pub fn person_kind_label(&self) -> &'static str {
+        self.explanation
+            .as_ref()
+            .map_or(self.severity.label(), |explanation| {
+                explanation.kind.label()
+            })
+    }
 }
 
 #[cfg(test)]

@@ -16,6 +16,12 @@ use crate::discovery::{Inventory, SkipReason, SkippedEntry};
 use crate::findings::{AppliedException, Finding, Severity};
 use crate::resolution::ExternalPackageRelation;
 
+/// Versão do formato do relatório produzido por este núcleo.
+///
+/// Relatórios sem `report_schema_version` são tratados como versão `1` pelas
+/// interfaces. A versão `2` acrescenta explicações orientadas a pessoas.
+pub const REPORT_SCHEMA_VERSION: u32 = 2;
+
 /// Formato de saída de um relatório.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReportFormat {
@@ -187,6 +193,8 @@ pub struct AuditReport {
     pub project: String,
     /// Versão do schema do contrato.
     pub schema_version: u32,
+    /// Versão do formato do relatório, distinta da versão do contrato.
+    pub report_schema_version: u32,
     /// Contagens derivadas dos dados da execução.
     pub summary: ReportSummary,
     /// Motivos pelos quais entradas ficaram de fora da varredura.
@@ -220,6 +228,7 @@ impl AuditReport {
         Self {
             project: contract.project.name.clone(),
             schema_version: contract.schema_version,
+            report_schema_version: REPORT_SCHEMA_VERSION,
             summary: ReportSummary {
                 files_included: inventory.files.len(),
                 files_skipped: inventory.skipped.len(),
@@ -273,6 +282,7 @@ impl AuditReport {
         Self {
             project: self.project.clone(),
             schema_version: self.schema_version,
+            report_schema_version: self.report_schema_version,
             summary: ReportSummary {
                 files_included: self.summary.files_included,
                 files_skipped: self.summary.files_skipped,
@@ -317,6 +327,7 @@ impl AuditReport {
                 "Auditoria: {} (schema v{})",
                 self.project, self.schema_version
             ),
+            format!("Formato do relatório: v{}", self.report_schema_version),
             execution_mode_label(self.mode, &self.contract),
             format!(
                 "Arquivos: {} incluídos, {} não incluídos",
@@ -354,14 +365,24 @@ impl AuditReport {
             for finding in &self.findings {
                 let location = finding_location(finding);
                 lines.push(format!(
-                    "  [{}] {} — {}",
-                    finding.severity.label(),
-                    finding.rule_id,
-                    finding.title
+                    "  [{}] {}",
+                    finding.person_kind_label(),
+                    finding.person_title()
                 ));
+                if let Some(explanation) = &finding.explanation {
+                    for (label, value) in explanation.presentation_fields() {
+                        lines.push(format!("    {label}: {value}"));
+                    }
+                    lines.push(format!(
+                        "    detalhes técnicos: [{}] {}",
+                        finding.rule_id, finding.title
+                    ));
+                }
+                lines.push(format!("    severidade: {}", finding.severity.label()));
+                lines.push(format!("    regra: {}", finding.rule_id));
                 lines.push(format!("    id: {}", finding.id));
                 lines.push(format!("    local: {location}"));
-                lines.push(format!("    mensagem: {}", finding.message));
+                lines.push(format!("    mensagem técnica: {}", finding.message));
                 if let Some(evidence) = &finding.evidence {
                     lines.push(format!("    evidência: {evidence}"));
                 }
@@ -431,7 +452,8 @@ impl AuditReport {
             format!("# Auditoria: {}", self.project),
             String::new(),
             format!("- {}", execution_mode_label(self.mode, &self.contract)),
-            format!("- Schema: v{}", self.schema_version),
+            format!("- Schema do contrato: v{}", self.schema_version),
+            format!("- Formato do relatório: v{}", self.report_schema_version),
             format!("- Arquivos incluídos: {}", self.summary.files_included),
             format!("- Arquivos não incluídos: {}", self.summary.files_skipped),
             format!("- {}", coverage_line(&self.coverage)),
@@ -471,15 +493,33 @@ impl AuditReport {
             lines.push(String::new());
             lines.push(format!(
                 "### [{}] {}",
-                finding.severity.label(),
-                markdown_text(&finding.title)
+                markdown_text(finding.person_kind_label()),
+                markdown_text(finding.person_title())
             ));
             lines.push(String::new());
-            lines.push(format!("- **ID:** `{}`", finding.id));
+            if let Some(explanation) = &finding.explanation {
+                for (label, value) in explanation.presentation_fields() {
+                    lines.push(format!(
+                        "- **{}:** {}",
+                        markdown_text(label),
+                        markdown_text(&value)
+                    ));
+                }
+                lines.push(format!(
+                    "- **Detalhes técnicos:** regra `{}`; título técnico: {}",
+                    finding.rule_id,
+                    markdown_text(&finding.title)
+                ));
+            }
+            lines.push(format!(
+                "- **Severidade:** {}",
+                markdown_text(finding.severity.label())
+            ));
             lines.push(format!("- **Regra:** `{}`", finding.rule_id));
+            lines.push(format!("- **ID:** `{}`", finding.id));
             lines.push(format!("- **Local:** `{}`", finding_location(finding)));
             lines.push(format!(
-                "- **Mensagem:** {}",
+                "- **Mensagem técnica:** {}",
                 markdown_text(&finding.message)
             ));
             if let Some(evidence) = &finding.evidence {
@@ -570,6 +610,7 @@ impl DiscoveryReport {
     fn render_text(&self) -> String {
         let mut lines = vec![
             execution_mode_label(self.mode, &self.contract),
+            format!("Formato do relatório: v{}", self.report_schema_version),
             format!("Raiz: {}", self.inventory.root.display()),
             format!(
                 "Arquivos: {} incluídos, {} não incluídos",
@@ -742,6 +783,7 @@ impl DiscoveryReport {
             format!("# Descoberta: {}", self.inventory.root.display()),
             String::new(),
             format!("- {}", execution_mode_label(self.mode, &self.contract)),
+            format!("- Formato do relatório: v{}", self.report_schema_version),
             format!("- Arquivos incluídos: {}", self.inventory.files.len()),
             format!("- Arquivos não incluídos: {}", self.inventory.skipped.len()),
             format!("- {}", coverage_line(&self.analysis.coverage)),
@@ -1165,11 +1207,11 @@ mod tests {
     use super::*;
     use crate::analysis::{AnalysisCoverage, UnsupportedCodeExtension};
     use crate::discovery::{SkipReason, SkippedEntry};
-    use crate::findings::Severity;
+    use crate::findings::{Severity, explain_findings};
 
     /// Achado mínimo usado para testar a renderização.
     fn sample_finding() -> Finding {
-        Finding {
+        let mut finding = Finding {
             id: "dep.not_allowed:domain:application:src/lib.rs:3".to_owned(),
             rule_id: "dep.not_allowed".to_owned(),
             severity: Severity::Error,
@@ -1182,7 +1224,10 @@ mod tests {
             expected: "nenhuma dependência permitida".to_owned(),
             suggestion: "Revise o uso ou o contrato.".to_owned(),
             confidence: None,
-        }
+            explanation: None,
+        };
+        explain_findings(std::slice::from_mut(&mut finding));
+        finding
     }
 
     /// Relatório em memória com um achado e uma limitação.
@@ -1190,6 +1235,7 @@ mod tests {
         AuditReport {
             project: "projeto-teste".to_owned(),
             schema_version: 1,
+            report_schema_version: REPORT_SCHEMA_VERSION,
             summary: ReportSummary {
                 files_included: 4,
                 files_skipped: 3,
@@ -1262,7 +1308,8 @@ mod tests {
         assert!(output.contains(
             "Cobertura do código: 2 de 4 arquivo(s) analisados (parcial); sem analisador: .go (1), .rb (1)"
         ));
-        assert!(output.contains("[erro] dep.not_allowed"));
+        assert!(output.contains("[problema comprovado] Uma parte do projeto depende"));
+        assert!(output.contains("detalhes técnicos: [dep.not_allowed]"));
         assert!(output.contains("id: dep.not_allowed:domain:application:src/lib.rs:3"));
         assert!(output.contains("local: src/lib.rs:3"));
         assert!(output.contains("evidência: use application::Service;"));
@@ -1464,6 +1511,95 @@ mod tests {
         assert!(value["exceptions_applied"].is_array());
         assert!(value["limitations"].is_array());
         assert!(value["coverage"].is_object());
+        assert_eq!(value["report_schema_version"], REPORT_SCHEMA_VERSION);
+    }
+
+    #[test]
+    fn report_schema_version_is_distinct_from_contract_schema() {
+        let report = crate::audit::audit_project(&project_fixture("clean"))
+            .expect("compliance audit must succeed");
+        let output = report
+            .render(ReportFormat::Json)
+            .expect("JSON rendering must succeed");
+        let value: serde_json::Value = serde_json::from_str(&output).expect("JSON must be valid");
+        let text = report
+            .render(ReportFormat::Text)
+            .expect("text rendering cannot fail");
+        let markdown = report
+            .render(ReportFormat::Markdown)
+            .expect("Markdown rendering cannot fail");
+
+        assert_eq!(report.schema_version, 1);
+        assert_eq!(report.report_schema_version, 2);
+        assert_eq!(value["schema_version"], 1);
+        assert_eq!(value["report_schema_version"], 2);
+        assert!(text.contains("Formato do relatório: v2"));
+        assert!(markdown.contains("Formato do relatório: v2"));
+    }
+
+    #[test]
+    fn explanation_is_rendered_before_technical_details() {
+        let report = sample_report();
+        let text = report
+            .render(ReportFormat::Text)
+            .expect("text rendering cannot fail");
+        let markdown = report
+            .render(ReportFormat::Markdown)
+            .expect("Markdown rendering cannot fail");
+
+        for label in [
+            "classificação: problema comprovado",
+            "título simples: Uma parte do projeto depende de outra que o contrato não permite",
+            "o que encontramos:",
+            "o que isso significa:",
+            "por que merece atenção:",
+            "o que fazer agora:",
+            "quando revisar antes de mudar:",
+            "o que foi verificado:",
+            "detalhes técnicos:",
+            "mensagem técnica:",
+        ] {
+            assert!(text.contains(label), "texto deve conter {label}");
+        }
+        for label in [
+            "classificação",
+            "título simples",
+            "o que encontramos",
+            "o que isso significa",
+            "por que merece atenção",
+            "o que fazer agora",
+            "quando revisar antes de mudar",
+            "o que foi verificado",
+            "Detalhes técnicos",
+            "Mensagem técnica",
+        ] {
+            assert!(
+                markdown.contains(&format!("**{label}:**")),
+                "Markdown deve conter {label}"
+            );
+        }
+        assert!(text.find("título simples:").unwrap() < text.find("detalhes técnicos:").unwrap());
+        assert!(
+            markdown.find("**título simples:**").unwrap()
+                < markdown.find("**Detalhes técnicos:**").unwrap()
+        );
+    }
+
+    #[test]
+    fn legacy_style_finding_omits_explanation_but_keeps_technical_fields() {
+        let mut report = sample_report();
+        report.findings[0].explanation = None;
+        let output = report
+            .render(ReportFormat::Json)
+            .expect("JSON rendering must succeed");
+        let value: serde_json::Value = serde_json::from_str(&output).expect("JSON must be valid");
+        let finding = &value["findings"][0];
+
+        assert!(finding.get("explanation").is_none());
+        assert_eq!(finding["rule_id"], "dep.not_allowed");
+        assert_eq!(finding["severity"], "error");
+        assert!(finding["id"].is_string());
+        assert!(finding["evidence"].is_string());
     }
 
     #[test]
@@ -1556,6 +1692,9 @@ mod tests {
         assert_eq!(value["mode"], "discovery");
         assert_eq!(value["contract"]["status"], "missing");
         assert_eq!(value["findings"], serde_json::json!([]));
+        assert_eq!(value["report_schema_version"], REPORT_SCHEMA_VERSION);
+        assert!(text.contains("Formato do relatório: v2"));
+        assert!(markdown.contains("Formato do relatório: v2"));
         for label in [
             "Módulos candidatos:",
             "Relações observadas:",

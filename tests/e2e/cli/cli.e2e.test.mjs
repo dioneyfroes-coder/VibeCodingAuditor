@@ -93,6 +93,7 @@ test('CLI E2E — descoberta sem contrato gera JSON estável', () => {
   const report = JSON.parse(run.stdout);
   assert.equal(report.mode, 'discovery');
   assert.equal(report.contract.status, 'missing');
+  assert.equal(report.report_schema_version, 2);
   assert.ok(Array.isArray(report.candidates.candidate_modules));
   assert.ok(Array.isArray(report.candidates.observed_dependencies));
 });
@@ -103,6 +104,7 @@ test('CLI E2E — discover mantém modo descoberta com contrato presente', () =>
   const report = JSON.parse(run.stdout);
   assert.equal(report.mode, 'discovery');
   assert.equal(report.contract.status, 'present');
+  assert.equal(report.report_schema_version, 2);
   assert.ok(Array.isArray(report.candidates.components));
   assert.ok(Array.isArray(report.candidates.integrations));
 });
@@ -115,6 +117,13 @@ test('CLI E2E — auditoria com contrato preserva modo e achados', () => {
   assert.equal(report.contract.status, 'present');
   assert.ok(Array.isArray(report.findings));
   assert.ok(report.findings.length > 0);
+  assert.equal(report.report_schema_version, 2);
+  for (const finding of report.findings) {
+    assert.ok(finding.explanation, 'todo achado deve trazer explicação');
+    assert.equal(typeof finding.explanation.plain_title, 'string');
+    assert.ok(finding.explanation.next_steps.length > 0);
+    assert.equal(typeof finding.explanation.scope, 'string');
+  }
 });
 
 test('CLI E2E — contrato v3 apresenta exceções sem achados ocultos', () => {

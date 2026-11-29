@@ -77,6 +77,7 @@ fn scan_analyze_and_audit_work_without_contract() {
     assert_eq!(code, 0, "stderr: {stderr}");
     assert!(stdout.contains("\"mode\": \"discovery\""));
     assert!(stdout.contains("\"status\": \"missing\""));
+    assert!(stdout.contains("\"report_schema_version\": 2"));
     assert!(stdout.contains("\"candidate_modules\""));
 
     let (code, stdout, stderr) = run(&[
@@ -100,9 +101,21 @@ fn compliance_exit_codes_and_json_fields_are_preserved() {
     assert!(stdout.contains("\"mode\": \"compliance\""));
     assert!(stdout.contains("\"status\": \"present\""));
     assert!(stdout.contains("\"schema_version\": 1"));
+    assert!(stdout.contains("\"report_schema_version\": 2"));
     assert!(stdout.contains("\"findings\""));
 
     let with_findings = fixture("dependencies");
+    let (code, stdout, stderr) = run(&[
+        arg("audit"),
+        with_findings.as_path(),
+        arg("--format"),
+        arg("json"),
+    ]);
+    assert_eq!(code, 1, "stderr: {stderr}");
+    assert!(stdout.contains("\"explanation\": {"));
+    assert!(stdout.contains("\"plain_title\":"));
+    assert!(stdout.contains("\"next_steps\": ["));
+
     let (code, stdout, stderr) = run(&[
         arg("audit"),
         with_findings.as_path(),
@@ -111,6 +124,8 @@ fn compliance_exit_codes_and_json_fields_are_preserved() {
     ]);
     assert_eq!(code, 1, "stderr: {stderr}");
     assert!(stdout.contains("Modo: conformidade (contrato v1)"));
+    assert!(stdout.contains("título simples:"));
+    assert!(stdout.contains("Detalhes técnicos:"));
 }
 
 #[test]

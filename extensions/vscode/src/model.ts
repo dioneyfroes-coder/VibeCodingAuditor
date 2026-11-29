@@ -18,6 +18,21 @@ export type ContractStatus =
   | { status: 'missing' }
   | { status: 'present'; schema_version: number };
 
+/// Classificação orientada a pessoas, derivada pelo núcleo.
+export type FindingKindName = 'confirmed' | 'attention' | 'needs_review' | 'info';
+
+/// Explicação estruturada produzida pelo núcleo; ausente em relatórios antigos.
+export interface FindingExplanation {
+  plain_title: string;
+  kind: FindingKindName;
+  observed: string;
+  meaning: string;
+  why_it_matters: string;
+  next_steps: string[];
+  review_before_changing: string;
+  scope: string;
+}
+
 /// Achado devolvido por `auditor-cli audit --format json`.
 export interface Finding {
   id: string;
@@ -32,6 +47,7 @@ export interface Finding {
   expected: string;
   suggestion: string;
   confidence: string | null;
+  explanation?: FindingExplanation;
 }
 
 /// Dispensa aplicada pelo núcleo, preservada para exibição humana.
@@ -66,6 +82,7 @@ export interface ReportSummary {
 export interface AuditReport {
   project: string;
   schema_version: number;
+  report_schema_version?: number;
   summary: ReportSummary;
   findings: Finding[];
   limitations: string[];

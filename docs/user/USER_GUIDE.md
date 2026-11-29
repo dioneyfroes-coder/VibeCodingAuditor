@@ -42,12 +42,23 @@ Cada achado traz:
 - `expected` e `suggestion`: o que o contrato esperava e uma orientação, sem aplicação automática.
 - `confidence`: sempre vazio nas regras determinísticas; o Auditor não inventa precisão numérica.
 
+Cada achado também traz uma explicação produzida pelo núcleo, apresentada antes dos detalhes técnicos:
+
+- **Título simples:** o problema em linguagem comum.
+- **Classificação:** `problema comprovado`, `ponto de atenção`, `precisa de revisão` ou `informação`.
+- **O que encontramos / o que isso significa / por que merece atenção:** a leitura recomendada antes de decidir.
+- **O que fazer agora:** passos curtos, sem aplicação automática.
+- **Quando revisar antes de mudar:** casos em que o comportamento pode ser intencional.
+- **O que foi verificado:** até onde a análise chegou.
+
+O título técnico, a regra, o caminho, a linha e a evidência continuam disponíveis em **Detalhes técnicos**. Relatórios gravados antes desta explicação mostram somente os campos técnicos, sem perda de compatibilidade.
+
 Interpretação das severidades:
 
-- **error:** regra do contrato comprovadamente violada, com evidência.
-- **warning:** sinal estrutural, como um ciclo; pode ser intencional e exige decisão humana.
+- **error:** regra do contrato comprovadamente violada, com evidência; aparece como `problema comprovado`.
+- **warning:** sinal estrutural, como um ciclo; pode ser intencional e exige decisão humana. Aparece como `ponto de atenção`.
 - **info:** informação sobre a execução.
-- **needs_review:** o Auditor não tinha informação suficiente para decidir. **Não é um erro confirmado.**
+- **needs_review:** o Auditor não tinha informação suficiente para decidir. Aparece como `precisa de revisão`. **Não é um erro confirmado.**
 
 Severidade não é prioridade automática. Um `needs_review` pode ser mais importante para você do que um `warning`, dependendo do contexto.
 

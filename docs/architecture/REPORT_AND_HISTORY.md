@@ -10,6 +10,7 @@ Campos atuais do `AuditReport`:
 
 - `project`: nome do projeto.
 - `schema_version`: versão do **contrato** (`0` em descoberta; `1`, `2` ou `3` em conformidade).
+- `report_schema_version`: versão do **formato do relatório**; `2` na versão atual. Relatórios antigos sem este campo devem ser lidos como versão `1`.
 - `summary`: contagens de arquivos, módulos, pacotes, arestas e achados por severidade.
 - `skip_summary`: motivos de exclusão com rótulo, contagem e exemplos limitados.
 - `findings`: lista de achados.
@@ -20,7 +21,22 @@ Campos atuais do `AuditReport`:
 - `mode`: `discovery` ou `compliance`, explícito em todos os resultados serializados.
 - `contract`: status real do contrato e versão do schema.
 
-Cada achado contém `id`, `rule_id`, `severity`, `title`, `message`, `path`, `line_start`, `line_end`, `evidence`, `expected`, `suggestion` e `confidence`. `confidence` é sempre nulo nas regras determinísticas: o Auditor não inventa precisão numérica.
+Cada achado contém `id`, `rule_id`, `severity`, `title`, `message`, `path`, `line_start`, `line_end`, `evidence`, `expected`, `suggestion`, `confidence` e `explanation`. `confidence` é sempre nulo nas regras determinísticas: o Auditor não inventa precisão numérica.
+
+`explanation` é um campo opcional produzido pelo núcleo. Em relatórios antigos ele está ausente, e as interfaces devem usar `title` e `severity`. Quando presente, contém:
+
+| Campo | Conteúdo |
+|---|---|
+| `plain_title` | título sem jargão, exibido antes do título técnico |
+| `kind` | `confirmed`, `attention`, `needs_review` ou `info`, derivado da severidade sem criar pontuação |
+| `observed` | fato resumido, sem substituir a evidência |
+| `meaning` | interpretação em linguagem comum |
+| `why_it_matters` | consequência possível, sem afirmar impacto não demonstrado |
+| `next_steps` | lista de ações curtas; nenhuma é aplicada automaticamente |
+| `review_before_changing` | situações em que o comportamento pode ser intencional |
+| `scope` | fronteira do que foi e do que não foi verificado |
+
+As 12 regras atuais têm explicação catalogada no núcleo. Regras de versões mais novas sem catálogo recebem explicação neutra, preservando `rule_id`, severidade e identidade. A interface não reconstrói nenhum desses textos.
 
 Identidade: `dep.not_allowed` usa `rule_id`, origem, destino e arquivo; `dep.unresolved` usa `rule_id`, destino e arquivo. Inserir linhas ou mudar evidência não cria outro achado. Alterar origem, destino ou regra cria identidade diferente. Renomear arquivo também altera a identidade, porque o caminho participa do vínculo. Atributos legados que terminavam em `:<linha>` são normalizados apenas em `history compare`; `history show` devolve o ID gravado.
 
@@ -28,7 +44,7 @@ Identidade: `dep.not_allowed` usa `rule_id`, origem, destino e arquivo; `dep.unr
 
 `discover <raiz>` força o modo `discovery`, mesmo com contrato válido. O relatório continua informando `contract.status` e `schema_version` reais.
 
-Sem contrato, `audit <raiz>` produz `mode: "discovery"`, `contract.status: "missing"` e `findings: []`; texto e Markdown começam com `Modo: descoberta (sem contrato)`. Com `--diff`, a descoberta valida o patch, mas não filtra achados e registra essa limitação explicitamente.
+Sem contrato, `audit <raiz>` produz `mode: "discovery"`, `contract.status: "missing"` e `findings: []`; texto e Markdown começam com `Modo: descoberta (sem contrato)` e informam `Formato do relatório: v2`. Com `--diff`, a descoberta valida o patch, mas não filtra achados e registra essa limitação explicitamente.
 
 `analyze` mostra arestas **observadas**, sem rótulos de permitidas ou proibidas, além de candidatos a módulo, relações classificadas por evidência, ambiguidades e limitações. Candidatos têm `needs_confirmation: true`; nenhuma dependência observada é convertida em permissão sem decisão do usuário.
 
@@ -48,9 +64,9 @@ Comandos:
 
 São gravados data/hora UTC, raiz canonicalizada, modo, identidade do contrato quando conhecida, nome e versão do contrato, resumo, achados, limitações e cobertura agregada. **Conteúdo integral de arquivos não é gravado**: de cada achado ficam metadados e a linha de evidência já apresentada no relatório; motivos de exclusão não guardam exemplos de caminho.
 
-Tabelas: `audit_runs`, `audit_findings`, `audit_limitations`, `audit_run_coverage`, `audit_coverage_unsupported_extensions`, `audit_coverage_skip_reasons` e `schema_migrations`. A versão atual do schema é `3`: a migração v2 acrescentou cobertura estruturada e a v3 acrescentou `execution_mode` e `contract_identity`.
+Tabelas: `audit_runs`, `audit_findings`, `audit_limitations`, `audit_run_coverage`, `audit_coverage_unsupported_extensions`, `audit_coverage_skip_reasons` e `schema_migrations`. A versão atual do schema é `4`: as migrações v2 e v3 acrescentaram cobertura estruturada, `execution_mode` e `contract_identity`; a v4 acrescentou oito colunas anuláveis em `audit_findings` para a explicação (`explanation_kind`, `explanation_plain_title`, `explanation_observed`, `explanation_meaning`, `explanation_why_it_matters`, `explanation_next_steps`, `explanation_review_before_changing` e `explanation_scope`). `explanation_next_steps` guarda uma lista JSON de textos curtos; nenhuma coluna recebe conteúdo integral de arquivo.
 
-Linhas legadas ficam com modo `compliance` e identidade desconhecida; nenhum contrato é inventado para elas. Bancos com versão superior à suportada são rejeitados com mensagem explícita, sem downgrade ou exclusão automática. Se uma migração falhar, a versão anterior permanece registrada.
+Linhas legadas ficam com modo `compliance` e identidade desconhecida; nenhum contrato é inventado para elas. Achados gravados antes da v4 mantêm todas as colunas de explicação em `NULL` e voltam sem `explanation` em `history show`. Bancos com versão superior à suportada são rejeitados com mensagem explícita, sem downgrade ou exclusão automática. Se uma migração falhar, a versão anterior permanece registrada.
 
 Descoberta entra com `schema_version = 0`, modo `discovery`, zero achados e identidade ausente. `history compare` recusa modos diferentes, duas descobertas e conformidades com identidade diferente ou desconhecida. Exceções aplicadas ficam nas limitações e aparecem como `before_waivers` / `after_waivers` na comparação, para que um achado dispensado não pareça resolvido.
 

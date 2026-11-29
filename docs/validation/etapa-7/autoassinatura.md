@@ -63,10 +63,26 @@ A hipótese é que a escrita na loja raiz do runner esperava uma confirmação i
 
 As cópias assinadas e os PFX auxiliares usados nos testes estavam em `%TEMP%\opencode\vca-selfsigned` e não fazem parte do repositório.
 
+## Publicação final (`E7.8`)
+
+O fluxo revisado foi exercitado de ponta a ponta no GitHub Actions. A tag `v0.6.0-rc.2` foi apontada para `e044ce8` depois do CI aprovado no run `46270504521`. O workflow `Release Windows` #46272079145 terminou com `0`: preflight em 19s e build/assínatura/publicação em 9m28s. A importação do certificado não travou e a loja raiz do runner não foi alterada.
+
+O instalador publicado foi baixado novamente da release e verificado:
+
+| Comando | Resultado |
+|---|---|
+| `Get-AuthenticodeSignature -FilePath <instalador baixado>` | `Status = Valid` |
+| Signatário | `CN=Vibe Coding Auditor (autoassinado), O=Vibe Coding Auditor` |
+| Impressão digital | `DA8DAE5452137945074F86DF85846E7F11893960`, igual à fixada no CI |
+| `TimeStamperCertificate` | `True` — carimbo RFC3161 presente |
+| `latest.json` | `version = 0.6.0-rc.2`; URL do instalador existente; assinatura igual ao `.sig` |
+
+A primeira publicação (`46265206318`) foi substituída porque o manifesto usava o nome local com espaços, enquanto o GitHub publicou o asset com pontos. A correção normaliza os nomes antes de gerar `latest.json` e `SHA256SUMS.txt`. Detalhes completos em `docs/validation/etapa-7/fechamento.md`.
+
 ## Limitações
 
 - A verificação prova que o artefato foi assinado pela chave cuja impressão digital o CI conhece e que possui carimbo de tempo; não prova identidade pública nem confiança do Windows.
 - Em máquinas de usuários, o Windows não conhece essa raiz: a assinatura não fornece publicador confiável e o SmartScreen pode avisar.
 - A assinatura protege contra alteração do artefato depois do build, mas não substitui um certificado OV/EV de CA pública nem estabelece reputação.
 - Para confiança pública sem compra, a alternativa é o SignPath Foundation para projetos open source, com candidatura e aprovação externa; não foi adotada nesta decisão.
-- A assinatura real no GitHub Actions e o download do atualizador contra `latest.json` publicado ainda dependem da próxima execução da release. Builds locais não são releases oficiais.
+- A assinatura real no GitHub Actions foi exercitada na release final (`E7.8`), mas o download e a confirmação do atualizador pela interface não foram feitos em um Windows de usuário fora desta máquina. Builds locais não são releases oficiais.

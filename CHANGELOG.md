@@ -2,7 +2,7 @@
 
 A numeração acompanha os quatro manifestos verificados por `node scripts/check-version.mjs`.
 
-A primeira versão publicada é a pré-release `0.6.0-rc.1`, disponível em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.1`. A candidata `0.6.0-rc.2` está preparada e validada localmente, mas ainda não publicada.
+A primeira versão publicada é a pré-release `0.6.0-rc.1`, disponível em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.1`. A pré-release `0.6.0-rc.2` foi publicada em 29/11/2026 em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.2`.
 
 ## 0.6.0-rc.1 — 28/11/2026 (pré-release)
 
@@ -43,7 +43,7 @@ Executadas em 28/11/2026 sem nova release, decisão `E6.11`:
 
 Relatório completo: `docs/validation/etapa-6/fechamento.md`.
 
-## 0.6.0-rc.2 — 28/11/2026 (preparada, não publicada)
+## 0.6.0-rc.2 — 29/11/2026 (pré-release publicada)
 
 Candidata de correção da Etapa 7. Reúne a estabilização visual da janela, a limpeza explícita de dados no desinstalar, a assinatura Windows no workflow de release e o atualizador manual com manifesto assinado. Nenhuma regra de auditoria, `auditor.toml` de projeto auditado, schema do histórico ou dependência de runtime foi alterada além dos plugins oficiais do atualizador. A versão estável `0.6.0` continua dependente de nova decisão.
 
@@ -54,16 +54,23 @@ Candidata de correção da Etapa 7. Reúne a estabilização visual da janela, a
 - Workflow de release exige `WINDOWS_CERTIFICATE` e `WINDOWS_CERTIFICATE_PASSWORD`, importa um PFX autoassinado gerado pelo projeto, fixa a impressão digital do signatário e exige carimbo de tempo RFC3161 (`E7.7`).
 - Atualizador manual verifica `latest.json` assinado por chave pública Tauri; download e instalação só começam após confirmação, sem reinício automático. A chave privada está apenas no segredo `TAURI_SIGNING_PRIVATE_KEY`.
 
-### Validação local
+### Validação e publicação
 
-Suíte completa verde: 331 testes Rust, 44 testes desktop, 8 testes de versão/manifesto, 10 testes CLI E2E, 21 testes da extensão, E2E da extensão em host real e E2E desktop no app instalado (`3 passed`, `7 passing`). Build Tauri com `.sig`, geração do `latest.json` e instalação silenciosa do NSIS terminaram com código `0`. Detalhes e comandos em `docs/validation/etapa-7/fechamento.md`.
+Suíte completa verde: 331 testes Rust, 44 testes desktop, 8 testes de versão/manifesto, 10 testes CLI E2E, 21 testes da extensão, E2E da extensão em host real e E2E desktop no app instalado (`3 passed`, `7 passing`). Build Tauri com `.sig`, geração do `latest.json` e instalação silenciosa do NSIS terminaram com código `0`. O CI final no commit `e044ce8` terminou com `0` (`verify` 6m23s, `E2E Windows` 9m18s, run `46270504521`); a release no run `46272079145` publicou seis assets e terminou com `0`. Os hashes dos assets baixados conferem com `SHA256SUMS.txt`, o instalador tem `Authenticode Status: Valid` com o thumbprint fixado e carimbo de tempo, e `latest.json` aponta para o asset existente com a assinatura igual ao `.sig`. Detalhes e comandos em `docs/validation/etapa-7/fechamento.md`.
+
+### Correções durante a publicação
+
+- A primeira execução da release travou na importação do certificado e foi cancelada sem artefatos; a verificação passou a fixar o thumbprint devolvido pelo importador, sem tocar a loja raiz do runner (`E7.7`).
+- A primeira publicação bem-sucedida gerou `latest.json` e `SHA256SUMS.txt` com espaços no nome do instalador, enquanto o GitHub publicou o asset com pontos; a URL retornava `404`. O workflow agora normaliza os nomes antes de gerar o manifesto e os checksums.
+- O E2E desktop falhou de forma intermitente em checkout limpo porque a interface ainda não estava montada aos primeiros acessos ao campo de raiz; os helpers agora esperam os elementos antes de interagir. O `PATH` do driver também é propagado ao processo de integridade média.
+- A release com manifesto quebrado foi apagada e a tag `v0.6.0-rc.2` foi reposicionada no commit com CI aprovado, preservando a cadeia tag → CI → release.
 
 ### Limitações
 
 - A assinatura é autoassinada: o CI fixa o signatário e o timestamp, mas o Windows dos usuários não confia na raiz do projeto, então o instalador pode mostrar “Publicador desconhecido” e SmartScreen.
-- A primeira execução da release foi cancelada após travar na importação do certificado; a tag `v0.6.0-rc.2` será recriada no commit corrigido. Assinatura real no GitHub Actions e download/confirmação do atualizador contra GitHub Releases seguem pendentes; builds locais não são releases oficiais.
+- O download e a confirmação do atualizador pela interface não foram exercitados em um Windows de usuário fora desta máquina; a URL, a assinatura do manifesto e o `.sig` publicados foram validados diretamente.
 - O repaint claro inicial da janela, o diálogo interativo do desinstalador e a validação fora do Windows 11 local permanecem pendentes.
 
 ## 0.6.0 — planejada
 
-Release estável após a validação manual pendente e a aceitação da candidata. A próxima correção, se necessária, será `0.6.0-rc.2`, sem alterar o intervalo de versão.
+Release estável após nova decisão, validação manual e aceitação da candidata. A próxima correção, se necessária, será `0.6.0-rc.3`, sem alterar o intervalo de versão.

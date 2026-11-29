@@ -29,8 +29,8 @@ A chave foi gerada com `npm --prefix apps/desktop run tauri -- signer generate -
 
 ## Limitações
 
-- A assinatura real do instalador no GitHub Actions continua dependente dos segredos `WINDOWS_CERTIFICATE` e `WINDOWS_CERTIFICATE_PASSWORD`; nenhum certificado foi fornecido neste trabalho e nenhuma release `v0.6.0-rc.2` foi publicada.
-- O diálogo nativo de confirmação e o download da atualização não foram exercitados de ponta a ponta: o manifesto de `v0.6.0-rc.2` ainda não existe em GitHub Releases. A verificação local cobre o gerador, o build assinado e o armazenamento do segredo.
+- Nesta validação, a assinatura real do instalador no GitHub Actions dependia dos segredos `WINDOWS_CERTIFICATE` e `WINDOWS_CERTIFICATE_PASSWORD`; a release `v0.6.0-rc.2` ainda não existia. A assinatura no GitHub Actions e a publicação do manifesto foram exercitadas depois em `E7.8`, com run `46272079145`.
+- O diálogo nativo de confirmação e o download da atualização não foram exercitados de ponta a ponta em um Windows de usuário fora desta máquina. A verificação local cobre o gerador, o build assinado e o armazenamento do segredo; a release final cobre a URL, o `.sig` e o `latest.json` publicados.
 - A URL fixa da `rc.2` é um caminho de migração temporário; quando uma versão estável substituir a cadeia de pré-releases, os endpoints devem ser revisados com nova decisão.
 - Somente Windows x64 é suportado no manifesto. macOS, Linux e outras arquiteturas permanecem fora do escopo (`E6.9`).
 - A verificação não é automática por decisão de privacidade e para preservar a escolha do usuário; não há relógio, agendamento nem download silencioso.

@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-import { buildDiagnostics, parseCliRun } from '../out/model.js';
+import {
+  buildDiagnostics,
+  diagnosticMessage,
+  findingDetailMarkdown,
+  parseCliRun,
+} from '../out/model.js';
 
 /// Mesmo JSON real da CLI usado pelo teste de apresentação do desktop.
 const report = parseCliRun(
@@ -46,5 +51,26 @@ test('cada mensagem de diagnóstico contém o ID do achado correspondente', () =
 
   for (const [index, descriptor] of descriptors.entries()) {
     assert.ok(descriptor.message.startsWith(`[${report.findings[index].id}]`));
+  }
+});
+
+test('Problems fica curto e o painel de detalhes preserva evidência do JSON real', () => {
+  for (const finding of report.findings) {
+    const message = diagnosticMessage(finding);
+    assert.ok(message.length < 300);
+    assert.ok(!message.includes('Evidência:'));
+    assert.ok(!message.includes('Esperado:'));
+    if (finding.evidence) {
+      assert.ok(!message.includes(finding.evidence));
+    }
+
+    const detail = findingDetailMarkdown(finding, report);
+    assert.match(detail, /^# /);
+    assert.ok(detail.includes(finding.id));
+    if (finding.evidence) {
+      assert.ok(detail.includes(finding.evidence));
+    }
+    assert.ok(detail.includes(finding.expected));
+    assert.ok(detail.includes('Texto gerado a partir do relatório da CLI'));
   }
 });

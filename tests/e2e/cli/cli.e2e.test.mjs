@@ -144,6 +144,35 @@ test('CLI E2E — auditoria com contrato preserva modo e achados', () => {
   }
 });
 
+test('CLI E2E — formatos legíveis explicam a ordem e o próximo passo sem mudar o JSON', () => {
+  const root = fixture('dependencies');
+  const json = runCli(['audit', root, '--format', 'json']);
+  const text = runCli(['audit', root, '--format', 'text']);
+  const markdown = runCli(['audit', root, '--format', 'markdown']);
+  for (const run of [json, text, markdown]) {
+    assert.equal(run.code, 1, run.stderr);
+  }
+
+  const report = JSON.parse(json.stdout);
+  assert.ok(report.findings.length > 0);
+  assert.ok(!json.stdout.includes('Por onde começar'));
+  assert.ok(!json.stdout.includes('Próximo passo'));
+  assert.match(text.stdout, /Por onde começar:/);
+  assert.match(text.stdout, /não é nota de prioridade/);
+  assert.match(text.stdout, /Próximo passo: .+/);
+  assert.match(markdown.stdout, /## Por onde começar/);
+  assert.match(markdown.stdout, /\*\*Próximo passo:\*\* .+/);
+  assert.ok(text.stdout.indexOf('Por onde começar:') < text.stdout.indexOf('Achados:\n'));
+  assert.ok(markdown.stdout.indexOf('## Por onde começar') < markdown.stdout.indexOf('## Achados'));
+
+  for (const finding of report.findings) {
+    assert.ok(text.stdout.includes(finding.id), `texto sem o id ${finding.id}`);
+    assert.ok(markdown.stdout.includes(finding.id), `Markdown sem o id ${finding.id}`);
+    assert.ok(text.stdout.includes(finding.rule_id));
+    assert.ok(markdown.stdout.includes(finding.rule_id));
+  }
+});
+
 test('CLI E2E — contrato v3 apresenta exceções sem achados ocultos', () => {
   const run = runCli(['audit', fixture('contract_v3'), '--format', 'json']);
   assert.equal(run.code, 0, run.stderr);

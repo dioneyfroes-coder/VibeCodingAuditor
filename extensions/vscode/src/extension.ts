@@ -21,8 +21,11 @@ import {
   Finding,
   buildDiagnostics,
   checkupMessages,
+  coverageNotice,
   discoveryMessages,
   exceptionMessages,
+  findingDetailMarkdown,
+  findingPickLabel,
   hasViolationDiagnostics,
   modeLabel,
   parseCliRun,
@@ -257,12 +260,18 @@ async function runAudit(target?: vscode.Uri): Promise<void> {
       }
     } else {
       const waivers = exceptionMessages(run);
-      if (waivers.length > 0) {
+      const notice = coverageNotice(run.coverage);
+      if (waivers.length > 0 || notice) {
         outputChannel.clear();
         outputLines = [];
-        appendOutput(`[${recordedAt}] exceções aplicadas em ${root}`);
+        appendOutput(
+          `[${recordedAt}] ${waivers.length > 0 ? 'exceções aplicadas em' : 'cobertura em'} ${root}`,
+        );
         for (const waiver of waivers) {
           appendOutput(`- ${waiver}`);
+        }
+        if (notice) {
+          appendOutput(`- ${notice}`);
         }
       }
       const waiverNote =
@@ -270,7 +279,7 @@ async function runAudit(target?: vscode.Uri): Promise<void> {
           ? ` ${waivers.length} exceção(ões) aplicada(s) no canal de saída.`
           : '';
       vscode.window.showInformationMessage(
-        `Auditoria concluída: ${run.summary.findings} achado(s) no painel Problems.${waiverNote}`,
+        `Auditoria concluída: ${run.summary.findings} achado(s) no painel Problems. Use “Ver detalhes do achado...” para a explicação completa.${waiverNote}`,
       );
     }
   } catch (error) {
@@ -315,8 +324,12 @@ async function runCheckup(target?: vscode.Uri): Promise<void> {
     for (const message of checkupMessages(run)) {
       appendOutput(`- ${message}`);
     }
+    const notice = coverageNotice(run.coverage);
+    if (notice) {
+      appendOutput(`- ${notice}`);
+    }
     const action = await vscode.window.showInformationMessage(
-      `VCA · Check-up concluído: ${run.summary.needs_review} item(ns) a revisar. Isto não é um diagnóstico de violação.`,
+      `VCA · Check-up concluído: ${run.summary.needs_review} item(ns) a revisar. Isto não é um diagnóstico de violação. Use “Ver detalhes do achado...” para explicar cada item.`,
       'Ver verificações',
     );
     if (action === 'Ver verificações') {
@@ -347,7 +360,7 @@ async function openFinding(): Promise<void> {
   }
 
   const items: FindingPick[] = lastRun.run.findings.map((finding) => ({
-    label: `[${finding.severity}] ${finding.title}`,
+    label: findingPickLabel(finding),
     description: `${finding.path}:${finding.line_start ?? 1}`,
     detail: finding.id,
     finding,
@@ -372,6 +385,38 @@ async function openFinding(): Promise<void> {
       `Não foi possível abrir ${picked.finding.path}: ${errorMessage(error)}`,
     );
   }
+}
+
+/// Mostra a explicação completa e a evidência em documento Markdown temporário.
+///
+/// O documento não grava arquivos no projeto: ele existe apenas na janela do
+/// editor e é montado a partir do relatório já recebido da CLI.
+async function showFindingDetails(): Promise<void> {
+  const run = lastRun?.run;
+  if (!run || run.mode === 'discovery' || run.findings.length === 0) {
+    vscode.window.showInformationMessage('Não há achados da última execução.');
+    return;
+  }
+
+  const items: FindingPick[] = run.findings.map((finding) => ({
+    label: findingPickLabel(finding),
+    description: `${finding.path}:${finding.line_start ?? 1}`,
+    detail: finding.id,
+    finding,
+  }));
+  const picked = await vscode.window.showQuickPick(items, {
+    placeHolder: 'Detalhes do achado',
+  });
+  if (!picked) {
+    return;
+  }
+
+  appendOutput(`[${new Date().toISOString()}] detalhes exibidos: ${picked.finding.id}`);
+  const document = await vscode.workspace.openTextDocument({
+    content: findingDetailMarkdown(picked.finding, run),
+    language: 'markdown',
+  });
+  await vscode.window.showTextDocument(document, { preview: true });
 }
 
 /// Remove apenas os diagnósticos; o estado da última execução é preservado.
@@ -416,6 +461,9 @@ export function activate(context: vscode.ExtensionContext): VcaExtensionApi {
       runCheckup(uri),
     ),
     vscode.commands.registerCommand('vibeCodingAuditor.openFinding', () => openFinding()),
+    vscode.commands.registerCommand('vibeCodingAuditor.showFindingDetails', () =>
+      showFindingDetails(),
+    ),
     vscode.commands.registerCommand('vibeCodingAuditor.clearDiagnostics', clearDiagnostics),
     vscode.workspace.onDidChangeWorkspaceFolders(() => {
       updateStatus();

@@ -41,6 +41,8 @@ Cada achado contém `id`, `rule_id`, `severity`, `title`, `message`, `path`, `li
 
 As 12 regras atuais têm explicação catalogada no núcleo. Regras de versões mais novas sem catálogo recebem explicação neutra, preservando `rule_id`, severidade e identidade. A interface não reconstrói nenhum desses textos.
 
+Texto e Markdown começam pelo resumo, por **Por onde começar** e por **Próximo passo**. A ordem dos primeiros itens vem da severidade já serializada e da posição no relatório, com a ressalva explícita de que não é nota de prioridade; nenhuma frase nova entra no JSON, no SQLite ou no contrato. Na extensão VS Code, o diagnóstico do Problems mostra `id`, título legível e significado curto, enquanto o comando **Ver detalhes do achado...** monta um documento Markdown temporário com explicação, regra, local, evidência, encaminhamento e limitações. Regra, severidade, arquivo e linha continuam nos campos do diagnóstico; a extensão não calcula ordem, regra ou severidade.
+
 Identidade: `dep.not_allowed` usa `rule_id`, origem, destino e arquivo; `dep.unresolved` usa `rule_id`, destino e arquivo. Inserir linhas ou mudar evidência não cria outro achado. Alterar origem, destino ou regra cria identidade diferente. Renomear arquivo também altera a identidade, porque o caminho participa do vínculo. Atributos legados que terminavam em `:<linha>` são normalizados apenas em `history compare`; `history show` devolve o ID gravado.
 
 ## Descoberta

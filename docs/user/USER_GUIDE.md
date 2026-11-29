@@ -19,7 +19,7 @@ vibe-coding-auditor-cli checkup <pasta>
 vibe-coding-auditor-cli audit <pasta>
 ```
 
-Use `--format json` para automação, `--format markdown` para compartilhar ou `--output <arquivo>` para salvar o relatório. O comando `checkup` termina com código `0` mesmo quando há itens de revisão; `audit` termina com `1` quando há achados de conformidade. O projeto auditado nunca é modificado e o check-up não lê um `auditor.toml` eventualmente presente.
+Use `--format json` para automação, `--format markdown` para compartilhar ou `--output <arquivo>` para salvar o relatório. Texto e Markdown começam pelo resumo, por **Por onde começar** e **Próximo passo**: os primeiros itens seguem a severidade e a ordem do próprio relatório, sem nota de prioridade. O JSON continua completo e estável para integrações. O comando `checkup` termina com código `0` mesmo quando há itens de revisão; `audit` termina com `1` quando há achados de conformidade. O projeto auditado nunca é modificado e o check-up não lê um `auditor.toml` eventualmente presente.
 
 ## Entender o modo da execução
 
@@ -144,7 +144,7 @@ A desktop mostra abas de resultados, mapa de módulos, contrato somente leitura 
 
 No histórico da desktop, cada execução registrada mostra a mudança nas contagens em relação à anterior. Isso não substitui `history compare`: a desktop compara números já gravados, enquanto a CLI compara a identidade estável de cada achado.
 
-A extensão oferece **Auditar ou descobrir projeto** e **Check-up rápido (sem contrato)** pela paleta ou pelo menu de contexto. Em conformidade, os achados viram diagnósticos no painel **Problems**, preservando regra, severidade, arquivo e linha. Em descoberta e em check-up, ela limpa diagnósticos antigos e mostra observações ou verificações no canal `Vibe Coding Auditor`. Nenhuma regra é reavaliada na extensão.
+A extensão oferece **Auditar ou descobrir projeto** e **Check-up rápido (sem contrato)** pela paleta ou pelo menu de contexto. Em conformidade, os achados viram diagnósticos curtos no painel **Problems**, com título legível, significado e identificador; regra, severidade, arquivo e linha permanecem nos campos do diagnóstico. Use **Ver detalhes do achado...** para abrir a explicação completa, a evidência, o encaminhamento e as limitações em um documento Markdown temporário. Em descoberta e em check-up, ela limpa diagnósticos antigos e mostra observações ou verificações no canal `Vibe Coding Auditor`, incluindo o aviso quando a cobertura é parcial. Nenhuma regra é reavaliada na extensão.
 
 Se a CLI não for encontrada, configure `vibeCodingAuditor.cliPath`. Veja [Solução de problemas](TROUBLESHOOTING.md).
 

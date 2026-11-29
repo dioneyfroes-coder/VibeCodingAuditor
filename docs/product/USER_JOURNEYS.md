@@ -47,3 +47,4 @@ Jornadas descritas a partir da tarefa da pessoa, não dos módulos do motor. Ela
 - Trocar de projeto limpa resultados e filtros anteriores.
 - Nenhuma edição de arquivo, contrato ou dependência acontece sem ação explícita e confirmação separada.
 - Nenhum conteúdo é enviado para fora da máquina sem uma ação explícita da pessoa.
+- Na CLI, na desktop e na extensão, o mesmo achado mantém conclusão, evidência, regra, severidade e local; a interface apenas ajusta a quantidade de detalhe visível.

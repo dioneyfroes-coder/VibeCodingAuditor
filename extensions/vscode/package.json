@@ -34,6 +34,10 @@
         "title": "Vibe Coding Auditor: Abrir achado..."
       },
       {
+        "command": "vibeCodingAuditor.showFindingDetails",
+        "title": "Vibe Coding Auditor: Ver detalhes do achado..."
+      },
+      {
         "command": "vibeCodingAuditor.clearDiagnostics",
         "title": "Vibe Coding Auditor: Ocultar diagnósticos"
       }

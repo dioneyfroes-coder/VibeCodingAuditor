@@ -96,6 +96,15 @@ export interface ReportSummary {
   needs_review: number;
 }
 
+/// Cobertura devolvida pela CLI; campos ausentes em relatórios antigos.
+export interface CoverageView {
+  code_files_included: number;
+  code_files_analyzed: number;
+  code_files_not_analyzed?: number;
+  partial?: boolean;
+  unsupported_code_extensions?: { extension: string; files: number }[];
+}
+
 /// Relatório completo devolvido pela CLI.
 export interface AuditReport {
   project: string;
@@ -104,6 +113,7 @@ export interface AuditReport {
   summary: ReportSummary;
   findings: Finding[];
   limitations: string[];
+  coverage?: CoverageView;
   /// Dispensas aplicadas pelo núcleo; ausentes em relatórios legados.
   exceptions_applied?: AppliedException[];
   /// Campos aditivos da CLI atual; ausentes em relatórios legados.
@@ -191,15 +201,57 @@ export function severityToDiagnosticSeverity(severity: Severity): DiagnosticSeve
   }
 }
 
-/// Monta uma mensagem rastreável, com identificador, evidência e sugestão.
-export function diagnosticMessage(finding: Finding): string {
-  const parts: string[] = [];
-  if (finding.evidence) {
-    parts.push(`Evidência: ${finding.evidence}`);
+/// Reduz uma frase para o painel Problems sem alterar o dado de origem.
+function shorten(text: string, limit: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  return clean.length > limit ? `${clean.slice(0, limit - 1)}…` : clean;
+}
+
+/// Rótulo curto da severidade já classificada pelo núcleo.
+export function severityLabel(severity: Severity): string {
+  switch (severity) {
+    case 'error':
+      return 'erro';
+    case 'warning':
+      return 'aviso';
+    case 'needs_review':
+      return 'revisão necessária';
+    case 'info':
+      return 'informação';
   }
-  parts.push(`Esperado: ${finding.expected}`);
-  parts.push(`Sugestão: ${finding.suggestion}`);
-  return `[${finding.id}] ${finding.title}: ${finding.message}\n${parts.join(' | ')}`;
+}
+
+/// Mensagem curta do Problems: problema em linguagem clara e id rastreável.
+///
+/// Regra, severidade, arquivo e linha continuam nos campos do diagnóstico.
+/// Evidência, esperado e sugestão ficam no painel de detalhes, não aqui.
+export function diagnosticMessage(finding: Finding): string {
+  const title = finding.explanation?.plain_title ?? finding.title;
+  const meaning = finding.explanation?.meaning ?? finding.message;
+  return `[${finding.id}] ${shorten(title, 80)} — ${shorten(meaning, 180)}`;
+}
+
+/// Rótulo do seletor de achados, com o título simples quando existir.
+export function findingPickLabel(finding: Finding): string {
+  return `[${severityLabel(finding.severity)}] ${finding.explanation?.plain_title ?? finding.title}`;
+}
+
+/// Local estável do achado, derivado somente dos campos serializados.
+function findingLocation(finding: Finding): string {
+  if (finding.line_start === null) {
+    return finding.path;
+  }
+  const end = finding.line_end;
+  const suffix = end === null || end === finding.line_start ? '' : `-${end}`;
+  return `${finding.path}:${finding.line_start}${suffix}`;
+}
+
+/// Aviso de cobertura parcial, com o mesmo significado da CLI e da desktop.
+export function coverageNotice(coverage: CoverageView | undefined): string | null {
+  if (!coverage || (!coverage.partial && !coverage.code_files_not_analyzed)) {
+    return null;
+  }
+  return 'Cobertura parcial: nem todo o código foi analisado. "Nenhum problema encontrado" vale somente para os arquivos analisados.';
 }
 
 /// Converte linhas 1-based do relatório para o intervalo 0-based do editor.
@@ -355,4 +407,65 @@ export function modeLabel(run: CliRun): string {
   return run.mode === 'discovery'
     ? 'descoberta (sem contrato)'
     : `conformidade (contrato v${run.contract.schema_version})`;
+}
+
+/// Explicação completa em Markdown para o painel de detalhes da extensão.
+///
+/// Todo o conteúdo vem do relatório da CLI. Esta função apenas organiza campos
+/// já classificados pelo núcleo; nenhuma regra ou severidade é recalculada.
+export function findingDetailMarkdown(
+  finding: Finding,
+  run: ComplianceRun | CheckupRun,
+): string {
+  const explanation = finding.explanation;
+  const lines: string[] = [
+    `# ${explanation?.plain_title ?? finding.title}`,
+    '',
+    `Projeto: ${run.project}`,
+    `Modo: ${modeLabel(run)}`,
+    `Classificação: ${severityLabel(finding.severity)}`,
+    '',
+    '## Identificação',
+    `Regra técnica: \`${finding.rule_id}\``,
+    `Identificador: \`${finding.id}\``,
+    `Local: \`${findingLocation(finding)}\``,
+    '',
+    '## Explicação',
+  ];
+
+  if (explanation) {
+    lines.push(
+      `O que foi visto: ${explanation.observed}`,
+      `O que isso significa: ${explanation.meaning}`,
+      `Por que importa: ${explanation.why_it_matters}`,
+      `Próximos passos: ${explanation.next_steps.join(' ')}`,
+      `Revise antes de mudar: ${explanation.review_before_changing}`,
+      `Escopo: ${explanation.scope}`,
+    );
+  } else {
+    lines.push(`O que foi visto: ${finding.message}`);
+  }
+
+  lines.push('', '## Evidência', '```text', finding.evidence ?? 'Nenhuma evidência registrada.', '```');
+  lines.push(
+    '',
+    '## Encaminhamento',
+    `Esperado: ${finding.expected}`,
+    `Sugestão do núcleo: ${finding.suggestion}`,
+    '',
+    '## Fronteiras do relatório',
+  );
+  if (run.limitations.length === 0) {
+    lines.push('- Nenhuma limitação registrada.');
+  } else {
+    for (const limitation of run.limitations) {
+      lines.push(`- ${limitation}`);
+    }
+  }
+  const notice = coverageNotice(run.coverage);
+  if (notice) {
+    lines.push(`- ${notice}`);
+  }
+  lines.push('', 'Texto gerado a partir do relatório da CLI; a extensão não reavaliou regras.');
+  return lines.join('\n');
 }

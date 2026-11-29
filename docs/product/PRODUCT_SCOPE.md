@@ -85,5 +85,6 @@ O contexto para IA responde à pergunta 5: o núcleo monta um texto a partir da 
 - `needs_review` nunca é tratado como erro confirmado; severidade não é prioridade automática.
 - Toda conclusão precisa de regra aplicável e evidência rastreável (arquivo, linha ou descrição do caminho).
 - A interface não implementa regras: textos explicativos vêm do núcleo ou de catálogos de apresentação sem lógica de auditoria.
+- O mesmo achado tem a mesma conclusão e evidência em CLI, desktop e extensão; só muda o nível de detalhe. Diagnóstico curto no VS Code não é conclusão diferente: regra, severidade, arquivo e linha são preservados, e a explicação completa fica no painel de detalhes.
 
 Os detalhes por linguagem e regra estão em [CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md) e as jornadas em [USER_JOURNEYS.md](USER_JOURNEYS.md).

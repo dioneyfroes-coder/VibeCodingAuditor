@@ -965,7 +965,7 @@ Esta seção será atualizada somente com evidência de testes e comportamentos 
 - [x] Fixtures positivas e negativas: relatório com cobertura parcial (`partial_coverage`) recebe o aviso; relatório com cobertura completa não recebe; nenhuma regra nova exige medição de falsos positivos.
 - [x] Relatório em `docs/validation/etapa-8/8.4.3.md`; matriz de capacidades, escopo, guia, o que é verificado e formato de relatório atualizados. Nenhum `rule_id` de conformidade, SQLite, contrato auditado, workflow, tag ou release alterado.
 - [x] Verificação: Rust 367 testes, CLI E2E 10, desktop 57, extensão 23, versão 8, links `checked=29 missing=0` e `git diff --check` = `0`; medição `total=28 ok=28 notice=3 mismatch=0`.
-- [ ] Limitação: a matriz descreve a capacidade desta versão, não demanda de mercado medida; exclusões intencionais permanecem em `skip_summary`; paridade textual da extensão e piloto com iniciantes permanecem pendentes.
+- [ ] Limitação: a matriz descreve a capacidade desta versão, não demanda de mercado medida; exclusões intencionais permanecem em `skip_summary`; o piloto com iniciantes permanece pendente. A paridade textual da extensão foi concluída na 8.6.
 
 ### Etapa 8.5 — Contexto copiável para IA — Concluída em 29/11/2026
 
@@ -978,3 +978,16 @@ Esta seção será atualizada somente com evidência de testes e comportamentos 
 - [x] Relatório em `docs/validation/etapa-8/8.5.md`; escopo, jornadas, guia, formato de relatório e decisões atualizados.
 - [x] Verificação: Rust 377 testes, CLI E2E 13, desktop 62, extensão 23, versão 8, links `checked=43 missing=0` e `git diff --check` = `0`; medição `total=110 ok=110 dupMode=0 dupLim=0 masked=0 fail=0`.
 - [ ] Limitação: mascaramento é heurístico e exige revisão humana; o texto é recalculado da raiz atual e pode divergir de relatório antigo; E2E da desktop em janela real e piloto com iniciantes da 8.7 permanecem pendentes.
+
+### Etapa 8.6 — Consistência entre desktop, VS Code e CLI — Concluída em 29/11/2026
+
+- [x] Decisão `E8.6`: núcleo como fonte única; apresentação derivada de campos já serializados, sem regras próprias na interface e sem nova prioridade numérica.
+- [x] CLI: texto e Markdown começam por **Por onde começar** (até três itens, ordenados por severidade e posição no relatório, com aviso de que não é nota de prioridade) e **Próximo passo**; JSON permanece completo e estável, sem frase nova.
+- [x] VS Code: **Problems** mostra mensagem curta com título legível, significado e `id`, preservando regra como código, severidade, arquivo e linha; evidência, esperado, sugestão e limitações saem do diagnóstico.
+- [x] VS Code: comando **Ver detalhes do achado...** abre explicação completa e evidência em documento Markdown temporário, sem gravar arquivos; aviso de cobertura também aparece no canal de saída.
+- [x] Desktop: apresentação da 8.3 preservada — explicação primeiro, detalhes técnicos recolhidos, cobertura visível, contexto copiável; nenhuma mudança de comportamento nesta subfase.
+- [x] Fixtures positivas e negativas: teste E2E da CLI compara JSON, texto e Markdown da mesma execução; testes da extensão cobrem mensagem curta, queda de evidência no Problems, detalhes completos, aviso de cobertura presente/ausente e relatório legado sem `explanation`.
+- [x] Compatibilidade: nenhum campo JSON, coluna SQLite, `report_schema_version`, contrato, `rule_id`, severidade, analisador, dependência, workflow, tag ou release alterado.
+- [x] Relatório em `docs/validation/etapa-8/8.6.md`; decisão, guia do usuário, README da extensão, escopo, jornadas e formato de relatório atualizados.
+- [x] Verificação: Rust 380 testes, CLI E2E 14, desktop 62, extensão 29, versão 8, links `checked=26 missing=0` e `git diff --check` = `0`; medição `total=55 ok=55 withoutFindings=37 operationalError=1 missingStart=0 missingId=0 jsonPhrase=0 longProblemsMessage=0 evidenceInProblems=0 detailMissing=0 fail=0`.
+- [ ] Limitação: ordenação não mede impacto real; documento de detalhes da extensão é temporário e depende da última execução; Paleta rápida do novo comando não foi exercitada em host real; E2E da desktop em janela real e piloto com iniciantes da 8.7 permanecem pendentes.

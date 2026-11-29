@@ -23,6 +23,14 @@ test('o comando de auditoria continua disponível na paleta', () => {
   );
 });
 
+test('o painel de detalhes do achado aparece na paleta', () => {
+  const details = manifest.contributes.commands.find(
+    (command) => command.command === 'vibeCodingAuditor.showFindingDetails',
+  );
+  assert.ok(details, 'o comando de detalhes deve aparecer na paleta');
+  assert.match(details.title, /Ver detalhes do achado/);
+});
+
 test('o check-up rápido aparece na paleta e no menu de pasta', () => {
   const commands = manifest.contributes.commands;
   const checkup = commands.find((command) => command.command === 'vibeCodingAuditor.checkup');

@@ -1,14 +1,15 @@
 # Vibe Coding Auditor para VS Code
 
-Extensão que mostra no painel **Problems** os achados determinísticos produzidos pelo núcleo do Vibe Coding Auditor. Ela não avalia regras: executa o CLI `vibe-coding-auditor-cli audit <pasta> --format json` e converte o relatório recebido. Em conformidade, os achados viram diagnósticos; em descoberta, as observações e limitações do núcleo são registradas no canal de saída **Vibe Coding Auditor** e a extensão exibe um único aviso informativo.
+Extensão que mostra no painel **Problems** os achados determinísticos produzidos pelo núcleo do Vibe Coding Auditor. Ela não avalia regras: executa a CLI `vibe-coding-auditor-cli audit <pasta> --format json` ou `checkup <pasta> --format json` e converte o relatório recebido. Em conformidade, os diagnósticos são curtos e trazem o problema em linguagem clara; regra, severidade, arquivo e linha permanecem nos campos do diagnóstico. Em descoberta e em check-up, as observações, verificações e limitações do núcleo aparecem no canal de saída **Vibe Coding Auditor**, sem virar diagnósticos de violação.
 
 ## Uso
 
 1. Abra no VS Code a pasta do projeto; `auditor.toml` é opcional.
 2. Execute **Vibe Coding Auditor: Auditar ou descobrir projeto** na paleta de comandos ou no menu de contexto da pasta. O `auditor.toml` é opcional: sem contrato, a extensão registra observações de descoberta no canal de saída; com contrato, mostra achados de conformidade.
 3. Clique em um diagnóstico para abrir o arquivo e a linha do achado.
-4. Use **Vibe Coding Auditor: Abrir achado...** para escolher um achado pela Paleta rápida.
-5. Use **Vibe Coding Auditor: Ocultar diagnósticos** para limpar o painel sem apagar o estado da última auditoria.
+4. Use **Vibe Coding Auditor: Ver detalhes do achado...** para ler explicação, evidência, encaminhamento e limitações em um documento Markdown temporário, sem gravar nada no projeto.
+5. Use **Vibe Coding Auditor: Abrir achado...** para escolher um achado pela Paleta rápida, ou **Vibe Coding Auditor: Check-up rápido (sem contrato)** para verificar sinais sem `auditor.toml`.
+6. Use **Vibe Coding Auditor: Ocultar diagnósticos** para limpar o painel sem apagar o estado da última execução.
 
 A barra de status mostra `VCA: descoberta disponível`, `VCA: sem auditoria` ou o resumo da última execução. Esse estado é restaurado ao reabrir o workspace.
 
@@ -27,7 +28,7 @@ A CLI retorna `0` sem achados e `1` com achados. A extensão aceita ambos; somen
 | `needs_review` | `Warning` (exige decisão humana) |
 | `info` | `Information` |
 
-O `rule_id` aparece como código do diagnóstico e a mensagem traz `id`, título, evidência, expectativa e sugestão. Achados sem linha são ancorados na primeira linha do arquivo.
+O `rule_id` aparece como código do diagnóstico e a mensagem traz apenas `id`, título legível e significado curto. Evidência, expectativa e sugestão ficam em **Ver detalhes do achado...**, para não poluir o editor. Achados sem linha são ancorados na primeira linha do arquivo. O documento de detalhes é montado somente com campos do relatório da CLI; a extensão não reavalia regras.
 
 ## Privacidade e limites
 
@@ -46,4 +47,4 @@ npm test
 npm run package
 ```
 
-`npm test` compila o TypeScript e executa os testes puros de conversão com `node --test`. `npm run package` gera `vibe-coding-auditor-0.6.0-rc.1.vsix`.
+`npm test` compila o TypeScript e executa os testes puros de conversão e paridade com `node --test`. `npm run package` gera `vibe-coding-auditor-0.6.0-rc.2.vsix`.

@@ -501,6 +501,25 @@ impl AuditReport {
             lines.splice(insertion..insertion, skip_lines);
         }
 
+        if !self.findings.is_empty() {
+            lines.push("Por onde começar:".to_owned());
+            lines.push(
+                "  Primeiros itens na ordem da classificação recebida do núcleo; não é nota de prioridade."
+                    .to_owned(),
+            );
+            for (index, finding) in starting_findings(self, 3).iter().enumerate() {
+                lines.push(format!(
+                    "  {}. {} — {}",
+                    index + 1,
+                    finding.person_title(),
+                    finding_opening_line(finding)
+                ));
+            }
+            lines.push(String::new());
+            lines.push(format!("Próximo passo: {}", next_step_line(self)));
+            lines.push(String::new());
+        }
+
         if self.findings.is_empty() {
             lines.push("Nenhum achado.".to_owned());
         } else {
@@ -651,6 +670,34 @@ impl AuditReport {
             }
             let insertion = lines.len() - 2;
             lines.splice(insertion..insertion, skip_lines);
+        }
+
+        if !self.findings.is_empty() {
+            let mut start_lines = vec![
+                "## Por onde começar".to_owned(),
+                String::new(),
+                "Primeiros itens na ordem da classificação recebida do núcleo; não é nota de prioridade.".to_owned(),
+                String::new(),
+            ];
+            for (index, finding) in starting_findings(self, 3).iter().enumerate() {
+                start_lines.push(format!(
+                    "{}. **{}** — {}",
+                    index + 1,
+                    markdown_text(finding.person_title()),
+                    markdown_text(finding_opening_line(finding))
+                ));
+            }
+            start_lines.push(String::new());
+            start_lines.push(format!(
+                "**Próximo passo:** {}",
+                markdown_text(&next_step_line(self))
+            ));
+            start_lines.push(String::new());
+            let heading = lines
+                .iter()
+                .position(|line| line == "## Achados")
+                .unwrap_or(lines.len());
+            lines.splice(heading..heading, start_lines);
         }
 
         if self.findings.is_empty() {
@@ -1287,6 +1334,71 @@ pub fn coverage_scope_notice(coverage: &AnalysisCoverage) -> Option<String> {
         )
     } else {
         None
+    }
+}
+
+/// Ordem de leitura dos primeiros achados, derivada só da classificação do núcleo.
+///
+/// Não é prioridade de negócio nem nota: usa a severidade já serializada e
+/// mantém a ordem original do relatório como critério de desempate.
+fn starting_findings(report: &AuditReport, limit: usize) -> Vec<&Finding> {
+    fn rank(severity: Severity) -> u8 {
+        match severity {
+            Severity::Error => 0,
+            Severity::Warning => 1,
+            Severity::NeedsReview => 2,
+            Severity::Info => 3,
+        }
+    }
+
+    let mut ordered: Vec<(u8, usize, &Finding)> = report
+        .findings
+        .iter()
+        .enumerate()
+        .map(|(index, finding)| (rank(finding.severity), index, finding))
+        .collect();
+    ordered.sort_by_key(|(severity, index, _)| (*severity, *index));
+    ordered
+        .into_iter()
+        .take(limit)
+        .map(|(_, _, finding)| finding)
+        .collect()
+}
+
+/// Frase curta do achado para a lista inicial, sem reavaliar a explicação.
+fn finding_opening_line(finding: &Finding) -> &str {
+    finding
+        .explanation
+        .as_ref()
+        .map_or(finding.message.as_str(), |explanation| {
+            explanation.meaning.as_str()
+        })
+}
+
+/// Próxima ação textual, escolhida apenas pelo modo e pelos dados presentes.
+fn next_step_line(report: &AuditReport) -> String {
+    let has_gaps = report.coverage.code_files_not_analyzed > 0 || !report.limitations.is_empty();
+    let base = match report.mode {
+        ExecutionMode::Checkup if report.has_findings() => {
+            "Abra um item, leia o que ele significa e decida se o ciclo precisa mudar."
+        }
+        ExecutionMode::Checkup => {
+            "Nenhum ciclo foi encontrado nas relações analisadas; isto não prova que o projeto não tem outros problemas."
+        }
+        ExecutionMode::Discovery => {
+            "Faça o check-up sem contrato; depois decida se quer definir a arquitetura."
+        }
+        ExecutionMode::Compliance if report.has_findings() => {
+            "Abra um item, leia o que ele significa e só depois veja os detalhes técnicos."
+        }
+        ExecutionMode::Compliance => {
+            "Não há achados para abrir. Registre a execução para comparar mais tarde."
+        }
+    };
+    if has_gaps {
+        format!("{base} Verifique também o que não pôde ser analisado.")
+    } else {
+        base.to_owned()
     }
 }
 
@@ -2065,5 +2177,99 @@ mod tests {
                 .iter()
                 .any(|item| item.as_str() == Some(note))
         );
+    }
+
+    #[test]
+    fn human_formats_put_reading_order_before_the_finding_list() {
+        let report = sample_report();
+        let text = report
+            .render(ReportFormat::Text)
+            .expect("text rendering cannot fail");
+        let markdown = report
+            .render(ReportFormat::Markdown)
+            .expect("Markdown rendering cannot fail");
+        let json = report
+            .render(ReportFormat::Json)
+            .expect("JSON rendering must succeed");
+
+        assert!(text.contains("Por onde começar:"));
+        assert!(text.contains("Próximo passo:"));
+        assert!(text.find("Por onde começar:").unwrap() < text.find("Achados:\n").unwrap());
+        assert!(text.contains("Verifique também o que não pôde ser analisado."));
+
+        assert!(markdown.contains("## Por onde começar"));
+        assert!(markdown.contains("**Próximo passo:**"));
+        assert!(
+            markdown.find("## Por onde começar").unwrap() < markdown.find("## Achados").unwrap()
+        );
+
+        assert!(!json.contains("Por onde começar"));
+        assert!(!json.contains("Próximo passo"));
+    }
+
+    #[test]
+    fn starting_order_uses_the_core_classification_without_scores() {
+        let mut info = sample_finding();
+        info.id = "info".to_owned();
+        info.severity = Severity::Info;
+        info.explanation.as_mut().expect("explanation").meaning =
+            "significado informativo".to_owned();
+
+        let mut review = sample_finding();
+        review.id = "revisao".to_owned();
+        review.severity = Severity::NeedsReview;
+        review.explanation.as_mut().expect("explanation").meaning =
+            "significado da revisão".to_owned();
+
+        let mut error = sample_finding();
+        error.id = "erro".to_owned();
+        error.severity = Severity::Error;
+        error.explanation = None;
+
+        let mut warning = sample_finding();
+        warning.id = "aviso".to_owned();
+        warning.severity = Severity::Warning;
+        warning.explanation.as_mut().expect("explanation").meaning =
+            "significado do aviso".to_owned();
+
+        let mut report = sample_report();
+        report.findings = vec![info, review, error, warning];
+        let start = starting_findings(&report, 3);
+
+        assert_eq!(
+            start
+                .iter()
+                .map(|finding| finding.id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["erro", "aviso", "revisao"]
+        );
+        assert_eq!(
+            finding_opening_line(start[0]),
+            "O uso não está no contrato."
+        );
+        assert_eq!(finding_opening_line(start[1]), "significado do aviso");
+    }
+
+    #[test]
+    fn next_step_reflects_mode_and_missing_coverage_without_new_rules() {
+        let mut report = sample_report();
+        report.coverage.code_files_not_analyzed = 0;
+        report.coverage.partial = false;
+        report.limitations.clear();
+
+        report.mode = ExecutionMode::Checkup;
+        assert!(next_step_line(&report).contains("ciclo precisa mudar"));
+        report.findings.clear();
+        report.summary.findings = 0;
+        report.summary.errors = 0;
+        assert!(next_step_line(&report).contains("Nenhum ciclo foi encontrado"));
+
+        report.mode = ExecutionMode::Compliance;
+        report.findings = vec![sample_finding()];
+        report.summary.findings = 1;
+        report.summary.errors = 1;
+        assert!(next_step_line(&report).contains("Abra um item"));
+        report.limitations.push("uma limitação".to_owned());
+        assert!(next_step_line(&report).contains("Verifique também"));
     }
 }

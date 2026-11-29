@@ -8,13 +8,17 @@ import {
   DiagnosticSeverityName,
   DiscoveryRun,
   Finding,
+  FindingExplanation,
   Severity,
   buildDiagnostics,
   checkupMessages,
+  coverageNotice,
   diagnosticMessage,
   diagnosticRange,
   discoveryMessages,
   exceptionMessages,
+  findingDetailMarkdown,
+  findingPickLabel,
   hasViolationDiagnostics,
   modeLabel,
   parseCliRun,
@@ -90,12 +94,34 @@ test('linhas 1-based viram intervalos 0-based', () => {
   });
 });
 
-test('mensagem traz id, evidência, expectativa e sugestão', () => {
+test('mensagem do Problems é curta, legível e rastreável', () => {
   const message = diagnosticMessage(finding());
   assert.match(message, /^\[dep\.not_allowed:domain:src\/domain\/lib\.rs:2\]/);
-  assert.match(message, /Evidência: use infrastructure::Client;/);
-  assert.match(message, /Esperado: A dependência deve constar/);
-  assert.match(message, /Sugestão: Ajuste o contrato/);
+  assert.match(message, /Dependência não permitida/);
+  assert.match(message, /O módulo domain usa infrastructure/);
+  assert.ok(!message.includes('Evidência:'));
+  assert.ok(!message.includes('Esperado:'));
+  assert.ok(!message.includes('Sugestão:'));
+  assert.ok(message.length < 300);
+});
+
+test('mensagem curta prefere o título e o significado explicados pelo núcleo', () => {
+  const explanation: FindingExplanation = {
+    plain_title: 'Uma dependência atravessa uma camada',
+    kind: 'confirmed',
+    observed: 'O arquivo A usa B.',
+    meaning: 'A mudança em A pode afetar B.',
+    why_it_matters: 'A camada espera não conhecer B.',
+    next_steps: ['Revise a importação.'],
+    review_before_changing: 'Confirme o contrato.',
+    scope: 'Importações estáticas.',
+  };
+  const message = diagnosticMessage(finding({ explanation }));
+
+  assert.match(message, /Uma dependência atravessa uma camada/);
+  assert.match(message, /A mudança em A pode afetar B\./);
+  assert.ok(!message.includes('use infrastructure::Client;'));
+  assert.match(findingPickLabel(finding({ explanation })), /^\[erro\] Uma dependência/);
 });
 
 test('diagnósticos preservam arquivo, regra e severidade do relatório', () => {
@@ -258,6 +284,28 @@ test('resumo e rótulo do modo vêm dos dados da CLI', () => {
   assert.equal(modeLabel(checkupRun()), 'check-up rápido (sem usar contrato)');
 });
 
+test('aviso de cobertura usa o mesmo texto da CLI e não aparece quando completa', () => {
+  assert.equal(coverageNotice(undefined), null);
+  assert.equal(
+    coverageNotice({ code_files_included: 4, code_files_analyzed: 4, partial: false }),
+    null,
+  );
+  assert.match(
+    coverageNotice({
+      code_files_included: 4,
+      code_files_analyzed: 2,
+      code_files_not_analyzed: 2,
+      partial: true,
+    }) ?? '',
+    /Cobertura parcial: nem todo o código foi analisado/,
+  );
+  assert.match(
+    coverageNotice({ code_files_included: 4, code_files_analyzed: 3, code_files_not_analyzed: 1 }) ??
+      '',
+    / vale somente para os arquivos analisados\./,
+  );
+});
+
 test('exceções aplicadas aparecem no resumo e nas mensagens sem ocultar achados', () => {
   const report: AuditReport = {
     ...reportWith('error'),
@@ -337,5 +385,61 @@ test('nova regra de camada é convertida sem lógica específica na extensão', 
   assert.equal(descriptor.severity, 'error');
   assert.equal(descriptor.range.startLine, 2);
   assert.match(descriptor.message, /^\[dep\.layer_not_allowed:web:infrastructure:/);
-  assert.match(descriptor.message, /Evidência: use infrastructure::Database;/);
+  assert.match(descriptor.message, /A camada presentation usa infrastructure\./);
+  assert.ok(!descriptor.message.includes('use infrastructure::Database;'));
+});
+
+test('detalhes do achado mostram explicação e evidência sem duplicar limitações', () => {
+  const explanation: FindingExplanation = {
+    plain_title: 'Alguns arquivos formam um ciclo',
+    kind: 'needs_review',
+    observed: 'A usa B e B volta a A.',
+    meaning: 'A mudança em um afeta o outro.',
+    why_it_matters: 'Pode dificultar alterações isoladas.',
+    next_steps: ['Confirme se o ciclo é intencional.'],
+    review_before_changing: 'Não trate isto como violação.',
+    scope: 'Importações estáticas resolvidas.',
+  };
+  const item = finding({
+    id: 'checkup.cycle:src/a.ts->src/b.ts',
+    rule_id: 'checkup.cycle',
+    severity: 'needs_review' as Severity,
+    explanation,
+  });
+  const run: CheckupRun = {
+    ...checkupRun(),
+    findings: [item],
+    limitations: ['somente importações estáticas'],
+    checkup: {
+      ...checkupRun().checkup,
+      limitations: ['somente importações estáticas'],
+    },
+    coverage: {
+      code_files_included: 4,
+      code_files_analyzed: 2,
+      code_files_not_analyzed: 2,
+      partial: true,
+    },
+  };
+
+  const detail = findingDetailMarkdown(item, run);
+
+  assert.match(detail, /^# Alguns arquivos formam um ciclo/);
+  assert.match(detail, /O que foi visto: A usa B e B volta a A\./);
+  assert.match(detail, /Por que importa: Pode dificultar alterações isoladas\./);
+  assert.match(detail, /```text/);
+  assert.match(detail, /use infrastructure::Client;/);
+  assert.match(detail, /Cobertura parcial:/);
+  assert.match(detail, /a extensão não reavaliou regras/);
+  assert.equal(detail.match(/somente importações estáticas/g)?.length, 1);
+});
+
+test('relatório legado sem explicação ou cobertura ainda produz detalhes úteis', () => {
+  const run = complianceRun();
+  const detail = findingDetailMarkdown(run.findings[0], run);
+
+  assert.match(detail, /O que foi visto: O módulo domain usa infrastructure\./);
+  assert.match(detail, /## Evidência/);
+  assert.match(detail, /Nenhuma limitação registrada\./);
+  assert.ok(!detail.includes('Cobertura parcial:'));
 });

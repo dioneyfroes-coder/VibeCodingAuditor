@@ -18,6 +18,7 @@ interface ProjectPanelProps {
   onSelectFolder: () => void;
   onDetect: () => void;
   onOpenWizard: () => void;
+  onCheckup: () => void;
   onAudit: () => void;
   onGraph: () => void;
   onContract: () => void;
@@ -39,6 +40,7 @@ export default function ProjectPanel({
   onSelectFolder,
   onDetect,
   onOpenWizard,
+  onCheckup,
   onAudit,
   onGraph,
   onContract,
@@ -111,6 +113,9 @@ export default function ProjectPanel({
                 : 'Revisar arquitetura'}
             </button>
           )}
+          <button type="button" disabled={busy || !projectPath} onClick={onCheckup}>
+            Check-up rápido
+          </button>
           <button
             type="button"
             className="primario"

@@ -929,3 +929,16 @@ Esta seção será atualizada somente com evidência de testes e comportamentos 
 - [x] Relatório em `docs/validation/etapa-8/8.4.0.md`; nenhuma suíte de código reexecutada porque a mudança é somente documental.
 - [x] Verificação: `node scripts/check-version.mjs` = `0` (`0.6.0-rc.2`); `git diff --check` = `0` com avisos LF/CRLF esperados do OneDrive; links locais dos documentos alterados resolvidos.
 - [ ] Limitação: nenhuma verificação foi implementada nesta subfase; falsos positivos e custo dependem das fixtures positivas/negativas das subfases 8.4.1 e 8.4.2.
+
+### Etapa 8.4.1 — `checkup.cycle` e subcomando `checkup` — Concluída em 29/11/2026
+
+- [x] Decisão `E8.4.1`: check-up exposto por subcomando aditivo; `audit` sem contrato continua `discovery`, com o mesmo JSON e o mesmo `report_schema_version = 2`.
+- [x] Núcleo: `ExecutionMode::Checkup`, seção aditiva `checkup`, `report_schema_version = 3`, pipeline `checkup_project` somente leitura, explicação determinística de `checkup.cycle` e rótulos próprios no histórico.
+- [x] Grafo do check-up: somente relações `Observed` resolvidas para arquivos incluídos; campo aditivo `resolved_path`; um achado `needs_review` por componente, com até oito arestas rastreáveis.
+- [x] CLI: `checkup <raiz> [--format json|markdown|text]`, `history record --checkup` e código de saída `0` mesmo com itens de revisão.
+- [x] Desktop: comando Tauri `checkup_project`, botão **Check-up rápido**, seção **Verificações do check-up** e gravação explícita do modo no histórico; botão e seletores anteriores preservados.
+- [x] Extensão: comando **Check-up rápido (sem contrato)**, sem diagnósticos de violação; modelos aceitam `checkup`, a seção aditiva e `resolved_path`.
+- [x] Fixtures positiva (`checkup_cycle`) e negativa (`checkup_no_cycle`); medição em seis projetos de referência com zero falsos positivos nos quatro controles negativos.
+- [x] Relatório em `docs/validation/etapa-8/8.4.1.md`; documentos de produto, guia e formato de relatório atualizados.
+- [x] Verificação: `cargo fmt --all --check` = `0`; `cargo check --workspace --all-targets` = `0`; `cargo test --workspace` = `0` (354 testes Rust); clippy = `0`; CLI E2E = `0` (10); desktop = `0` (54) e build = `0`; extensão = `0` (23); versão = `0` (8); `git diff --check` = `0` com avisos LF/CRLF esperados.
+- [ ] Limitação: ciclos envolvendo imports dinâmicos, código gerado, linguagens sem analisador ou pacotes externos não são detectados; E2E da desktop em janela real e piloto com iniciantes permanecem pendentes.

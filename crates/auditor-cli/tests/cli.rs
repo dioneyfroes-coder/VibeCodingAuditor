@@ -232,3 +232,89 @@ fn history_compare_rejects_runs_from_different_modes() {
     assert!(stderr.contains("não são comparáveis"), "stderr: {stderr}");
     assert!(stderr.contains("modos diferentes"), "stderr: {stderr}");
 }
+
+#[test]
+fn checkup_reports_reviews_without_contract_or_violation_exit_code() {
+    let positive = fixture("checkup_cycle");
+    let (code, stdout, stderr) = run(&[
+        arg("checkup"),
+        positive.as_path(),
+        arg("--format"),
+        arg("json"),
+    ]);
+    assert_eq!(code, 0, "stderr: {stderr}");
+    assert!(stdout.contains("\"mode\": \"checkup\""));
+    assert!(stdout.contains("\"status\": \"missing\""));
+    assert!(stdout.contains("\"report_schema_version\": 3"));
+    assert!(stdout.contains("\"rule_id\": \"checkup.cycle\""));
+    assert!(stdout.contains("\"severity\": \"needs_review\""));
+    assert!(stdout.contains("\"id\": \"checkup.cycle\""));
+    assert!(stdout.contains("\"status\": \"needs_review\""));
+
+    let (code, stdout, stderr) = run(&[arg("checkup"), positive.as_path()]);
+    assert_eq!(code, 0, "stderr: {stderr}");
+    assert!(stdout.contains("Modo: check-up rápido (sem usar contrato)"));
+    assert!(stdout.contains("checkup.cycle"));
+
+    let negative = fixture("checkup_no_cycle");
+    let (code, stdout, stderr) = run(&[
+        arg("checkup"),
+        negative.as_path(),
+        arg("--format"),
+        arg("json"),
+    ]);
+    assert_eq!(code, 0, "stderr: {stderr}");
+    assert!(!stdout.contains("\"rule_id\": \"checkup.cycle\""));
+    assert!(stdout.contains("\"status\": \"no_findings\""));
+}
+
+#[test]
+fn audit_keeps_discovery_and_checkup_is_an_explicit_subcommand() {
+    let root = fixture("checkup_cycle");
+    let (code, stdout, stderr) = run(&[arg("audit"), root.as_path(), arg("--format"), arg("json")]);
+    assert_eq!(code, 0, "stderr: {stderr}");
+    assert!(stdout.contains("\"mode\": \"discovery\""));
+    assert!(stdout.contains("\"report_schema_version\": 2"));
+    assert!(!stdout.contains("\"checkup\":"));
+}
+
+#[test]
+fn history_record_checkup_is_labeled_and_not_comparable_with_compliance() {
+    let checkup_root = fixture("checkup_cycle");
+    let compliance_root = fixture("dependencies");
+    let database = temp_path("checkup-historico.db");
+    let database_text = database.to_string_lossy().into_owned();
+
+    let (code, stdout, stderr) = run(&[
+        arg("history"),
+        arg("--database"),
+        Path::new(&database_text),
+        arg("record"),
+        arg("--checkup"),
+        checkup_root.as_path(),
+    ]);
+    assert_eq!(code, 0, "stderr: {stderr}");
+    assert!(stdout.contains("check-up rápido (sem usar contrato)"));
+    assert!(stdout.contains("sem usar contrato"));
+
+    let (code, _, stderr) = run(&[
+        arg("history"),
+        arg("--database"),
+        Path::new(&database_text),
+        arg("record"),
+        compliance_root.as_path(),
+    ]);
+    assert_eq!(code, 1, "stderr: {stderr}");
+
+    let (code, stdout, stderr) = run(&[
+        arg("history"),
+        arg("--database"),
+        Path::new(&database_text),
+        arg("list"),
+    ]);
+    let _ = std::fs::remove_file(&database);
+
+    assert_eq!(code, 0, "stderr: {stderr}");
+    assert!(stdout.contains("check-up rápido"));
+    assert!(stdout.contains("sem usar contrato"));
+}

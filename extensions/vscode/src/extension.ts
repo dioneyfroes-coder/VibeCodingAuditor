@@ -13,12 +13,14 @@ import * as vscode from 'vscode';
 
 import { cliCandidates, cliFailureMessage, DEFAULT_CLI_NAME } from './cliPath';
 import {
+  CheckupRun,
   CliRun,
   ComplianceRun,
   DiagnosticSeverityName,
   DiscoveryRun,
   Finding,
   buildDiagnostics,
+  checkupMessages,
   discoveryMessages,
   exceptionMessages,
   hasViolationDiagnostics,
@@ -56,7 +58,7 @@ let lastRun: StoredRun | undefined;
 /// Superfície mínima de observação para testes E2E; não avalia regras nem altera estado.
 export interface VcaExtensionApi {
   getOutputLog(): string;
-  getLastRunMode(): 'discovery' | 'compliance' | undefined;
+  getLastRunMode(): 'checkup' | 'discovery' | 'compliance' | undefined;
 }
 
 /// Registra no canal e mantém uma cópia em memória para inspeção em testes E2E.
@@ -159,10 +161,19 @@ function applyDiscovery(root: string, run: DiscoveryRun, recordedAt: string): vo
   updateStatus();
 }
 
+/// Check-up limpa diagnósticos de conformidade: revisões não são violações.
+function applyCheckup(root: string, run: CheckupRun, recordedAt: string): void {
+  lastRun = { root, run, recordedAt };
+  diagnosticCollection.clear();
+  updateStatus();
+}
+
 /// Distribui a execução conforme o modo explícito devolvido pela CLI.
 function applyRun(root: string, run: CliRun, recordedAt: string): void {
   if (hasViolationDiagnostics(run)) {
     applyCompliance(root, run, recordedAt);
+  } else if (run.mode === 'checkup') {
+    applyCheckup(root, run, recordedAt);
   } else {
     applyDiscovery(root, run, recordedAt);
   }
@@ -275,6 +286,55 @@ async function runAudit(target?: vscode.Uri): Promise<void> {
   }
 }
 
+/// Check-up rápido: verificações independentes de contrato, sem diagnósticos.
+async function runCheckup(target?: vscode.Uri): Promise<void> {
+  const root = target?.fsPath ?? workspaceRoot();
+  if (!root) {
+    vscode.window.showWarningMessage('Abra uma pasta antes de fazer o check-up.');
+    return;
+  }
+
+  const cli = await resolveCli(root);
+  try {
+    const result = await runCli(cli, ['checkup', root, '--format', 'json'], root);
+    if (result.code > 1) {
+      throw new Error(result.stderr.trim() || `código de saída ${result.code}`);
+    }
+
+    const run = parseCliRun(JSON.parse(result.stdout));
+    if (run.mode !== 'checkup') {
+      throw new Error('A CLI não devolveu um relatório de check-up.');
+    }
+    const recordedAt = new Date().toISOString();
+    applyRun(root, run, recordedAt);
+    await extensionContext.workspaceState.update('lastRun', { root, run, recordedAt });
+
+    outputChannel.clear();
+    outputLines = [];
+    appendOutput(`[${recordedAt}] check-up em ${root}`);
+    for (const message of checkupMessages(run)) {
+      appendOutput(`- ${message}`);
+    }
+    const action = await vscode.window.showInformationMessage(
+      `VCA · Check-up concluído: ${run.summary.needs_review} item(ns) a revisar. Isto não é um diagnóstico de violação.`,
+      'Ver verificações',
+    );
+    if (action === 'Ver verificações') {
+      outputChannel.show(true);
+    }
+  } catch (error) {
+    const detail = cliFailureMessage(error);
+    appendOutput(`[${new Date().toISOString()}] falha no check-up em ${root}: ${detail}`);
+    const action = await vscode.window.showErrorMessage(
+      `Falha no check-up: ${detail}`,
+      'Ver detalhes',
+    );
+    if (action === 'Ver detalhes') {
+      outputChannel.show(true);
+    }
+  }
+}
+
 /// Abre no editor o arquivo e a linha do achado selecionado.
 async function openFinding(): Promise<void> {
   if (
@@ -352,6 +412,9 @@ export function activate(context: vscode.ExtensionContext): VcaExtensionApi {
 
   context.subscriptions.push(
     vscode.commands.registerCommand('vibeCodingAuditor.audit', (uri?: vscode.Uri) => runAudit(uri)),
+    vscode.commands.registerCommand('vibeCodingAuditor.checkup', (uri?: vscode.Uri) =>
+      runCheckup(uri),
+    ),
     vscode.commands.registerCommand('vibeCodingAuditor.openFinding', () => openFinding()),
     vscode.commands.registerCommand('vibeCodingAuditor.clearDiagnostics', clearDiagnostics),
     vscode.workspace.onDidChangeWorkspaceFolders(() => {

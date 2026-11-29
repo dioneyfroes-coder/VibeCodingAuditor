@@ -5,30 +5,32 @@ Este guia mostra como executar uma análise e interpretar o resultado. A ferrame
 ## Primeira análise
 
 1. Abra a aplicação desktop e escolha uma pasta.
-2. Clique em **Auditar / descobrir**.
+2. Clique em **Check-up rápido** para ver sinais observáveis sem contrato, ou em **Auditar / descobrir** para inventariar ou comparar com o contrato.
 3. Leia o resumo: ele informa o modo da execução, quantos problemas foram encontrados, quantos pontos precisam de revisão e o que não pôde ser analisado.
 4. Abra um item da lista. A explicação vem primeiro; caminho, linha, regra e evidência ficam em **Detalhes técnicos**.
 5. Registre a execução no histórico somente se quiser compará-la depois.
 
-Não é necessário criar `auditor.toml` para começar. Sem contrato, a execução é de descoberta: você vê estrutura observada, sugestões e limitações, mas nenhuma violação de arquitetura.
+Não é necessário criar `auditor.toml` para começar. O **check-up rápido** mostra ciclos observados entre arquivos como itens de revisão; a **descoberta** mostra estrutura observada, sugestões e limitações; nenhuma das duas classifica violação de arquitetura.
 
-Pela CLI instalada, o comando equivalente é:
+Pela CLI instalada, os comandos equivalentes são:
 
 ```sh
+vibe-coding-auditor-cli checkup <pasta>
 vibe-coding-auditor-cli audit <pasta>
 ```
 
-Use `--format json` para automação, `--format markdown` para compartilhar ou `--output <arquivo>` para salvar o relatório. O projeto auditado nunca é modificado.
+Use `--format json` para automação, `--format markdown` para compartilhar ou `--output <arquivo>` para salvar o relatório. O comando `checkup` termina com código `0` mesmo quando há itens de revisão; `audit` termina com `1` quando há achados de conformidade. O projeto auditado nunca é modificado e o check-up não lê um `auditor.toml` eventualmente presente.
 
 ## Entender o modo da execução
 
 | Modo | Como aparece | O que significa |
 |---|---|---|
+| `checkup` | `Modo: check-up rápido (sem usar contrato)` | Verificações observáveis, como ciclos entre arquivos. Os itens são revisões, não violações; um contrato presente não é usado. |
 | `discovery` | `Modo: descoberta (sem contrato)` | Não há contrato válido. Há observações, sugestões e limitações; `findings` está vazio. A conformidade ainda não foi verificada. |
 | `compliance` | `Modo: conformidade` | Existe `auditor.toml` válido. Os achados vêm das regras determinísticas declaradas no contrato. |
 | `contract_invalid` | erro explícito | O arquivo existe, mas não passou na validação. Não há fallback automático para descoberta. |
 
-O comando `discover <pasta>` força a descoberta mesmo quando existe contrato válido; o relatório continua informando o estado real do contrato.
+O comando `discover <pasta>` força a descoberta mesmo quando existe contrato válido; o relatório continua informando o estado real do contrato. O comando `checkup <pasta>` é sempre independente de contrato. Na desktop, os modos aparecem no histórico; nele, check-up é exibido como “sem usar contrato” e não pode ser comparado com conformidade ou descoberta.
 
 ## Entender os achados
 
@@ -74,6 +76,12 @@ Severidade não é prioridade automática. Um `needs_review` pode ser mais impor
 
 O formato completo dos campos está em [CONTRACT_FORMAT.md](../architecture/CONTRACT_FORMAT.md). A proposta v3 está em [CONTRACT_V3_PROPOSAL.md](../architecture/CONTRACT_V3_PROPOSAL.md).
 
+## Check-up rápido
+
+`checkup <pasta>` procura ciclos entre arquivos com analisador disponível. Um ciclo aparece como `checkup.cycle` com severidade `needs_review`, arquivo, linha e a declaração observada; é um sinal para você revisar, não uma violação. A seção `checkup` do relatório separa três situações: “não encontrou”, “precisa de revisão” e “não conseguiu verificar”. A verificação usa somente importações estáticas resolvidas para arquivos incluídos, portanto não cobre carregamento dinâmico, código gerado, linguagens sem analisador nem pacotes externos.
+
+O check-up não lê nem grava `auditor.toml` e nunca altera o código. Na desktop, o resultado aparece em **Verificações do check-up**; na extensão, as verificações aparecem no canal de saída sem virar diagnósticos.
+
 ## Descoberta e Architecture Builder
 
 Na descoberta:
@@ -118,7 +126,7 @@ A desktop mostra abas de resultados, mapa de módulos, contrato somente leitura 
 
 No histórico da desktop, cada execução registrada mostra a mudança nas contagens em relação à anterior. Isso não substitui `history compare`: a desktop compara números já gravados, enquanto a CLI compara a identidade estável de cada achado.
 
-A extensão oferece **Auditar ou descobrir projeto** pela paleta ou pelo menu de contexto, inclusive sem contrato. Em conformidade, os achados viram diagnósticos no painel **Problems**, preservando regra, severidade, arquivo e linha. Em descoberta, ela limpa diagnósticos antigos e mostra as observações no canal `Vibe Coding Auditor`. Nenhuma regra é reavaliada na extensão.
+A extensão oferece **Auditar ou descobrir projeto** e **Check-up rápido (sem contrato)** pela paleta ou pelo menu de contexto. Em conformidade, os achados viram diagnósticos no painel **Problems**, preservando regra, severidade, arquivo e linha. Em descoberta e em check-up, ela limpa diagnósticos antigos e mostra observações ou verificações no canal `Vibe Coding Auditor`. Nenhuma regra é reavaliada na extensão.
 
 Se a CLI não for encontrada, configure `vibeCodingAuditor.cliPath`. Veja [Solução de problemas](TROUBLESHOOTING.md).
 
@@ -126,8 +134,8 @@ Se a CLI não for encontrada, configure `vibeCodingAuditor.cliPath`. Veja [Solu�
 
 | Código | Significado |
 |---|---|
-| `0` | Operação concluída sem achados de conformidade, inclusive descoberta com observações. |
+| `0` | Operação concluída sem achados de conformidade, inclusive descoberta com observações e check-up com itens de revisão. |
 | `1` | Pelo menos um achado de conformidade. Não é falha operacional. |
 | `2` | Falha operacional, contrato inválido ou argumento inválido. |
 
-Ausência de `auditor.toml` não produz código `2` em `scan`, `analyze`, `audit` ou `history record`.
+Ausência de `auditor.toml` não produz código `2` em `scan`, `analyze`, `audit`, `checkup` ou `history record`.

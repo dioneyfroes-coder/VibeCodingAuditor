@@ -41,6 +41,17 @@ enum Commands {
         #[arg(long)]
         output: Option<PathBuf>,
     },
+    /// Executa verificações rápidas sem usar `auditor.toml`.
+    Checkup {
+        /// Diretório raiz do projeto a ser verificado.
+        root: PathBuf,
+        /// Formato do relatório.
+        #[arg(long, value_enum, default_value = "text")]
+        format: OutputFormat,
+        /// Arquivo onde gravar o relatório; sem este argumento, imprime no terminal.
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
     /// Aplica as regras e gera um relatório de auditoria.
     Audit {
         /// Diretório raiz do projeto a ser auditado.
@@ -73,6 +84,9 @@ enum HistoryCommands {
     Record {
         /// Diretório raiz do projeto a ser auditado.
         root: PathBuf,
+        /// Executa o check-up rápido em vez de escolher o modo pelo contrato.
+        #[arg(long)]
+        checkup: bool,
     },
     /// Lista execuções gravadas, da mais recente para a mais antiga.
     List {
@@ -150,6 +164,11 @@ fn dispatch_command(args: Args) -> Result<u8, Box<dyn std::error::Error>> {
             format,
             output,
         }) => discover_command(&root, format, output.as_deref()),
+        Some(Commands::Checkup {
+            root,
+            format,
+            output,
+        }) => checkup_command(&root, format, output.as_deref()),
         Some(Commands::Audit {
             root,
             format,
@@ -392,6 +411,20 @@ fn discover_command(
     Ok(0)
 }
 
+/// Executa o check-up rápido e renderiza o relatório no destino escolhido.
+///
+/// Achados de check-up são revisões, não violações: por isso o código de saída
+/// permanece `0` mesmo quando há itens para examinar.
+fn checkup_command(
+    root: &Path,
+    format: OutputFormat,
+    output: Option<&Path>,
+) -> Result<u8, Box<dyn std::error::Error>> {
+    let report = auditor_core::audit::checkup_project(root)?;
+    write_report(report.render(format.into())?, output)?;
+    Ok(0)
+}
+
 /// Executa a auditoria, renderiza o relatório e o envia ao destino escolhido.
 fn audit_command(
     root: &Path,
@@ -455,7 +488,23 @@ fn history_command(
     use auditor_core::history::{self, History};
 
     match action {
-        HistoryCommands::Record { root } => {
+        HistoryCommands::Record { root, checkup } => {
+            if checkup {
+                let report = auditor_core::audit::checkup_project(&root)?;
+                let mode = report.mode;
+                let contract = report.contract.clone();
+                let mut store = History::open(database)?;
+                let id = store.record(&root, &report)?;
+                println!("Execução #{id} gravada em {}", store.path().display());
+                println!(
+                    "{}",
+                    auditor_core::audit::execution_mode_label(mode, &contract)
+                );
+                let detail = store.get(id)?;
+                println!("{}", history::render_run_detail(&detail));
+                return Ok(0);
+            }
+
             let run = auditor_core::audit::project_run(&root)?;
             let mode = run.mode();
             let contract = run.contract().clone();
@@ -674,7 +723,7 @@ mod tests {
             Some(Commands::History { database, action }) => {
                 assert_eq!(database.as_path(), Path::new("historico.db"));
                 assert!(
-                    matches!(action, HistoryCommands::Record { root } if root.as_path() == Path::new("projeto"))
+                    matches!(action, HistoryCommands::Record { root, checkup: false } if root.as_path() == Path::new("projeto"))
                 );
             }
             _ => panic!("history command must be selected"),
@@ -744,6 +793,7 @@ mod tests {
             external_packages: Vec::new(),
             mode: ExecutionMode::Compliance,
             contract: ContractStatus::Present { schema_version: 1 },
+            checkup: None,
         }
     }
 

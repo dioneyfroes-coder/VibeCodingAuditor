@@ -26,6 +26,10 @@
         "title": "Vibe Coding Auditor: Auditar ou descobrir projeto"
       },
       {
+        "command": "vibeCodingAuditor.checkup",
+        "title": "Vibe Coding Auditor: Check-up rápido (sem contrato)"
+      },
+      {
         "command": "vibeCodingAuditor.openFinding",
         "title": "Vibe Coding Auditor: Abrir achado..."
       },
@@ -38,6 +42,11 @@
       "explorer/context": [
         {
           "command": "vibeCodingAuditor.audit",
+          "when": "explorerResourceIsFolder",
+          "group": "navigation"
+        },
+        {
+          "command": "vibeCodingAuditor.checkup",
           "when": "explorerResourceIsFolder",
           "group": "navigation"
         }

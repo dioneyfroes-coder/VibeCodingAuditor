@@ -8,6 +8,28 @@ import type { SkipReasonSummary } from './skipSummary.js';
 
 export type Severity = 'error' | 'warning' | 'info' | 'needs_review';
 export type DependencyKind = 'allowed' | 'forbidden' | 'unresolved';
+export type ExecutionModeName = 'checkup' | 'discovery' | 'compliance';
+export type CheckupStatus = 'no_findings' | 'needs_review' | 'not_verified';
+
+/// Resultado de uma verificação já classificada pelo núcleo no check-up.
+export interface CheckupCheck {
+  id: string;
+  label: string;
+  status: CheckupStatus;
+  detail: string;
+  finding_count: number;
+}
+
+/// Seção aditiva presente somente em relatórios do check-up.
+export interface CheckupSection {
+  checks: CheckupCheck[];
+  limitations: string[];
+}
+
+/// Estado do contrato serializado pelo núcleo.
+export type ContractStatus =
+  | { status: 'missing' }
+  | { status: 'present'; schema_version: number };
 
 export interface Finding {
   id: string;
@@ -60,6 +82,9 @@ export interface AuditReport {
   findings: Finding[];
   limitations: string[];
   coverage: AnalysisCoverage;
+  mode?: ExecutionModeName;
+  contract?: ContractStatus;
+  checkup?: CheckupSection;
 }
 
 export interface DependencyEdge {
@@ -85,7 +110,7 @@ export interface RunSummary {
   project_name: string;
   project_root: string;
   summary: ReportSummary;
-  execution_mode: 'discovery' | 'compliance';
+  execution_mode: ExecutionModeName;
   contract_identity: string | null;
 }
 

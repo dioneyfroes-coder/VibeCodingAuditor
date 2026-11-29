@@ -264,6 +264,20 @@ export default function App() {
       reveal('resultado');
     });
 
+  const runCheckup = () =>
+    execute('audit', async () => {
+      const result = await invoke<AuditReport>('checkup_project', { path: projectPath });
+      setReport(result);
+      setDiscoveryReport(null);
+      setAnalysis(null);
+      setSeverityFilter(INITIAL_VIEW.severityFilter);
+      setRuleFilter(INITIAL_VIEW.ruleFilter);
+      setShowAllFindings(INITIAL_VIEW.showAllFindings);
+      setActivePanel('report');
+      pushStatus(auditStatus(reportSummaryPhrase(result.summary)));
+      reveal('resultado');
+    });
+
   const showGraph = () =>
     execute('graph', async () => {
       const result = await invoke<Analysis>('analyze_project', { path: projectPath });
@@ -286,9 +300,16 @@ export default function App() {
     execute('record', async () => {
       const mode = await invoke<ProjectRunStatus>('load_project', { path: projectPath });
       setDetected(mode);
+      const checkup = report?.mode === 'checkup';
       await invoke<void>('register_project', { path: projectPath });
-      const id = await invoke<number>('history_record', { path: projectPath, database });
-      pushStatus(recordStatus(id, runModeLabel(mode)));
+      const id = await invoke<number>('history_record', {
+        path: projectPath,
+        database,
+        checkup,
+      });
+      pushStatus(
+        recordStatus(id, checkup ? 'check-up rápido (sem usar contrato)' : runModeLabel(mode)),
+      );
       await refreshHistory();
       setActivePanel('history');
       reveal('resultado');
@@ -329,6 +350,7 @@ export default function App() {
           onSelectFolder={selectProject}
           onDetect={detectProject}
           onOpenWizard={() => setWizardOpen(true)}
+          onCheckup={runCheckup}
           onAudit={runAudit}
           onGraph={showGraph}
           onContract={openContract}
@@ -408,7 +430,11 @@ export default function App() {
                   />
                   <p className="proximo-passo">
                     <strong>Próximo passo:</strong>{' '}
-                    {nextActionLine('compliance', report.findings.length > 0, gaps.length > 0)}
+                    {nextActionLine(
+                       report.mode ?? 'compliance',
+                       report.findings.length > 0,
+                       gaps.length > 0,
+                     )}
                   </p>
                 </>
               )}

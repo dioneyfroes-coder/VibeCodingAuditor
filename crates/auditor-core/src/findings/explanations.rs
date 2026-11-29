@@ -127,6 +127,19 @@ struct RuleExplanation {
 /// Catálogo completo das 12 regras atuais, ordenado por identificador.
 const EXPLANATIONS: &[RuleExplanation] = &[
     RuleExplanation {
+        rule_id: "checkup.cycle",
+        plain_title: "Alguns arquivos formam um ciclo de ligações",
+        observed: "Importações observadas entre arquivos formam um caminho que volta ao ponto de partida.",
+        meaning: "O check-up viu uma relação circular, mas não há contrato para dizer se ela é proibida.",
+        why_it_matters: "Mudar um desses arquivos pode propagar efeitos aos outros; o ciclo pode ser intencional.",
+        next_steps: &[
+            "Confira as ligações indicadas na evidência.",
+            "Se o ciclo for indesejado, ajuste o código; se for intencional, registre a decisão.",
+        ],
+        review_before_changing: "Não trate este item como violação: sem contrato aprovado não há regra declarada para comparar.",
+        scope: "Usa somente importações estáticas resolvidas para arquivos incluídos; código dinâmico e linguagens sem analisador podem não aparecer.",
+    },
+    RuleExplanation {
         rule_id: "code.duplicated",
         plain_title: "A mesma linha aparece em mais de um arquivo",
         observed: "Uma linha idêntica com pelo menos 40 caracteres foi vista em arquivos diferentes.",
@@ -286,6 +299,7 @@ const EXPLANATIONS: &[RuleExplanation] = &[
 
 /// Identificadores das regras com explicação catalogada nesta versão.
 pub const EXPLAINED_RULE_IDS: &[&str] = &[
+    "checkup.cycle",
     "code.duplicated",
     "dep.cycle",
     "dep.custom_not_allowed",
@@ -350,6 +364,7 @@ pub fn explain_findings(findings: &mut [super::Finding]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::checkup::RULE_CHECKUP_CYCLE;
     use crate::rules::{
         RULE_CODE_DUPLICATED, RULE_CUSTOM_NOT_ALLOWED, RULE_DEPENDENCY_CYCLE,
         RULE_DEPENDENCY_NOT_ALLOWED, RULE_DEPENDENCY_UNRESOLVED, RULE_DOMAIN_NOT_ALLOWED,
@@ -374,8 +389,8 @@ mod tests {
             RULE_MODULE_UNREFERENCED,
         ];
         assert_eq!(rules.len(), 12);
-        assert_eq!(EXPLAINED_RULE_IDS.len(), rules.len());
-        for rule in rules {
+        assert_eq!(EXPLAINED_RULE_IDS.len(), rules.len() + 1);
+        for rule in rules.iter().copied().chain([RULE_CHECKUP_CYCLE]) {
             assert!(
                 EXPLAINED_RULE_IDS.contains(&rule),
                 "regra sem catálogo: {rule}"

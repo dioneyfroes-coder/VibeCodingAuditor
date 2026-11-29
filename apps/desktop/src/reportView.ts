@@ -49,7 +49,7 @@ export interface CoverageView {
 export interface HistoryRunView {
   recorded_at: string;
   project_name: string;
-  execution_mode: 'discovery' | 'compliance';
+  execution_mode: 'checkup' | 'discovery' | 'compliance';
   contract_identity: string | null;
   summary: CountSummary;
 }
@@ -69,6 +69,7 @@ const RELATION_LABELS: Record<DependencyKind, string> = {
 
 /// Nomes amigáveis para regras conhecidas; identificadores desconhecidos seguem literais.
 const RULE_LABELS: Record<string, string> = {
+  'checkup.cycle': 'Ciclo entre arquivos observados',
   'dep.not_allowed': 'Dependência não permitida',
   'dep.layer_not_allowed': 'Dependência entre camadas não permitida',
   'dep.unresolved': 'Dependência não identificada',
@@ -159,12 +160,18 @@ export function coverageLabel(coverage: CoverageView): string {
 
 /// Linha do histórico com modo e contrato, sem inferir contrato ausente.
 export function historyRunLine(id: number, run: HistoryRunView): string {
-  const mode = run.execution_mode === 'discovery' ? 'descoberta' : 'conformidade';
-  const contract = run.execution_mode === 'discovery'
-    ? 'sem contrato'
-    : run.contract_identity === null
+  const mode = run.execution_mode === 'compliance'
+    ? 'conformidade'
+    : run.execution_mode === 'discovery'
+      ? 'descoberta'
+      : 'check-up rápido';
+  const contract = run.execution_mode === 'compliance'
+    ? run.contract_identity === null
       ? 'contrato não identificado'
-      : `contrato ${run.contract_identity}`;
+      : `contrato ${run.contract_identity}`
+    : run.execution_mode === 'discovery'
+      ? 'sem contrato'
+      : 'sem usar contrato';
   const findings = `${run.summary.findings} ${run.summary.findings === 1 ? 'problema' : 'problemas'}`;
   return `Execução #${id} — ${run.recorded_at} — ${run.project_name} — ${mode} — ${contract} — ${findings}`;
 }

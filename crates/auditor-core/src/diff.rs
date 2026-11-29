@@ -460,6 +460,7 @@ rename to src/new.rs\n";
             external_packages: Vec::new(),
             mode: ExecutionMode::Compliance,
             contract: ContractStatus::Present { schema_version: 1 },
+            checkup: None,
         };
         let changes = parse_unified_diff(PATCH).expect("patch must parse");
 
@@ -512,6 +513,7 @@ rename to src/new.rs\n";
             external_packages: Vec::new(),
             mode: ExecutionMode::Compliance,
             contract: ContractStatus::Present { schema_version: 1 },
+            checkup: None,
         };
         let changes =
             parse_unified_diff("--- a/src/old.rs\n+++ /dev/null\n@@ -1 +0,0 @@\n-conteudo\n")
@@ -560,6 +562,7 @@ rename to src/new.rs\n";
             external_packages: Vec::new(),
             mode: ExecutionMode::Compliance,
             contract: ContractStatus::Present { schema_version: 1 },
+            checkup: None,
         };
         let changes = parse_unified_diff(
             "--- a/crates/domain/src/lib.rs\n\

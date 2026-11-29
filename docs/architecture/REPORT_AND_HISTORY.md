@@ -10,7 +10,7 @@ Campos atuais do `AuditReport`:
 
 - `project`: nome do projeto.
 - `schema_version`: versão do **contrato** (`0` em descoberta; `1`, `2` ou `3` em conformidade).
-- `report_schema_version`: versão do **formato do relatório**; `2` na versão atual. Relatórios antigos sem este campo devem ser lidos como versão `1`.
+- `report_schema_version`: versão do **formato do relatório**; `2` em conformidade e descoberta, `3` somente em check-up. Relatórios antigos sem este campo devem ser lidos como versão `1`.
 - `summary`: contagens de arquivos, módulos, pacotes, arestas e achados por severidade.
 - `skip_summary`: motivos de exclusão com rótulo, contagem e exemplos limitados.
 - `findings`: lista de achados.
@@ -18,8 +18,9 @@ Campos atuais do `AuditReport`:
 - `limitations`: limitações da execução, incluindo exceções aplicadas.
 - `coverage`: cobertura estruturada de arquivos de código.
 - `external_packages`: relações com pacotes externos, separadas das arestas internas.
-- `mode`: `discovery` ou `compliance`, explícito em todos os resultados serializados.
-- `contract`: status real do contrato e versão do schema.
+- `mode`: `checkup`, `discovery` ou `compliance`, explícito em todos os resultados serializados.
+- `contract`: status real do contrato. No check-up, o status é sempre `missing`, o `schema_version` do relatório é `0` e o contrato não é lido nem usado, mesmo que exista um `auditor.toml`.
+- `checkup`: seção opcional, presente somente no modo `checkup`. Relatórios antigos e de conformidade/descoberta não têm o campo e continuam válidos.
 
 Cada achado contém `id`, `rule_id`, `severity`, `title`, `message`, `path`, `line_start`, `line_end`, `evidence`, `expected`, `suggestion`, `confidence` e `explanation`. `confidence` é sempre nulo nas regras determinísticas: o Auditor não inventa precisão numérica.
 
@@ -48,6 +49,20 @@ Sem contrato, `audit <raiz>` produz `mode: "discovery"`, `contract.status: "miss
 
 `analyze` mostra arestas **observadas**, sem rótulos de permitidas ou proibidas, além de candidatos a módulo, relações classificadas por evidência, ambiguidades e limitações. Candidatos têm `needs_confirmation: true`; nenhuma dependência observada é convertida em permissão sem decisão do usuário.
 
+## Check-up
+
+`checkup <raiz>` sempre produz `mode: "checkup"`, `report_schema_version = 3` e a seção aditiva `checkup`. Ele não lê `auditor.toml`; textos e Markdown começam com `Modo: check-up rápido (sem usar contrato)`. Havendo itens de revisão, o código de saída continua `0`, pois não há regra de contrato violada.
+
+A seção `checkup` distingue três resultados por verificação:
+
+| `status` | Rótulo | Sentido |
+|---|---|---|
+| `no_findings` | não encontrou | A verificação foi executada e não encontrou o sinal procurado. |
+| `needs_review` | precisa de revisão | Encontrou algo que exige decisão humana. Não é erro confirmado. |
+| `not_verified` | não conseguiu verificar | Não havia informação suficiente para executar a verificação. |
+
+Cada item de `checkup.checks` contém `id`, `label`, `status`, `detail` e `finding_count`; `checkup.limitations` registra fronteiras específicas da verificação. Em 8.4.1, a única verificação implementada é `checkup.cycle`, para arquivos com analisador disponível e arestas `Observed` cujo destino foi associado de forma inequívoca a arquivo incluído. O achado usa `Severity::NeedsReview`, um por componente, com até oito arestas em `evidence`. `dep.cycle` permanece uma regra de conformidade distinta, com contrato válido e severidade `warning`.
+
 ## Histórico SQLite
 
 Banco padrão da CLI: `data/auditor.db`, relativo ao diretório de execução. `--database <arquivo>` escolhe outro local. A desktop usa por padrão `%APPDATA%\com.vibecodingauditor.desktop\auditor.db`.
@@ -57,6 +72,7 @@ Comandos:
 | Comando | Finalidade |
 |---|---|
 | `history record <raiz>` | executa no modo determinado pelo núcleo e salva uma nova execução |
+| `history record <raiz> --checkup` | executa o check-up rápido e salva uma nova execução, sem ler contrato |
 | `history list` | lista da mais recente para a mais antiga |
 | `history list --project <nome> --limit <n>` | filtra por nome e limita a quantidade |
 | `history show <id>` | mostra execução com achados, limitações e cobertura |
@@ -68,7 +84,7 @@ Tabelas: `audit_runs`, `audit_findings`, `audit_limitations`, `audit_run_coverag
 
 Linhas legadas ficam com modo `compliance` e identidade desconhecida; nenhum contrato é inventado para elas. Achados gravados antes da v4 mantêm todas as colunas de explicação em `NULL` e voltam sem `explanation` em `history show`. Bancos com versão superior à suportada são rejeitados com mensagem explícita, sem downgrade ou exclusão automática. Se uma migração falhar, a versão anterior permanece registrada.
 
-Descoberta entra com `schema_version = 0`, modo `discovery`, zero achados e identidade ausente. `history compare` recusa modos diferentes, duas descobertas e conformidades com identidade diferente ou desconhecida. Exceções aplicadas ficam nas limitações e aparecem como `before_waivers` / `after_waivers` na comparação, para que um achado dispensado não pareça resolvido.
+Descoberta entra com `schema_version = 0`, modo `discovery`, zero achados e identidade ausente. Check-up entra com `schema_version = 0`, modo `checkup`, identidade ausente e os achados `needs_review` da verificação; a seção `checkup` não ganha coluna nova, e `history show` continua devolvendo os campos já gravados. `history compare` recusa modos diferentes, duas descobertas, dois check-ups e conformidades com identidade diferente ou desconhecida. Exceções aplicadas ficam nas limitações e aparecem como `before_waivers` / `after_waivers` na comparação, para que um achado dispensado não pareça resolvido.
 
 Não há comando de limpeza: o banco cresce com novas execuções e deve ser gerenciado pelo usuário.
 

@@ -22,6 +22,68 @@ use crate::resolution::ExternalPackageRelation;
 /// interfaces. A versão `2` acrescenta explicações orientadas a pessoas.
 pub const REPORT_SCHEMA_VERSION: u32 = 2;
 
+/// Versão usada somente por relatórios do check-up rápido.
+///
+/// A seção `checkup` é aditiva: relatórios de conformidade e descoberta
+/// continuam com a versão `2` e sem o campo.
+pub const CHECKUP_REPORT_SCHEMA_VERSION: u32 = 3;
+
+/// Resultado de uma verificação do check-up, sem transformar observação em erro.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CheckupStatus {
+    /// A verificação foi executada e não encontrou o sinal procurado.
+    NoFindings,
+    /// A verificação encontrou algo que exige decisão humana.
+    NeedsReview,
+    /// Não havia informação suficiente para executar a verificação.
+    NotVerified,
+}
+
+impl CheckupStatus {
+    /// Valor estável usado em JSON.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::NoFindings => "no_findings",
+            Self::NeedsReview => "needs_review",
+            Self::NotVerified => "not_verified",
+        }
+    }
+
+    /// Rótulo curto para texto, Markdown e interfaces.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::NoFindings => "não encontrou",
+            Self::NeedsReview => "precisa de revisão",
+            Self::NotVerified => "não conseguiu verificar",
+        }
+    }
+}
+
+/// Uma verificação independente de contrato executada no check-up.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CheckupCheck {
+    /// Identificador estável da verificação.
+    pub id: String,
+    /// Nome curto da verificação.
+    pub label: String,
+    /// Resultado da verificação, na linguagem do relatório.
+    pub status: CheckupStatus,
+    /// O que foi verificado e o que ficou fora do alcance.
+    pub detail: String,
+    /// Quantidade de achados produzidos por esta verificação.
+    pub finding_count: usize,
+}
+
+/// Seção aditiva presente somente em relatórios do check-up.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CheckupSection {
+    /// Verificações executadas, em ordem fixa de leitura.
+    pub checks: Vec<CheckupCheck>,
+    /// Fronteiras específicas das verificações do check-up.
+    pub limitations: Vec<String>,
+}
+
 /// Formato de saída de um relatório.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReportFormat {
@@ -211,8 +273,11 @@ pub struct AuditReport {
     pub external_packages: Vec<ExternalPackageRelation>,
     /// Modo explícito da execução, sempre `compliance` neste relatório.
     pub mode: ExecutionMode,
-    /// Estado do contrato, sempre `present` neste relatório.
+    /// Estado do contrato; em check-up, `missing` significa "não usado".
     pub contract: ContractStatus,
+    /// Verificações do check-up rápido, ausentes nos outros modos.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub checkup: Option<CheckupSection>,
 }
 
 impl AuditReport {
@@ -254,6 +319,57 @@ impl AuditReport {
             contract: ContractStatus::Present {
                 schema_version: contract.schema_version,
             },
+            checkup: None,
+        }
+    }
+
+    /// Monta um relatório de check-up sem contrato e sem regras de conformidade.
+    pub fn from_checkup_pipeline(
+        root: &std::path::Path,
+        inventory: &Inventory,
+        analysis: &Analysis,
+        findings: Vec<Finding>,
+        checkup: CheckupSection,
+    ) -> Self {
+        let (errors, warnings, infos, needs_review) = severity_counts(&findings);
+        let project = root
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("sem-contrato")
+            .to_owned();
+        let mut limitations = analysis.limitations.clone();
+        limitations.extend(checkup.limitations.iter().cloned());
+        limitations.sort();
+        limitations.dedup();
+
+        Self {
+            project,
+            schema_version: 0,
+            report_schema_version: CHECKUP_REPORT_SCHEMA_VERSION,
+            summary: ReportSummary {
+                files_included: inventory.files.len(),
+                files_skipped: inventory.skipped.len(),
+                modules: 0,
+                packages: analysis
+                    .workspace
+                    .as_ref()
+                    .map_or(0, |workspace| workspace.packages.len()),
+                edges: analysis.edges.len(),
+                findings: findings.len(),
+                errors,
+                warnings,
+                infos,
+                needs_review,
+            },
+            skip_summary: SkipReasonSummary::from_entries(&inventory.skipped),
+            findings,
+            exceptions_applied: Vec::new(),
+            limitations,
+            coverage: analysis.coverage.clone(),
+            external_packages: analysis.external_packages.clone(),
+            mode: ExecutionMode::Checkup,
+            contract: ContractStatus::Missing,
+            checkup: Some(checkup),
         }
     }
 
@@ -303,6 +419,7 @@ impl AuditReport {
             external_packages: self.external_packages.clone(),
             mode: self.mode,
             contract: self.contract.clone(),
+            checkup: self.checkup.clone(),
         }
     }
 
@@ -348,6 +465,25 @@ impl AuditReport {
             ),
             String::new(),
         ];
+
+        if let Some(checkup) = &self.checkup {
+            let mut checkup_lines = vec![String::new(), "Check-up rápido:".to_owned()];
+            for check in &checkup.checks {
+                checkup_lines.push(format!(
+                    "  - [{}] {}: {} — {} achado(s)",
+                    check.status.label(),
+                    check.label,
+                    check.detail,
+                    check.finding_count
+                ));
+            }
+            for limitation in &checkup.limitations {
+                checkup_lines.push(format!("  - limite: {limitation}"));
+            }
+            checkup_lines.push(String::new());
+            let insertion = lines.len() - 1;
+            lines.splice(insertion..insertion, checkup_lines);
+        }
 
         if self.skip_summary.total > 0 {
             let mut skip_lines = vec![skip_summary_headline(&self.skip_summary)];
@@ -471,6 +607,24 @@ impl AuditReport {
             String::new(),
             "## Achados".to_owned(),
         ];
+
+        if let Some(checkup) = &self.checkup {
+            let mut checkup_lines = vec![String::new(), "## Check-up rápido".to_owned()];
+            for check in &checkup.checks {
+                checkup_lines.push(format!(
+                    "- **{}:** {} — {} — {} achado(s)",
+                    markdown_text(check.status.label()),
+                    markdown_text(&check.label),
+                    markdown_text(&check.detail),
+                    check.finding_count
+                ));
+            }
+            for limitation in &checkup.limitations {
+                checkup_lines.push(format!("- **Limite:** {}", markdown_text(limitation)));
+            }
+            let insertion = lines.len() - 2;
+            lines.splice(insertion..insertion, checkup_lines);
+        }
 
         if self.skip_summary.total > 0 {
             let mut skip_lines = vec![format!("- {}", skip_summary_headline(&self.skip_summary))];
@@ -1284,6 +1438,7 @@ mod tests {
             external_packages: Vec::new(),
             mode: ExecutionMode::Compliance,
             contract: ContractStatus::Present { schema_version: 1 },
+            checkup: None,
         }
     }
 

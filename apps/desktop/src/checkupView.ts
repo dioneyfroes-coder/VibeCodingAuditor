@@ -3,7 +3,7 @@
 /// Todas as classificações vêm do núcleo. Aqui apenas agrupamos, rotulamos e
 /// ordenamos para leitura; não há pontuação, prioridade de negócio nem regra nova.
 
-import type { AnalysisCoverage, Finding } from './model.js';
+import type { AnalysisCoverage, CheckupStatus, Finding } from './model.js';
 import {
   ruleLabel,
   type CountSummary,
@@ -19,6 +19,13 @@ export const FINDING_GROUP_LABELS: Record<FindingGroup, string> = {
   attention: 'Precisa de atenção',
   review: 'Não conseguimos verificar',
   info: 'Informações',
+};
+
+/// Tradução dos status emitidos pelo núcleo, sem reavaliar a verificação.
+export const CHECKUP_STATUS_LABELS: Record<CheckupStatus, string> = {
+  no_findings: 'não encontrou',
+  needs_review: 'precisa de revisão',
+  not_verified: 'não conseguiu verificar',
 };
 
 const GROUP_ORDER: FindingGroup[] = ['found', 'attention', 'review', 'info'];
@@ -173,7 +180,17 @@ export function coverageGapLines(coverage: AnalysisCoverage, limitations: string
 }
 
 /// Próxima ação textual, escolhida apenas pelo modo e pelos dados presentes.
-export function nextActionLine(mode: 'discovery' | 'compliance', hasFindings: boolean, hasGaps: boolean): string {
+export function nextActionLine(
+  mode: 'checkup' | 'discovery' | 'compliance',
+  hasFindings: boolean,
+  hasGaps: boolean,
+): string {
+  if (mode === 'checkup') {
+    const base = hasFindings
+      ? 'Abra um item, leia o que ele significa e decida se o ciclo precisa mudar.'
+      : 'Nenhum ciclo foi encontrado nas relações analisadas; isto não prova que o projeto não tem outros problemas.';
+    return hasGaps ? `${base} Verifique também o que não pôde ser analisado.` : base;
+  }
   const base = mode === 'discovery'
     ? 'Faça o check-up sem contrato; depois decida se quer definir a arquitetura.'
     : hasFindings

@@ -19,7 +19,7 @@ A ferramenta **não**:
 
 | Tipo | Quando acontece | O que produz | O que **não** produz |
 |---|---|---|---|
-| **Check-up rápido** | Fluxo novo da Etapa 8, sem exigir `auditor.toml` | Respostas sobre estrutura observável, problemas comprováveis, sinais para revisão e lacunas de verificação | Violação de arquitetura, aprovação de contrato, conclusão sobre código não analisado |
+| **Check-up rápido** | `checkup <pasta>` ou o botão **Check-up rápido**, sem exigir nem usar `auditor.toml` | Respostas sobre estrutura observável, problemas comprováveis, sinais para revisão e lacunas de verificação | Violação de arquitetura, aprovação de contrato, conclusão sobre código não analisado |
 | **Descoberta** | `audit`/`discover` sem contrato válido, ou `discover` explícito | Inventário, observações, candidatos a módulo, manifests, relações observadas e limitações | `findings` de conformidade; nenhuma observação vira violação |
 | **Conformidade arquitetural** | `auditor.toml` válido e aprovado pelo usuário | Achados das 12 regras com `rule_id`, severidade e evidência | Aprovação automática da arquitetura encontrada; mudança no contrato |
 
@@ -54,13 +54,14 @@ Ordem de precedência no v3: módulo → camada → domínio → regra personali
 - Leitura de `Cargo.toml`, `package.json`, `pyproject.toml` e `go.mod`, separando dependências declaradas, built-ins e pacotes não confirmados.
 - Integrações explícitas reconhecidas em um subconjunto estreito (`invoke(...)` Tauri, comandos registrados e chamada literal da extensão à CLI); o resto vira revisão ou limitação.
 
-Na 8.4.0 a lista final foi fixada: `checkup.cycle`, `checkup.duplicated_block` e `checkup.concentration` serão achados de revisão independentes de contrato; ausência de testes, lint ou formatação aparecerá apenas como lacuna de verificação; dependência declarada sem uso não será implementada por falta de resolução confiável. Os limites e a ordem estão em [CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md). A implementação está prevista para 8.4.1 e 8.4.2; até lá, descoberta continua sem achados classificados.
+- `checkup.cycle` está implementado: ciclo entre pelo menos dois arquivos com analisador, arestas observadas e resolvidas para arquivos incluídos, um achado `needs_review` por componente e até oito arestas como evidência. Relações externas, ambíguas ou não resolvidas não entram no grafo.
+- Na 8.4.0 a lista final foi fixada: `checkup.duplicated_block` e `checkup.concentration` ainda serão implementados na 8.4.2; ausência de testes, lint ou formatação aparecerá apenas como lacuna de verificação; dependência declarada sem uso não será implementada por falta de resolução confiável. Os limites e a ordem estão em [CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md). A descoberta continua sem achados classificados; o check-up é um comando separado.
 
 ## O que ainda não consegue verificar
 
 - Código Go, Java, C#, C++ e Ruby: manifests e inventário são lidos, mas o código não tem analisador; a cobertura parcial é explícita.
 - Correção lógica, comportamento em execução, segurança, vulnerabilidades e versões desatualizadas (sem consulta externa).
-- Comportamento dinâmico: imports construídos em tempo de execução, macros complexas, código gerado, `tsconfig` externo e workspaces npm resolvidos por registry.
+- Comportamento dinâmico: imports construídos em tempo de execução, macros complexas, código gerado, `tsconfig` externo e workspaces npm resolvidos por registry. O `checkup.cycle` também não vê essas relações nem ciclos que passam por pacotes externos.
 - Semântica de duplicação: apenas repetição exata de linha longa.
 - Presença ou ausência de testes não é prova de qualidade; por decisão da 8.4.0, essa verificação nunca vira achado e aparece somente como lacuna de verificação.
 - A ferramenta não executa testes do projeto analisado nem altera `auditor.toml`. A gravação pelo Architecture Builder exige diff e confirmação separada.

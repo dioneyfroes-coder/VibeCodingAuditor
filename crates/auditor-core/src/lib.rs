@@ -8,6 +8,7 @@
 pub mod analysis;
 pub mod audit;
 pub mod builder;
+pub mod checkup;
 pub mod contract;
 pub mod diff;
 pub mod discovery;

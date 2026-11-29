@@ -23,9 +23,13 @@ As 12 regras exigem `auditor.toml` válido. Os identificadores são estáveis e 
 
 Precedência no contrato v3: módulo → camada → domínio → regra personalizada. A primeira negação encerra a avaliação da aresta. Exceções suprimem apenas o achado exato e continuam visíveis em `exceptions_applied` e nas limitações.
 
+## Check-up rápido
+
+`checkup <pasta>` verifica ciclos entre arquivos com analisador disponível, mesmo quando existe `auditor.toml`: o contrato não é usado. O achado `checkup.cycle` tem severidade `needs_review`, um por componente, com arquivo, linha e declaração de até oito arestas. Relações externas, ambíguas ou não resolvidas não entram no grafo; carregamento dinâmico e código gerado também ficam fora. O relatório diz quando não encontrou ciclos e quando não conseguiu verificar, sem transformar sinal em violação.
+
 ## Sem contrato
 
-Sem `auditor.toml`, o Auditor executa descoberta:
+Sem `auditor.toml`, `audit <pasta>` executa descoberta:
 
 - inventário somente leitura, com motivos de exclusão e contagens de cobertura;
 - relações observadas em Rust, TypeScript/JavaScript e Python, com arquivo e linha;

@@ -91,6 +91,8 @@ export interface ObservedDependency {
   source: string;
   target: string;
   resolution: string;
+  /// Arquivo do inventário quando o núcleo resolveu a relação sem ambiguidade.
+  resolved_path?: string | null;
   detail: string;
   line: number | null;
   evidence: string | null;
@@ -835,6 +837,9 @@ export function decideObservedDependency(
 
 /// Rótulo curto do modo devolvido pelo núcleo, sem o prefixo de status.
 export function runModeLabel(run: ProjectRunStatus): string {
+  if (run.mode === 'checkup') {
+    return 'check-up rápido (sem usar contrato)';
+  }
   if (run.contract.status === 'present') {
     return `conformidade (contrato v${run.contract.schema_version ?? '?'})`;
   }

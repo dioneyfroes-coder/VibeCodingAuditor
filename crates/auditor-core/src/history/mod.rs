@@ -471,7 +471,7 @@ impl History {
         &self.path
     }
 
-    /// Grava um relatório de conformidade com a hora atual.
+    /// Grava um relatório com modo explícito e a hora atual.
     pub fn record(&mut self, root: &Path, report: &AuditReport) -> Result<i64, HistoryError> {
         self.record_at(root, report, now_unix()?)
     }
@@ -563,6 +563,11 @@ impl History {
         if before.execution_mode == ExecutionMode::Discovery {
             return Err(refuse(
                 "descoberta não produz achados de conformidade para comparar".to_owned(),
+            ));
+        }
+        if before.execution_mode == ExecutionMode::Checkup {
+            return Err(refuse(
+                "check-up rápido ainda não tem comparação suportada".to_owned(),
             ));
         }
         match (&before.contract_identity, &after.contract_identity) {
@@ -1259,10 +1264,10 @@ pub fn render_comparison(comparison: &ExecutionComparison) -> String {
     lines.join("\n")
 }
 
-/// Resume as contagens de um relatório em uma frase determinística.
 /// Rótulo estável do modo na saída do histórico.
 fn mode_phrase(mode: ExecutionMode) -> &'static str {
     match mode {
+        ExecutionMode::Checkup => "check-up rápido (sem usar contrato)",
         ExecutionMode::Discovery => "descoberta (sem contrato)",
         ExecutionMode::Compliance => "conformidade",
     }
@@ -1271,6 +1276,7 @@ fn mode_phrase(mode: ExecutionMode) -> &'static str {
 /// Identidade exibida sem transformar ausência em contrato válido.
 fn contract_phrase(mode: ExecutionMode, identity: Option<&str>) -> String {
     match (mode, identity) {
+        (ExecutionMode::Checkup, _) => "sem usar contrato".to_owned(),
         (ExecutionMode::Discovery, _) => "sem contrato".to_owned(),
         (ExecutionMode::Compliance, Some(identity)) => format!("identidade {identity}"),
         (ExecutionMode::Compliance, None) => "identidade desconhecida".to_owned(),

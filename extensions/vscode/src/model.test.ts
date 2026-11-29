@@ -3,12 +3,14 @@ import test from 'node:test';
 
 import {
   AuditReport,
+  CheckupRun,
   ComplianceRun,
   DiagnosticSeverityName,
   DiscoveryRun,
   Finding,
   Severity,
   buildDiagnostics,
+  checkupMessages,
   diagnosticMessage,
   diagnosticRange,
   discoveryMessages,
@@ -148,7 +150,47 @@ function discoveryRun(): DiscoveryRun {
   };
 }
 
-test('JSON da CLI distingue conformidade de descoberta sem reavaliar regras', () => {
+/// Execução de check-up com uma verificação classificada pelo núcleo.
+function checkupRun(): CheckupRun {
+  return {
+    ...reportWith('needs_review'),
+    summary: {
+      files_included: 2,
+      files_skipped: 1,
+      modules: 0,
+      packages: 0,
+      edges: 2,
+      findings: 1,
+      errors: 0,
+      warnings: 0,
+      infos: 0,
+      needs_review: 1,
+    },
+    findings: [
+      finding({
+        id: 'checkup.cycle:src/a.ts->src/b.ts',
+        rule_id: 'checkup.cycle',
+        title: 'Ciclo entre arquivos observados: src/a.ts, src/b.ts',
+      }),
+    ],
+    mode: 'checkup',
+    contract: { status: 'missing' },
+    checkup: {
+      checks: [
+        {
+          id: 'checkup.cycle',
+          label: 'Ciclos entre arquivos observados',
+          status: 'needs_review',
+          detail: '1 ciclo encontrado nas relações analisadas.',
+          finding_count: 1,
+        },
+      ],
+      limitations: ['somente importações estáticas resolvidas'],
+    },
+  };
+}
+
+test('JSON da CLI distingue conformidade, descoberta e check-up sem reavaliar regras', () => {
   const compliance = parseCliRun(complianceRun());
   assert.equal(compliance.mode, 'compliance');
   assert.equal(hasViolationDiagnostics(compliance), true);
@@ -157,6 +199,10 @@ test('JSON da CLI distingue conformidade de descoberta sem reavaliar regras', ()
   const discovery = parseCliRun(discoveryRun());
   assert.equal(discovery.mode, 'discovery');
   assert.equal(hasViolationDiagnostics(discovery), false);
+
+  const checkup = parseCliRun(checkupRun());
+  assert.equal(checkup.mode, 'checkup');
+  assert.equal(hasViolationDiagnostics(checkup), false);
 });
 
 test('JSON legado sem modo continua sendo tratado como conformidade', () => {
@@ -171,6 +217,26 @@ test('modo desconhecido e descoberta malformada são recusados explicitamente', 
     () => parseCliRun({ mode: 'discovery', contract: { status: 'missing' } }),
     /candidatos/,
   );
+  assert.throws(
+    () => parseCliRun({ mode: 'checkup', findings: [], summary: {} }),
+    /check-up/,
+  );
+});
+
+test('check-up mostra verificações e limitações como informação, nunca como violação', () => {
+  const run = parseCliRun(checkupRun());
+  if (run.mode !== 'checkup') {
+    assert.fail('a CLI devolveu um modo diferente de check-up');
+  }
+  const messages = checkupMessages(run);
+  assert.ok(messages.some((message) => message.includes('Check-up rápido')));
+  assert.ok(
+    messages.some(
+      (message) => message.includes('Ciclos entre arquivos observados') && message.includes('needs_review'),
+    ),
+  );
+  assert.ok(messages.some((message) => message.includes('somente importações estáticas')));
+  assert.ok(!messages.some((message) => message.includes('dep.not_allowed')));
 });
 
 test('descoberta mostra observações e orientação, nunca diagnósticos de violação', () => {
@@ -186,8 +252,10 @@ test('descoberta mostra observações e orientação, nunca diagnósticos de vio
 test('resumo e rótulo do modo vêm dos dados da CLI', () => {
   assert.match(runSummaryMessage(complianceRun()), /1 achado/);
   assert.match(runSummaryMessage(discoveryRun()), /2 relações observadas/);
+  assert.match(runSummaryMessage(checkupRun()), /1 item a revisar · sem usar contrato/);
   assert.equal(modeLabel(complianceRun()), 'conformidade (contrato v1)');
   assert.equal(modeLabel(discoveryRun()), 'descoberta (sem contrato)');
+  assert.equal(modeLabel(checkupRun()), 'check-up rápido (sem usar contrato)');
 });
 
 test('exceções aplicadas aparecem no resumo e nas mensagens sem ocultar achados', () => {

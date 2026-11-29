@@ -1,9 +1,10 @@
 /// Primeira tela de resultado: explicação antes de números internos.
 ///
-/// Os Agrupamentos vêm de `checkupView`, que apenas organiza o que o núcleo
+/// Os agrupamentos vêm de `checkupView`, que apenas organiza o que o núcleo
 /// classificou. Nenhuma regra é avaliada neste componente.
 
 import {
+  CHECKUP_STATUS_LABELS,
   FINDING_GROUP_LABELS,
   checkupHighlights,
   checkupStartItems,
@@ -95,14 +96,30 @@ export default function CheckupPanel({
   const gaps = coverageGapLines(report.coverage, report.limitations);
   const severitiesLabel = severities.length === 1 ? 'severidade' : 'severidades';
   const rulesLabel = rules.length === 1 ? 'tipo' : 'tipos';
+  const modeDescription = report.mode === 'checkup'
+    ? 'Check-up rápido: verificações observáveis, sem usar um contrato aprovado. O projeto não foi alterado.'
+    : 'Análise com as regras do contrato aprovado. O projeto não foi alterado.';
 
   return (
     <div id="painel-relatorio">
       <h2>Resultado: {report.project}</h2>
-      <p className="detail">
-        Análise com as regras do contrato aprovado. O projeto não foi alterado.
-      </p>
+      <p className="detail">{modeDescription}</p>
       <p className="summary">{reportSummaryPhrase(report.summary)}</p>
+
+      {report.checkup && (
+        <details className="detalhe-bloco">
+          <summary>Verificações do check-up</summary>
+          <ul className="detail">
+            {report.checkup.checks.map((check) => (
+              <li key={check.id}>
+                <strong>{check.label}</strong> — {CHECKUP_STATUS_LABELS[check.status]} —{' '}
+                {check.finding_count} {check.finding_count === 1 ? 'achado' : 'achados'}
+                <p className="detail">{check.detail}</p>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       <ul className="checkup-indicadores">
         {checkupHighlights(report.summary, report.coverage, report.limitations).map((item) => (

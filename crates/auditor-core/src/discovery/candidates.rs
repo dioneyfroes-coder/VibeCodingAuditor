@@ -89,6 +89,12 @@ pub struct ObservedDependency {
     pub target: String,
     /// Classificação baseada em evidência, não em contrato.
     pub resolution: ObservedResolution,
+    /// Arquivo do inventário quando a relação foi resolvida de forma inequívoca.
+    ///
+    /// Ausente em destinos externos, ambíguos ou associados apenas a um
+    /// candidato de módulo: nesses casos não há arquivo para ligar ao grafo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_path: Option<String>,
     /// Explicação curta da classificação.
     pub detail: String,
     /// Linha da declaração, quando localizada.
@@ -386,7 +392,7 @@ fn classify_observations(
             .external_packages
             .iter()
             .find(|relation| relation.path == edge.path && relation.specifier == edge.to);
-        let (resolution, detail, options) = if declared
+        let (resolution, detail, options, resolved_path) = if declared
             .iter()
             .any(|name| names_match(name, root) || names_match(name, &edge.to))
         {
@@ -394,6 +400,7 @@ fn classify_observations(
                 ObservedResolution::External,
                 "declarada em manifesto Cargo; não é módulo interno".to_owned(),
                 Vec::new(),
+                None,
             )
         } else if edge.to.starts_with('.') {
             let matches = resolve_relative_target(&edge.path, &edge.to, files);
@@ -402,16 +409,19 @@ fn classify_observations(
                     ObservedResolution::Unresolved,
                     "caminho relativo não resolvido no inventário".to_owned(),
                     Vec::new(),
+                    None,
                 ),
                 1 => (
                     ObservedResolution::Resolved,
                     format!("resolvido para {}", matches[0]),
                     Vec::new(),
+                    Some(matches[0].to_owned()),
                 ),
                 _ => (
                     ObservedResolution::Ambiguous,
                     "mais de um arquivo corresponde ao caminho relativo".to_owned(),
                     matches,
+                    None,
                 ),
             }
         } else {
@@ -420,14 +430,16 @@ fn classify_observations(
                     ObservedResolution::Resolved,
                     format!("alias `{}` resolvido para {}", edge.to, path),
                     Vec::new(),
+                    Some(path),
                 ),
                 AliasResolution::Ambiguous(options) => (
                     ObservedResolution::Ambiguous,
                     format!("alias `{}` com destinos ambíguos", edge.to),
                     options,
+                    None,
                 ),
                 AliasResolution::Unresolved(detail) => {
-                    (ObservedResolution::Unresolved, detail, Vec::new())
+                    (ObservedResolution::Unresolved, detail, Vec::new(), None)
                 }
                 AliasResolution::NoMatch => {
                     let python_files = if Path::new(&edge.path)
@@ -445,12 +457,14 @@ fn classify_observations(
                             ObservedResolution::Resolved,
                             format!("módulo Python resolvido para {}", python_files[0]),
                             Vec::new(),
+                            Some(python_files[0].to_owned()),
                         )
                     } else if python_files.len() > 1 {
                         (
                             ObservedResolution::Ambiguous,
                             "mais de um arquivo Python corresponde ao módulo".to_owned(),
                             python_files,
+                            None,
                         )
                     } else {
                         let matches: Vec<&CandidateModule> = candidates
@@ -480,7 +494,7 @@ fn classify_observations(
                                         "local de workspace; origem: {origin}; não é módulo interno"
                                     ),
                                 };
-                                (ObservedResolution::External, detail, Vec::new())
+                                (ObservedResolution::External, detail, Vec::new(), None)
                             }
                             1 => (
                                 ObservedResolution::Resolved,
@@ -489,6 +503,7 @@ fn classify_observations(
                                     matches[0].name, matches[0].path
                                 ),
                                 Vec::new(),
+                                None,
                             ),
                             _ => (
                                 ObservedResolution::Ambiguous,
@@ -499,6 +514,7 @@ fn classify_observations(
                                         format!("{} ({})", candidate.name, candidate.path)
                                     })
                                     .collect(),
+                                None,
                             ),
                         }
                     }
@@ -517,6 +533,7 @@ fn classify_observations(
             source: edge.path.clone(),
             target: edge.to.clone(),
             resolution,
+            resolved_path,
             detail,
             line: edge.line,
             evidence: edge.evidence.clone(),

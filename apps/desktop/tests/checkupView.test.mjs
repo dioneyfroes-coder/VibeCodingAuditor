@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  CHECKUP_STATUS_LABELS,
   checkupHighlights,
   checkupStartItems,
   coverageGapLines,
@@ -137,9 +138,19 @@ test('lacunas de cobertura e próxima ação não inventam conclusões', () => {
     'sem analisador para go',
   ]);
   assert.match(nextActionLine('discovery', false, true), /check-up sem contrato/);
+  assert.match(nextActionLine('checkup', true, false), /decida se o ciclo precisa mudar/);
+  assert.match(nextActionLine('checkup', false, false), /Nenhum ciclo foi encontrado/);
   assert.match(nextActionLine('compliance', true, false), /Abra um item/);
   assert.match(nextActionLine('compliance', false, false), /Não há achados/);
   assert.match(nextActionLine('compliance', true, true), /não pôde ser analisado/);
+});
+
+test('status do check-up traduz as três situações sem inventar conclusão', () => {
+  assert.deepEqual(CHECKUP_STATUS_LABELS, {
+    no_findings: 'não encontrou',
+    needs_review: 'precisa de revisão',
+    not_verified: 'não conseguiu verificar',
+  });
 });
 
 test('comparação histórica usa apenas contagens já registradas', () => {

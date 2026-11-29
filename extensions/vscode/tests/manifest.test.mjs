@@ -22,3 +22,17 @@ test('o comando de auditoria continua disponível na paleta', () => {
     ),
   );
 });
+
+test('o check-up rápido aparece na paleta e no menu de pasta', () => {
+  const commands = manifest.contributes.commands;
+  const checkup = commands.find((command) => command.command === 'vibeCodingAuditor.checkup');
+  assert.ok(checkup, 'o comando de check-up deve aparecer na paleta');
+  assert.match(checkup.title, /Check-up rápido/);
+
+  const entries = manifest.contributes.menus['explorer/context'];
+  assert.ok(
+    entries.some(
+      (entry) => entry.command === 'vibeCodingAuditor.checkup' && entry.when === 'explorerResourceIsFolder',
+    ),
+  );
+});

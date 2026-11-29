@@ -103,6 +103,13 @@ test('histórico mostra modo e contrato sem transformar ausência em aprovação
     contract_identity: null,
     summary: { findings: 0 },
   };
+  const checkup = {
+    recorded_at: '2026-11-29T10:00:00Z',
+    project_name: 'projeto',
+    execution_mode: 'checkup',
+    contract_identity: null,
+    summary: { findings: 1 },
+  };
   const legacy = { ...compliance, contract_identity: null };
 
   assert.equal(
@@ -114,12 +121,17 @@ test('histórico mostra modo e contrato sem transformar ausência em aprovação
     'Execução #2 — 2026-11-26T11:00:00Z — projeto — descoberta — sem contrato — 0 problemas',
   );
   assert.equal(
-    historyRunLine(3, legacy),
-    'Execução #3 — 2026-11-26T10:00:00Z — projeto — conformidade — contrato não identificado — 2 problemas',
+    historyRunLine(3, checkup),
+    'Execução #3 — 2026-11-29T10:00:00Z — projeto — check-up rápido — sem usar contrato — 1 problema',
+  );
+  assert.equal(
+    historyRunLine(4, legacy),
+    'Execução #4 — 2026-11-26T10:00:00Z — projeto — conformidade — contrato não identificado — 2 problemas',
   );
 });
 
 test('rótulos de regras conhecidas são legíveis e desconhecidas permanecem literais', () => {
+  assert.equal(ruleLabel('checkup.cycle'), 'Ciclo entre arquivos observados');
   assert.equal(ruleLabel('dep.not_allowed'), 'Dependência não permitida');
   assert.equal(ruleLabel('code.duplicated'), 'Código repetido');
   assert.equal(ruleLabel('regra.nova'), 'regra.nova');

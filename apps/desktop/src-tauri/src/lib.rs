@@ -83,6 +83,12 @@ fn audit_project(path: String) -> Result<AuditReport, String> {
     audit::audit_project(Path::new(&path)).map_err(|error| error.to_string())
 }
 
+/// Executa verificações rápidas sem usar o contrato eventualmente presente.
+#[tauri::command]
+fn checkup_project(path: String) -> Result<AuditReport, String> {
+    audit::checkup_project(Path::new(&path)).map_err(|error| error.to_string())
+}
+
 /// Produz o grafo de dependências com as classificações feitas pelo núcleo.
 #[tauri::command]
 fn analyze_project(path: String) -> Result<Analysis, String> {
@@ -198,12 +204,18 @@ fn history_list(
         .map_err(|error| error.to_string())
 }
 
-/// Registra a execução discriminada pelo núcleo, em qualquer dos dois modos.
+/// Registra a execução discriminada pelo núcleo, em qualquer modo suportado.
 #[tauri::command]
-fn history_record(path: String, database: String) -> Result<i64, String> {
+fn history_record(path: String, database: String, checkup: Option<bool>) -> Result<i64, String> {
     let root = Path::new(&path);
-    let run = audit::project_run(root).map_err(|error| error.to_string())?;
     let mut store = History::open(Path::new(&database)).map_err(|error| error.to_string())?;
+    if checkup.unwrap_or(false) {
+        let report = audit::checkup_project(root).map_err(|error| error.to_string())?;
+        return store
+            .record(root, &report)
+            .map_err(|error| error.to_string());
+    }
+    let run = audit::project_run(root).map_err(|error| error.to_string())?;
     store
         .record_run(root, &run)
         .map_err(|error| error.to_string())
@@ -247,6 +259,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             default_database,
             audit_project,
+            checkup_project,
             analyze_project,
             read_contract,
             load_project,
@@ -360,6 +373,25 @@ mod tests {
             finding.rule_id == "dep.layer_not_allowed"
                 && finding.id
                     == "dep.layer_not_allowed:application:infrastructure:src/application/rules.rs"
+        }));
+    }
+
+    #[test]
+    fn checkup_command_delegates_to_the_core_without_rules() {
+        let root = project_fixture("checkup_cycle");
+        let from_command =
+            checkup_project(root.to_string_lossy().into_owned()).expect("command must succeed");
+        let from_core = auditor_core::audit::checkup_project(&root).expect("core must succeed");
+
+        assert_eq!(from_command, from_core);
+        assert_eq!(
+            from_command.mode,
+            auditor_core::audit::ExecutionMode::Checkup
+        );
+        assert!(from_command.checkup.is_some());
+        assert!(from_command.findings.iter().any(|finding| {
+            finding.rule_id == "checkup.cycle"
+                && finding.severity == auditor_core::findings::Severity::NeedsReview
         }));
     }
 
@@ -517,7 +549,7 @@ mod tests {
         let database = project.0.join("historico.db");
         let database_text = database.to_string_lossy().into_owned();
 
-        let id = history_record(project.text(), database_text.clone())
+        let id = history_record(project.text(), database_text.clone(), None)
             .expect("discovery run must be recorded");
         let store = History::open(Path::new(&database_text)).expect("history must open");
         let detail = store.get(id).expect("recorded run must be readable");
@@ -529,6 +561,26 @@ mod tests {
         assert_eq!(detail.run.contract_identity, None);
         assert_eq!(detail.run.schema_version, 0);
         assert!(detail.findings.is_empty());
+    }
+
+    #[test]
+    fn history_record_command_accepts_an_explicit_checkup_run() {
+        let project = TempProject::new("checkup_cycle");
+        let database = project.0.join("checkup.db");
+        let database_text = database.to_string_lossy().into_owned();
+
+        let id = history_record(project.text(), database_text.clone(), Some(true))
+            .expect("check-up run must be recorded");
+        let store = History::open(Path::new(&database_text)).expect("history must open");
+        let detail = store.get(id).expect("recorded run must be readable");
+
+        assert_eq!(
+            detail.run.execution_mode,
+            auditor_core::audit::ExecutionMode::Checkup
+        );
+        assert_eq!(detail.run.contract_identity, None);
+        assert_eq!(detail.findings.len(), 1);
+        assert_eq!(detail.findings[0].rule_id, "checkup.cycle");
     }
 
     #[test]

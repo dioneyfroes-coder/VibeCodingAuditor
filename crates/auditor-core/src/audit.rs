@@ -11,10 +11,11 @@ use std::path::Path;
 use serde::Serialize;
 
 use crate::analysis::{self, Analysis, AnalysisError};
+use crate::checkup;
 use crate::contract::{self, Contract, ContractError};
 use crate::discovery::candidates::{self, DiscoveryCandidates};
 use crate::discovery::{self, DiscoveryError, Inventory};
-use crate::findings::Finding;
+use crate::findings::{Finding, explain_findings};
 use crate::report::{AuditReport, REPORT_SCHEMA_VERSION, SkipReasonSummary};
 use crate::rules;
 
@@ -51,6 +52,8 @@ impl From<AnalysisError> for AuditError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExecutionMode {
+    /// Verificações rápidas observáveis sem usar um contrato.
+    Checkup,
     /// Estrutura observada, sem contrato aprovado.
     Discovery,
     /// Comparação com um contrato válido.
@@ -61,6 +64,7 @@ impl ExecutionMode {
     /// Valor estável gravado no histórico e serializado no JSON.
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::Checkup => "checkup",
             Self::Discovery => "discovery",
             Self::Compliance => "compliance",
         }
@@ -69,6 +73,7 @@ impl ExecutionMode {
     /// Interpreta o valor gravado no histórico, sem inferir modos desconhecidos.
     pub fn from_stored(value: &str) -> Option<Self> {
         match value {
+            "checkup" => Some(Self::Checkup),
             "discovery" => Some(Self::Discovery),
             "compliance" => Some(Self::Compliance),
             _ => None,
@@ -96,6 +101,7 @@ pub const DISCOVERY_DIFF_NOTE: &str =
 /// Rótulo estável do modo em texto, Markdown e saída do terminal.
 pub fn execution_mode_label(mode: ExecutionMode, contract: &ContractStatus) -> String {
     match (mode, contract) {
+        (ExecutionMode::Checkup, _) => "Modo: check-up rápido (sem usar contrato)".to_owned(),
         (ExecutionMode::Discovery, ContractStatus::Missing) => {
             "Modo: descoberta (sem contrato)".to_owned()
         }
@@ -309,6 +315,29 @@ pub fn discover_run(root: &Path) -> Result<DiscoveryReport, AuditError> {
     let (_, contract_status) = load_contract_status(root)?;
     let mut report = discover_project(root)?;
     report.contract = contract_status;
+    Ok(report)
+}
+
+/// Executa o check-up rápido, sem ler regras de um contrato eventualmente presente.
+///
+/// O relatório é aditivo: usa `AuditReport` com `mode: checkup`, seção
+/// `checkup` própria e as mesmas explicações dos achados de conformidade.
+pub fn checkup_project(root: &Path) -> Result<AuditReport, AuditError> {
+    let inventory = discovery::discover_without_contract(root)?;
+    let analysis = analysis::analyze_observations(root, &inventory)?;
+    let candidates = candidates::build_candidates(&inventory, &analysis);
+    let (mut findings, section) =
+        checkup::evaluate(&candidates.observed_dependencies, &analysis.coverage);
+    explain_findings(&mut findings);
+
+    let mut report =
+        AuditReport::from_checkup_pipeline(root, &inventory, &analysis, findings, section);
+    for limitation in candidates.limitations {
+        if !report.limitations.contains(&limitation) {
+            report.limitations.push(limitation);
+        }
+    }
+    report.limitations.sort();
     Ok(report)
 }
 
@@ -1432,5 +1461,80 @@ mod tests {
                 .iter()
                 .any(|limitation| limitation.contains("scan.include"))
         );
+    }
+
+    /// A fixture positiva produz uma revisão rastreável, sem contrato aprovado.
+    #[test]
+    fn checkup_positive_fixture_reports_one_review_finding() {
+        let root = project_fixture("checkup_cycle");
+        let report = checkup_project(&root).expect("check-up must succeed");
+
+        assert_eq!(
+            report,
+            checkup_project(&root).expect("check-up must succeed")
+        );
+        assert_eq!(report.mode, ExecutionMode::Checkup);
+        assert_eq!(report.contract, ContractStatus::Missing);
+        assert_eq!(
+            report.report_schema_version,
+            crate::report::CHECKUP_REPORT_SCHEMA_VERSION
+        );
+        assert_eq!(report.summary.needs_review, 1);
+        assert_eq!(report.summary.errors, 0);
+        assert_eq!(report.summary.warnings, 0);
+        assert_eq!(report.findings.len(), 1);
+        let finding = &report.findings[0];
+        assert_eq!(finding.rule_id, crate::checkup::RULE_CHECKUP_CYCLE);
+        assert_eq!(finding.severity, Severity::NeedsReview);
+        assert_eq!(finding.id, "checkup.cycle:src/a.ts->src/b.ts");
+        assert!(
+            finding
+                .evidence
+                .as_deref()
+                .unwrap_or("")
+                .contains("src/a.ts:1 -> src/b.ts")
+        );
+        assert!(finding.explanation.is_some());
+
+        let section = report
+            .checkup
+            .as_ref()
+            .expect("check-up section must exist");
+        assert_eq!(
+            section.checks[0].status,
+            crate::report::CheckupStatus::NeedsReview
+        );
+        assert_eq!(section.checks[0].finding_count, 1);
+    }
+
+    /// A fixture negativa distingue "não encontrou" de "não conseguiu verificar".
+    #[test]
+    fn checkup_negative_fixture_reports_no_finding_without_inventing_a_conclusion() {
+        let root = project_fixture("checkup_no_cycle");
+        let report = checkup_project(&root).expect("check-up must succeed");
+
+        assert!(report.findings.is_empty());
+        assert_eq!(report.summary.needs_review, 0);
+        let section = report
+            .checkup
+            .as_ref()
+            .expect("check-up section must exist");
+        assert_eq!(
+            section.checks[0].status,
+            crate::report::CheckupStatus::NoFindings
+        );
+        assert_eq!(section.checks[0].finding_count, 0);
+        assert!(!section.limitations.is_empty());
+    }
+
+    /// Um contrato presente não vira regra no check-up.
+    #[test]
+    fn checkup_does_not_use_a_contract_present_in_the_root() {
+        let root = project_fixture("clean");
+        let report = checkup_project(&root).expect("check-up must succeed");
+
+        assert_eq!(report.mode, ExecutionMode::Checkup);
+        assert_eq!(report.contract, ContractStatus::Missing);
+        assert_eq!(report.schema_version, 0);
     }
 }

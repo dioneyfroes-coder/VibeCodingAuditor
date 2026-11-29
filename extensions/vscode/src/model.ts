@@ -11,7 +11,7 @@ export type Severity = 'error' | 'warning' | 'info' | 'needs_review';
 export type DiagnosticSeverityName = 'error' | 'warning' | 'information';
 
 /// Modo explícito serializado pela CLI.
-export type ExecutionModeName = 'discovery' | 'compliance';
+export type ExecutionModeName = 'checkup' | 'discovery' | 'compliance';
 
 /// Estado do contrato serializado pela CLI.
 export type ContractStatus =
@@ -31,6 +31,24 @@ export interface FindingExplanation {
   next_steps: string[];
   review_before_changing: string;
   scope: string;
+}
+
+/// Resultado de uma verificação independente de contrato, classificado pelo núcleo.
+export type CheckupStatus = 'no_findings' | 'needs_review' | 'not_verified';
+
+/// Verificação exibida pelo check-up rápido.
+export interface CheckupCheck {
+  id: string;
+  label: string;
+  status: CheckupStatus;
+  detail: string;
+  finding_count: number;
+}
+
+/// Seção aditiva presente somente em relatórios do check-up.
+export interface CheckupSection {
+  checks: CheckupCheck[];
+  limitations: string[];
 }
 
 /// Achado devolvido por `auditor-cli audit --format json`.
@@ -91,6 +109,7 @@ export interface AuditReport {
   /// Campos aditivos da CLI atual; ausentes em relatórios legados.
   mode?: ExecutionModeName;
   contract?: ContractStatus;
+  checkup?: CheckupSection;
 }
 
 /// Relação observada na descoberta, classificada somente pelo núcleo.
@@ -98,6 +117,8 @@ export interface ObservedDependency {
   source: string;
   target: string;
   resolution: string;
+  /// Arquivo do inventário quando o núcleo resolveu a relação sem ambiguidade.
+  resolved_path?: string | null;
   detail: string;
   line: number | null;
   evidence: string | null;
@@ -125,8 +146,15 @@ export interface DiscoveryRun {
   candidates: DiscoveryCandidates;
 }
 
+/// Execução do check-up rápido: achados de revisão, nunca violações diagnosticadas.
+export interface CheckupRun extends AuditReport {
+  mode: 'checkup';
+  contract: { status: 'missing' };
+  checkup: CheckupSection;
+}
+
 /// Forma discriminada da resposta da CLI.
-export type CliRun = ComplianceRun | DiscoveryRun;
+export type CliRun = ComplianceRun | DiscoveryRun | CheckupRun;
 
 /// Intervalo zero-indexado pronto para `vscode.Range`.
 export interface DiagnosticRange {
@@ -229,6 +257,12 @@ export function parseCliRun(value: unknown): CliRun {
     }
     return value as unknown as DiscoveryRun;
   }
+  if (mode === 'checkup') {
+    if (!Array.isArray(value.findings) || !isRecord(value.summary) || !isRecord(value.checkup)) {
+      throw new Error('Resposta de check-up sem resumo ou verificações válidas.');
+    }
+    return value as unknown as CheckupRun;
+  }
   if (mode !== 'compliance' && mode !== undefined) {
     throw new Error(`Modo desconhecido na resposta da CLI: ${String(mode)}`);
   }
@@ -275,6 +309,20 @@ export function discoveryMessages(run: DiscoveryRun, limit = 8): string[] {
   return messages;
 }
 
+/// Mensagens informativas do check-up, sem transformar revisão em diagnóstico.
+export function checkupMessages(run: CheckupRun): string[] {
+  const messages = ['Check-up rápido: verificações que não usam contrato aprovado.'];
+  for (const check of run.checkup.checks) {
+    messages.push(
+      `${check.label}: ${check.status} — ${check.finding_count} ${
+        check.finding_count === 1 ? 'achado' : 'achados'
+      } — ${check.detail}`,
+    );
+  }
+  messages.push(...run.checkup.limitations);
+  return messages;
+}
+
 /// Indica se a execução pode alimentar o painel de diagnósticos do editor.
 export function hasViolationDiagnostics(run: CliRun): run is ComplianceRun {
   return run.mode === 'compliance';
@@ -282,6 +330,10 @@ export function hasViolationDiagnostics(run: CliRun): run is ComplianceRun {
 
 /// Resumo curto para a barra de status e mensagens do editor.
 export function runSummaryMessage(run: CliRun): string {
+  if (run.mode === 'checkup') {
+    const reviews = run.summary.needs_review;
+    return `${reviews} ${reviews === 1 ? 'item a revisar' : 'itens a revisar'} · sem usar contrato`;
+  }
   if (run.mode === 'discovery') {
     const count = run.candidates.observed_dependencies.length;
     return `${count} ${count === 1 ? 'relação observada' : 'relações observadas'} · sem contrato`;
@@ -297,6 +349,9 @@ export function runSummaryMessage(run: CliRun): string {
 
 /// Rótulo do modo, idêntico ao significado usado por CLI e desktop.
 export function modeLabel(run: CliRun): string {
+  if (run.mode === 'checkup') {
+    return 'check-up rápido (sem usar contrato)';
+  }
   return run.mode === 'discovery'
     ? 'descoberta (sem contrato)'
     : `conformidade (contrato v${run.contract.schema_version})`;

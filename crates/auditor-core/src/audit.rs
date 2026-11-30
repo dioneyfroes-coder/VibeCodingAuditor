@@ -393,6 +393,106 @@ fn checkup_observations(candidates: &DiscoveryCandidates) -> Vec<String> {
             "Relações HTTP observadas: {matched} com correspondência local, {review} exigem revisão ou não foram confirmadas."
         ));
     }
+    observations.extend(boundary_observations(candidates));
+    observations
+}
+
+/// Observa imports internos que cruzam componentes com papéis prováveis distintos.
+///
+/// É um sinal factual para revisão humana, não achado nem violação: sem contrato
+/// aprovado, não há fronteira declarada sendo contrariada. Apenas dependências
+/// resolvidas e papéis não ambíguos geram observação; evidência é limitada.
+fn boundary_observations(candidates: &DiscoveryCandidates) -> Vec<String> {
+    use crate::discovery::components::ComponentRole;
+
+    fn component_for<'a>(
+        components: &'a [crate::discovery::components::ComponentObservation],
+        path: &str,
+    ) -> Option<&'a crate::discovery::components::ComponentObservation> {
+        components
+            .iter()
+            .filter(|component| {
+                component.paths.iter().any(|root| {
+                    root == "." || path == root || path.starts_with(&format!("{root}/"))
+                })
+            })
+            .max_by_key(|component| {
+                component
+                    .paths
+                    .iter()
+                    .map(|root| if root == "." { 0 } else { root.len() })
+                    .max()
+                    .unwrap_or(0)
+            })
+    }
+
+    fn is_frontend(role: ComponentRole) -> bool {
+        matches!(role, ComponentRole::Frontend)
+    }
+    fn is_backend(role: ComponentRole) -> bool {
+        matches!(role, ComponentRole::Backend | ComponentRole::Api)
+    }
+
+    let components = &candidates.component_topology.components;
+    let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut examples: Vec<String> = Vec::new();
+    for dep in &candidates.observed_dependencies {
+        if dep.resolution != crate::discovery::candidates::ObservedResolution::Resolved {
+            continue;
+        }
+        let Some(target) = dep.resolved_path.as_deref() else {
+            continue;
+        };
+        let (Some(source_component), Some(target_component)) = (
+            component_for(components, &dep.source),
+            component_for(components, target),
+        ) else {
+            continue;
+        };
+        if source_component.id == target_component.id {
+            continue;
+        }
+        let source_front = source_component.roles.iter().copied().any(is_frontend);
+        let source_back = source_component.roles.iter().copied().any(is_backend);
+        let target_front = target_component.roles.iter().copied().any(is_frontend);
+        let target_back = target_component.roles.iter().copied().any(is_backend);
+        let crosses = (source_front && !source_back && target_back && !target_front)
+            || (source_back && !source_front && target_front && !target_back);
+        if !crosses {
+            continue;
+        }
+        let key = (dep.source.clone(), target.to_owned());
+        if !seen.insert(key) {
+            continue;
+        }
+        let direction = if source_front {
+            "frontend → backend/api"
+        } else {
+            "backend/api → frontend"
+        };
+        examples.push(format!(
+            "{} importa {} ({direction}; evidência: {})",
+            dep.source,
+            target,
+            dep.evidence.as_deref().unwrap_or(dep.target.as_str())
+        ));
+        if examples.len() == 3 {
+            break;
+        }
+    }
+    if examples.is_empty() {
+        return Vec::new();
+    }
+    let mut observations = vec![format!(
+        "Pontos para revisão: {} importação(ões) interna(s) cruzam componentes com papéis prováveis diferentes. Isso não é violação; confirme se a fronteira é pretendida.",
+        seen.len()
+    )];
+    for example in examples {
+        observations.push(format!("Exemplo: {example}"));
+    }
+    if seen.len() > 3 {
+        observations.push(format!("… e mais {} ocorrência(s).", seen.len() - 3));
+    }
     observations
 }
 

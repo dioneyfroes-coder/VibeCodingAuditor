@@ -113,19 +113,19 @@ impl ComponentRole {
 /// Nível qualitativo da sugestão de papel, sem precisão estatística.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub enum ComponentConfidence {
-    /// Declaração explícita e sinal independente convergiram.
-    #[serde(rename = "alta")]
-    Alta,
-    /// Declaração sem confirmação no código, ou sinais de código convergentes.
-    #[serde(rename = "média")]
-    Media,
-    /// Apenas nome convencional ou dependência isolada.
-    #[serde(rename = "baixa")]
-    Baixa,
     /// Sinais insuficientes, conflitantes ou não extraídos.
     #[serde(rename = "não determinada")]
     #[default]
     Undetermined,
+    /// Apenas nome convencional ou dependência isolada.
+    #[serde(rename = "baixa")]
+    Baixa,
+    /// Declaração sem confirmação no código, ou sinais de código convergentes.
+    #[serde(rename = "média")]
+    Media,
+    /// Declaração explícita e sinal independente convergiram.
+    #[serde(rename = "alta")]
+    Alta,
 }
 
 impl ComponentConfidence {
@@ -305,7 +305,6 @@ pub fn build_topology(
             build_component(
                 project_root,
                 root,
-                key,
                 &files,
                 &roots,
                 &root_ids,
@@ -368,13 +367,13 @@ fn add_declared_root(
 fn build_component(
     project_root: &Path,
     root: &ComponentRoot,
-    key: &str,
     files: &[&str],
     roots: &BTreeMap<String, ComponentRoot>,
     root_ids: &BTreeMap<String, String>,
     manifests: &[ManifestObservation],
     limitations: &mut Vec<String>,
 ) -> ComponentObservation {
+    let key = root.key.as_str();
     let mut packages = root.packages.clone();
     packages.sort_by(|left, right| {
         (&left.name, &left.manifest_path).cmp(&(&right.name, &right.manifest_path))
@@ -611,11 +610,18 @@ fn first_segment(path: &str) -> String {
 mod tests {
     use std::path::PathBuf;
 
-    use super::*;
     use super::ecosystems::{SignalOrigin, UNDETERMINED_ROLE_DETAIL};
+    use super::*;
     use crate::analysis::analyze_observations;
     use crate::discovery::discover_without_contract;
     use crate::discovery::manifests::read_manifests;
+
+    #[test]
+    fn confidence_ordering_ranks_high_above_medium() {
+        assert!(ComponentConfidence::Alta > ComponentConfidence::Media);
+        assert!(ComponentConfidence::Media > ComponentConfidence::Baixa);
+        assert!(ComponentConfidence::Baixa > ComponentConfidence::Undetermined);
+    }
 
     fn fixture(name: &str) -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -707,7 +713,8 @@ mod tests {
             vitrine
                 .ecosystem_signals
                 .iter()
-                .any(|signal| signal.name == "react" && signal.origins.contains(&SignalOrigin::DeclaredDependency))
+                .any(|signal| signal.name == "react"
+                    && signal.origins.contains(&SignalOrigin::DeclaredDependency))
         );
     }
 
@@ -725,8 +732,7 @@ mod tests {
         assert_eq!(api.roles, vec![ComponentRole::Backend]);
         assert_eq!(api.role_confidence, ComponentConfidence::Media);
         assert!(api.role_evidence.iter().any(|evidence| {
-            evidence.role == ComponentRole::Backend
-                && evidence.detail.contains("não confirmado")
+            evidence.role == ComponentRole::Backend && evidence.detail.contains("não confirmado")
         }));
         let web = component("@demo/web");
         assert_eq!(web.roles, vec![ComponentRole::Unknown]);
@@ -773,13 +779,12 @@ mod tests {
             signal.name == "node-executavel"
                 && signal.origins.contains(&SignalOrigin::PackageMetadata)
         }));
-        assert!(
-            topology
-                .components
+        assert!(topology.components.iter().all(|item| {
+            item.roles
                 .iter()
-                .all(|item| item.roles.iter().all(|role| *role != ComponentRole::Unknown)
-                    || item.role_confidence == ComponentConfidence::Undetermined)
-        );
+                .all(|role| *role != ComponentRole::Unknown)
+                || item.role_confidence == ComponentConfidence::Undetermined
+        }));
     }
 
     #[test]
@@ -910,13 +915,13 @@ mod tests {
             component.roles.contains(&ComponentRole::Frontend)
                 && component.role_confidence >= ComponentConfidence::Media
         }));
-        assert!(
-            topology
-                .components
+        assert!(topology.components.iter().all(|component| {
+            component
+                .roles
                 .iter()
-                .all(|component| component.roles.iter().all(|role| *role != ComponentRole::Unknown)
-                    || component.role_confidence == ComponentConfidence::Undetermined)
-        );
+                .all(|role| *role != ComponentRole::Unknown)
+                || component.role_confidence == ComponentConfidence::Undetermined
+        }));
         assert!(topology.components.iter().any(|component| {
             component
                 .limitations

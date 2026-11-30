@@ -2339,8 +2339,9 @@ mod tests {
 
     #[test]
     fn discovery_report_shows_ecosystem_signals_and_role_evidence() {
-        let report = crate::audit::discover_project(&project_fixture("discovery_ecosystem_signals"))
-            .expect("discovery must succeed");
+        let report =
+            crate::audit::discover_project(&project_fixture("discovery_ecosystem_signals"))
+                .expect("discovery must succeed");
         let text = report
             .render(ReportFormat::Text)
             .expect("text rendering cannot fail");
@@ -2389,19 +2390,23 @@ mod tests {
                 .unwrap_or_else(|| panic!("componente {name} deve existir"))
         };
         let web = find("@demo/site");
-        assert!(web["ecosystem_signals"]
-            .as_array()
-            .expect("signals must be an array")
-            .iter()
-            .any(|item| item["name"].as_str() == Some("vite")));
-        assert!(web["role_evidence"]
-            .as_array()
-            .expect("role evidence must be an array")
-            .iter()
-            .any(|item| {
-                item["role"].as_str() == Some("frontend")
-                    && item["confidence"].as_str() == Some("alta")
-            }));
+        assert!(
+            web["ecosystem_signals"]
+                .as_array()
+                .expect("signals must be an array")
+                .iter()
+                .any(|item| item["name"].as_str() == Some("vite"))
+        );
+        assert!(
+            web["role_evidence"]
+                .as_array()
+                .expect("role evidence must be an array")
+                .iter()
+                .any(|item| {
+                    item["role"].as_str() == Some("frontend")
+                        && item["confidence"].as_str() == Some("alta")
+                })
+        );
         for (name, role) in [
             ("@demo/servidor", "backend"),
             ("@demo/painel", "full_stack"),
@@ -2409,12 +2414,17 @@ mod tests {
             ("@demo/ferramenta", "cli"),
         ] {
             let component = find(name);
-            assert!(component["roles"]
-                .as_array()
-                .expect("roles must be an array")
-                .iter()
-                .any(|item| item.as_str() == Some(role)));
-            assert_ne!(component["role_confidence"].as_str(), Some("não determinada"));
+            assert!(
+                component["roles"]
+                    .as_array()
+                    .expect("roles must be an array")
+                    .iter()
+                    .any(|item| item.as_str() == Some(role))
+            );
+            assert_ne!(
+                component["role_confidence"].as_str(),
+                Some("não determinada")
+            );
         }
     }
 

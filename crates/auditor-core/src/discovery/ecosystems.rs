@@ -31,11 +31,7 @@ const VITE_CONFIGS: &[&str] = &[
 ];
 const NEXT_CONFIGS: &[&str] = &["next.config.ts", "next.config.js", "next.config.mjs"];
 const NEST_CONFIGS: &[&str] = &["nest-cli.json"];
-const TYPESCRIPT_CONFIGS: &[&str] = &[
-    "tsconfig.json",
-    "tsconfig.app.json",
-    "tsconfig.node.json",
-];
+const TYPESCRIPT_CONFIGS: &[&str] = &["tsconfig.json", "tsconfig.app.json", "tsconfig.node.json"];
 
 /// Tipo do sinal reconhecido, sem implicar decisão arquitetural.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -155,12 +151,10 @@ pub fn recognize(
         .iter()
         .filter(|package| package.ecosystem == ManifestEcosystem::Npm.as_str())
         .filter_map(|package| {
-            manifests
-                .iter()
-                .find(|observation| {
-                    observation.path == package.manifest_path
-                        && observation.ecosystem == ManifestEcosystem::Npm
-                })
+            manifests.iter().find(|observation| {
+                observation.path == package.manifest_path
+                    && observation.ecosystem == ManifestEcosystem::Npm
+            })
         })
         .collect();
 
@@ -189,21 +183,34 @@ pub fn recognize(
                     .iter()
                     .map(|observation| format!("manifesto: {}", observation.path))
                     .collect(),
-                limitations: vec![
-                    "dependências Node não implicam aplicação backend".to_owned(),
-                ],
+                limitations: vec!["dependências Node não implicam aplicação backend".to_owned()],
             },
         );
     }
-    add_dependency_signal(&dependencies, "react", EcosystemSignalKind::Library, &mut signals);
+    add_dependency_signal(
+        &dependencies,
+        "react",
+        EcosystemSignalKind::Library,
+        &mut signals,
+    );
     add_dependency_signal(
         &dependencies,
         "react-dom",
         EcosystemSignalKind::Framework,
         &mut signals,
     );
-    add_dependency_signal(&dependencies, "vite", EcosystemSignalKind::BuildTool, &mut signals);
-    add_dependency_signal(&dependencies, "next", EcosystemSignalKind::Framework, &mut signals);
+    add_dependency_signal(
+        &dependencies,
+        "vite",
+        EcosystemSignalKind::BuildTool,
+        &mut signals,
+    );
+    add_dependency_signal(
+        &dependencies,
+        "next",
+        EcosystemSignalKind::Framework,
+        &mut signals,
+    );
     for framework in ["express", "fastify", "@nestjs/core"] {
         add_dependency_signal(
             &dependencies,
@@ -220,8 +227,18 @@ pub fn recognize(
             &mut signals,
         );
     }
-    add_config_signal(&vite_configs, "vite", EcosystemSignalKind::BuildTool, &mut signals);
-    add_config_signal(&next_configs, "next", EcosystemSignalKind::Framework, &mut signals);
+    add_config_signal(
+        &vite_configs,
+        "vite",
+        EcosystemSignalKind::BuildTool,
+        &mut signals,
+    );
+    add_config_signal(
+        &next_configs,
+        "next",
+        EcosystemSignalKind::Framework,
+        &mut signals,
+    );
     add_config_signal(
         &nest_configs,
         "nestjs",
@@ -284,16 +301,24 @@ pub fn recognize(
         ],
     );
     if !react_source.is_empty() {
-        add_source_signal("react", EcosystemSignalKind::Library, &react_source, &mut signals);
+        add_source_signal(
+            "react",
+            EcosystemSignalKind::Library,
+            &react_source,
+            &mut signals,
+        );
     }
-    let next_source = source_hits(texts, &[
-        "from 'next/",
-        "from \"next/",
-        "next/navigation",
-        "next/app",
-    ]);
+    let next_source = source_hits(
+        texts,
+        &["from 'next/", "from \"next/", "next/navigation", "next/app"],
+    );
     if !next_source.is_empty() {
-        add_source_signal("next", EcosystemSignalKind::Framework, &next_source, &mut signals);
+        add_source_signal(
+            "next",
+            EcosystemSignalKind::Framework,
+            &next_source,
+            &mut signals,
+        );
     }
     let backend_source = [
         ("express", vec!["express()", "app.get(", "router.get("]),
@@ -316,15 +341,18 @@ pub fn recognize(
             backend_hits.insert(framework, hits);
         }
     }
-    let cli_source = source_hits(texts, &[
-        "process.argv",
-        "#!/usr/bin/env node",
-        "new Command(",
-        "from 'commander'",
-        "from \"commander\"",
-        "from 'yargs'",
-        "from \"yargs\"",
-    ]);
+    let cli_source = source_hits(
+        texts,
+        &[
+            "process.argv",
+            "#!/usr/bin/env node",
+            "new Command(",
+            "from 'commander'",
+            "from \"commander\"",
+            "from 'yargs'",
+            "from \"yargs\"",
+        ],
+    );
     if !cli_source.is_empty() {
         add_source_signal(
             "node-executavel",
@@ -342,7 +370,13 @@ pub fn recognize(
         files,
         &mut roles,
     );
-    recognize_fullstack(&dependencies, &next_configs, &next_source, files, &mut roles);
+    recognize_fullstack(
+        &dependencies,
+        &next_configs,
+        &next_source,
+        files,
+        &mut roles,
+    );
     recognize_backend(&dependencies, &backend_hits, &mut roles);
     recognize_cli(&dependencies, metadata.has_bin, &cli_source, &mut roles);
     let has_application_role = roles.keys().any(|role| {
@@ -372,9 +406,7 @@ pub fn recognize(
         sort_dedup(&mut signal.evidence);
         sort_dedup(&mut signal.limitations);
     }
-    signals.sort_by(|left, right| {
-        (&left.name, left.kind).cmp(&(&right.name, right.kind))
-    });
+    signals.sort_by(|left, right| (&left.name, left.kind).cmp(&(&right.name, right.kind)));
 
     let role_evidence: Vec<RoleEvidence> = roles.into_values().collect();
     let confidence = role_evidence
@@ -536,7 +568,9 @@ fn recognize_backend(
                 roles,
                 ComponentRole::Backend,
                 ComponentConfidence::Alta,
-                &format!("{framework} declarado em runtime e rotas ou inicialização encontradas no código"),
+                &format!(
+                    "{framework} declarado em runtime e rotas ou inicialização encontradas no código"
+                ),
                 evidence,
             );
         } else if has_scope(info, DependencyScope::Runtime) {
@@ -612,21 +646,18 @@ fn recognize_library(
     if has_application_role {
         return;
     }
-    let peer_dependency = dependencies.values().any(|info| {
-        info.scopes
-            .iter()
-            .any(|scope| *scope == DependencyScope::Peer)
-    });
+    let peer_dependency = dependencies
+        .values()
+        .any(|info| info.scopes.contains(&DependencyScope::Peer));
     if has_entrypoints || peer_dependency {
         let mut evidence = Vec::new();
         if has_entrypoints {
             evidence.push("metadados module/types/exports declarados".to_owned());
         }
-        for info in dependencies.values().filter(|info| {
-            info.scopes
-                .iter()
-                .any(|scope| *scope == DependencyScope::Peer)
-        }) {
+        for info in dependencies
+            .values()
+            .filter(|info| info.scopes.contains(&DependencyScope::Peer))
+        {
             evidence.extend(info.evidence.iter().cloned());
         }
         push_role(
@@ -673,8 +704,7 @@ fn declared_dependencies(
         }
     }
     for info in dependencies.values_mut() {
-        info.scopes
-            .sort_by_key(|scope| scope.as_str());
+        info.scopes.sort_by_key(|scope| scope.as_str());
         info.scopes.dedup();
     }
     dependencies
@@ -701,13 +731,11 @@ fn read_package_metadata(
         let Some(table) = value.as_object() else {
             continue;
         };
-        metadata.has_bin |= table
-            .get("bin")
-            .is_some_and(|value| match value {
-                JsonValue::String(name) => !name.trim().is_empty(),
-                JsonValue::Object(entries) => !entries.is_empty(),
-                _ => false,
-            });
+        metadata.has_bin |= table.get("bin").is_some_and(|value| match value {
+            JsonValue::String(name) => !name.trim().is_empty(),
+            JsonValue::Object(entries) => !entries.is_empty(),
+            _ => false,
+        });
         metadata.has_entrypoints |= ["module", "types", "typings", "exports"]
             .iter()
             .any(|field| table.get(*field).is_some_and(|value| !value.is_null()));
@@ -732,11 +760,27 @@ fn find_configs(root: &Path, prefix: &str, names: &[&str]) -> BTreeMap<String, S
 
 /// Lê um arquivo relativo sem seguir links simbólicos em nenhum nível.
 fn read_regular_file(root: &Path, relative: &str) -> Option<String> {
+    let parts: Vec<&str> = relative
+        .split('/')
+        .filter(|part| !part.is_empty())
+        .collect();
+    if parts.is_empty() || parts.iter().any(|part| *part == "." || *part == "..") {
+        return None;
+    }
     let mut current = root.to_path_buf();
-    for part in relative.split('/').filter(|part| !part.is_empty()) {
+    for (index, part) in parts.iter().enumerate() {
         current.push(part);
         let metadata = fs::symlink_metadata(&current).ok()?;
-        if metadata.file_type().is_symlink() || !metadata.file_type().is_file() {
+        let file_type = metadata.file_type();
+        if file_type.is_symlink() {
+            return None;
+        }
+        let is_last = index + 1 == parts.len();
+        if if is_last {
+            !file_type.is_file()
+        } else {
+            !file_type.is_dir()
+        } {
             return None;
         }
     }
@@ -813,7 +857,7 @@ fn normalize_dependency_name(name: &str) -> String {
 
 /// Indica se a dependência foi declarada em um dos escopos informados.
 fn has_scope(info: &DependencyInfo, scope: DependencyScope) -> bool {
-    info.scopes.iter().any(|candidate| *candidate == scope)
+    info.scopes.contains(&scope)
 }
 
 /// Indica se a dependência foi declarada em qualquer escopo informado.
@@ -949,5 +993,17 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
         let configs = find_configs(root, "fixture-inexistente/", VITE_CONFIGS);
         assert!(configs.is_empty());
+    }
+
+    #[test]
+    fn nested_configurations_are_read_and_parent_traversal_is_rejected() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/fixtures/projects/discovery_ecosystem_signals");
+        let config = read_regular_file(&root, "packages/web/vite.config.ts")
+            .expect("configuração aninhada deve ser lida");
+        assert!(config.contains("defineConfig"));
+        assert!(read_regular_file(&root, "packages/web/ausente.ts").is_none());
+        assert!(read_regular_file(&root, "../package.json").is_none());
+        assert!(read_regular_file(&root, "packages/./web/vite.config.ts").is_none());
     }
 }

@@ -10,6 +10,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use super::components::{self, ComponentTopology};
 use super::integrations::{self, ComponentCoverage, IntegrationObservation};
 use super::manifests::{ManifestDiscovery, ManifestObservation};
 use super::{Inventory, matches_pattern};
@@ -140,6 +141,9 @@ pub struct DiscoveryCandidates {
     pub manifests: Vec<ManifestObservation>,
     /// Componentes reconhecidos e linguagens inventariadas em cada um.
     pub components: Vec<ComponentCoverage>,
+    /// Topologia aditiva com pacotes declarados, papéis e evidências.
+    #[serde(default)]
+    pub component_topology: ComponentTopology,
     /// Relações entre processos, separadas dos imports internos.
     pub integrations: Vec<IntegrationObservation>,
     /// Limitações da descoberta, inclusive ausência de analisador.
@@ -172,14 +176,21 @@ pub fn build_candidates(inventory: &Inventory, analysis: &Analysis) -> Discovery
     });
 
     let integration_discovery = integrations::observe_integrations(inventory);
-    let components = integrations::build_component_coverage(inventory);
     let manifests: ManifestDiscovery = super::manifests::read_manifests(&inventory.root, &files);
+    let component_topology = components::build_topology(
+        &inventory.root,
+        inventory,
+        analysis,
+        &manifests.observations,
+    );
+    let components = integrations::build_component_coverage(inventory, &component_topology);
     for observation in &manifests.observations {
         limitations.extend(observation.limitations.iter().cloned());
     }
     limitations.extend(manifests.limitations.iter().cloned());
     limitations.extend(context.limitations.iter().cloned());
     limitations.extend(integration_discovery.limitations.iter().cloned());
+    limitations.extend(component_topology.limitations.iter().cloned());
     if analysis.workspace.is_none() {
         limitations.push("sem manifesto Cargo reconhecido: não há candidatos direct".to_owned());
     }
@@ -197,6 +208,7 @@ pub fn build_candidates(inventory: &Inventory, analysis: &Analysis) -> Discovery
         languages: language_coverage(inventory),
         manifests: manifests.observations,
         components,
+        component_topology,
         integrations: integration_discovery.observations,
         limitations,
     }

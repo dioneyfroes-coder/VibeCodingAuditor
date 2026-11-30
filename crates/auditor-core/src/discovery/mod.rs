@@ -15,6 +15,9 @@ use crate::contract::Contract;
 /// Candidatos de módulos e classificação neutra das relações observadas.
 pub mod candidates;
 
+/// Topologia genérica de componentes, pacotes e papéis sugeridos.
+pub mod components;
+
 /// Leitura declarativa de `package.json`, `pyproject.toml` e `go.mod`.
 pub mod manifests;
 

@@ -14,6 +14,9 @@ use serde::Serialize;
 
 use super::Inventory;
 use super::candidates::{LanguageCoverage, analyzer_for};
+use super::components::{
+    self, ComponentTopology, DESKTOP_BACKEND_LABEL, DESKTOP_FRONTEND_LABEL, VSCODE_EXTENSION_LABEL,
+};
 
 /// Tipo de relação observada entre componentes ou processos.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -73,7 +76,7 @@ impl IntegrationState {
 /// Uma relação entre processos observada no código, sem força de regra.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct IntegrationObservation {
-    /// Componente de origem, quando reconhecido pelo caminho.
+    /// Origem observada: rótulo de detector especializado ou componente genérico.
     pub component: String,
     /// Tipo da relação observada.
     pub kind: IntegrationKind,
@@ -128,14 +131,22 @@ pub fn observe_integrations(inventory: &Inventory) -> IntegrationDiscovery {
         }
     }
 
+    let is_extension_source = |path: &str, text: &str| {
+        components::specialized_label(path, text) == Some(VSCODE_EXTENSION_LABEL)
+            || (is_scripts(path)
+                && (has_word(text, "DEFAULT_CLI_NAME")
+                    || has_word(text, "cliCandidates")
+                    || has_word(text, "vibeCodingAuditor")))
+    };
+
     let default_cli_name = texts
         .iter()
-        .filter(|(path, _)| path.starts_with("extensions/vscode/src/"))
+        .filter(|(path, text)| is_extension_source(path, text))
         .find_map(|(_, text)| assigned_literal(text, "DEFAULT_CLI_NAME"));
 
     let cli_configuration = texts
         .iter()
-        .filter(|(path, _)| path.starts_with("extensions/vscode/src/"))
+        .filter(|(path, text)| is_extension_source(path, text))
         .find_map(|(_, text)| {
             if has_literal(text, "cliPath") && has_literal(text, "vibeCodingAuditor") {
                 Some("vibeCodingAuditor.cliPath".to_owned())
@@ -146,17 +157,18 @@ pub fn observe_integrations(inventory: &Inventory) -> IntegrationDiscovery {
 
     let automatic_resolution = texts
         .iter()
-        .filter(|(path, _)| path.starts_with("extensions/vscode/src/"))
+        .filter(|(path, text)| is_extension_source(path, text))
         .any(|(_, text)| has_word(text, "cliCandidates") && has_word(text, "existsSync"));
 
     for (path, text) in &texts {
-        if path.starts_with("apps/desktop/src/") && is_scripts(path) {
+        let label = components::specialized_label(path, text);
+        if label == Some(DESKTOP_FRONTEND_LABEL) && is_scripts(path) {
             observe_invokes(path, text, &mut result);
         }
-        if path.starts_with("apps/desktop/src-tauri/src/") && path.ends_with(".rs") {
+        if label == Some(DESKTOP_BACKEND_LABEL) && path.ends_with(".rs") {
             observe_tauri_commands(path, text, &mut result);
         }
-        if path.starts_with("extensions/vscode/src/") && is_scripts(path) {
+        if label == Some(VSCODE_EXTENSION_LABEL) && is_scripts(path) {
             observe_cli_invocations(
                 path,
                 text,
@@ -190,13 +202,30 @@ pub fn observe_integrations(inventory: &Inventory) -> IntegrationDiscovery {
     result
 }
 
-/// Cobertura por componente e linguagem, com nomes de componentes estáveis.
-pub fn build_component_coverage(inventory: &Inventory) -> Vec<ComponentCoverage> {
-    let mut counts: BTreeMap<&'static str, BTreeMap<String, usize>> = BTreeMap::new();
+/// Cobertura por componente e linguagem, derivada da topologia genérica.
+///
+/// Detectores especializados podem renomear um arquivo por conteúdo, mas nunca
+/// decidem quais componentes existem. A classificação básica vem dos pacotes
+/// declarados ou, na ausência deles, de agrupamentos de diretório explícitos.
+pub fn build_component_coverage(
+    inventory: &Inventory,
+    topology: &ComponentTopology,
+) -> Vec<ComponentCoverage> {
+    let mut counts: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
     for file in &inventory.files {
-        let Some(component) = component_for(&file.path) else {
-            continue;
-        };
+        let text = std::fs::read_to_string(inventory.root.join(&file.path)).ok();
+        let component = text
+            .as_deref()
+            .and_then(|text| components::specialized_label(&file.path, text))
+            .map(str::to_owned)
+            .or_else(|| {
+                components::component_for_path(topology, &file.path).map(|item| {
+                    item.specialized_label
+                        .clone()
+                        .unwrap_or_else(|| item.name.clone())
+                })
+            })
+            .unwrap_or_else(|| "raiz".to_owned());
         let extension = file
             .extension
             .clone()
@@ -221,29 +250,12 @@ pub fn build_component_coverage(inventory: &Inventory) -> Vec<ComponentCoverage>
                 })
                 .collect();
             ComponentCoverage {
-                component: component.to_owned(),
+                component,
                 files,
                 languages,
             }
         })
         .collect()
-}
-
-/// Componente reconhecido para um caminho relativo do inventário.
-fn component_for(path: &str) -> Option<&'static str> {
-    if path.starts_with("crates/auditor-core/src/") {
-        Some("core")
-    } else if path.starts_with("crates/auditor-cli/src/") {
-        Some("cli")
-    } else if path.starts_with("apps/desktop/src-tauri/src/") {
-        Some("desktop-backend")
-    } else if path.starts_with("apps/desktop/src/") {
-        Some("desktop-frontend")
-    } else if path.starts_with("extensions/vscode/src/") {
-        Some("vscode-extension")
-    } else {
-        None
-    }
 }
 
 /// Extensões nas quais expressões de chamada são reconhecidas.
@@ -263,7 +275,7 @@ fn observe_invokes(path: &str, text: &str, result: &mut IntegrationDiscovery) {
         let bytes = line.as_bytes();
         if bytes.get(cursor) == Some(&b'<') {
             let Some(next) = skip_type_parameters(line, cursor) else {
-                push_ambiguous_invoke(path, line, index, result);
+                push_ambiguous_invoke(path, text, line, index, result);
                 continue;
             };
             cursor = next;
@@ -271,7 +283,9 @@ fn observe_invokes(path: &str, text: &str, result: &mut IntegrationDiscovery) {
         if bytes.get(cursor) != Some(&b'(') {
             continue;
         }
-        let component = component_for(path).unwrap_or("desktop-frontend").to_owned();
+        let component = components::specialized_label(path, text)
+            .unwrap_or(DESKTOP_FRONTEND_LABEL)
+            .to_owned();
         let evidence = line.trim().to_owned();
         match first_argument(line, cursor + 1) {
             Argument::Literal(target) => {
@@ -310,9 +324,17 @@ fn observe_invokes(path: &str, text: &str, result: &mut IntegrationDiscovery) {
 }
 
 /// Registra uma chamada invoke com argumento de tipo não reconhecido.
-fn push_ambiguous_invoke(path: &str, line: &str, index: usize, result: &mut IntegrationDiscovery) {
+fn push_ambiguous_invoke(
+    path: &str,
+    text: &str,
+    line: &str,
+    index: usize,
+    result: &mut IntegrationDiscovery,
+) {
     result.observations.push(IntegrationObservation {
-        component: component_for(path).unwrap_or("desktop-frontend").to_owned(),
+        component: components::specialized_label(path, text)
+            .unwrap_or(DESKTOP_FRONTEND_LABEL)
+            .to_owned(),
         kind: IntegrationKind::TauriInvoke,
         source: path.to_owned(),
         target: "argumento de tipo ambíguo".to_owned(),
@@ -396,7 +418,9 @@ fn observe_tauri_commands(path: &str, text: &str, result: &mut IntegrationDiscov
             IntegrationState::Unresolved
         };
         result.observations.push(IntegrationObservation {
-            component: "desktop-backend".to_owned(),
+            component: components::specialized_label(path, text)
+                .unwrap_or(DESKTOP_BACKEND_LABEL)
+                .to_owned(),
             kind: IntegrationKind::TauriCommand,
             source: path.to_owned(),
             target: name.clone(),
@@ -416,7 +440,9 @@ fn observe_tauri_commands(path: &str, text: &str, result: &mut IntegrationDiscov
     for name in declared.difference(&registered_names) {
         let line = declared_lines.get(name).copied().unwrap_or(1);
         result.observations.push(IntegrationObservation {
-            component: "desktop-backend".to_owned(),
+            component: components::specialized_label(path, text)
+                .unwrap_or(DESKTOP_BACKEND_LABEL)
+                .to_owned(),
             kind: IntegrationKind::TauriCommand,
             source: path.to_owned(),
             target: name.clone(),
@@ -485,7 +511,9 @@ fn observe_cli_invocations(
             }
         );
         result.observations.push(IntegrationObservation {
-            component: "vscode-extension".to_owned(),
+            component: components::specialized_label(path, text)
+                .unwrap_or(VSCODE_EXTENSION_LABEL)
+                .to_owned(),
             kind: IntegrationKind::CliInvocation,
             source: path.to_owned(),
             target: default_cli_name.unwrap_or("cli dinâmico").to_owned(),
@@ -749,7 +777,9 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
+    use crate::analysis::analyze_observations;
     use crate::discovery::discover_without_contract;
+    use crate::discovery::manifests::read_manifests;
 
     fn fixture(name: &str) -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -838,7 +868,17 @@ mod tests {
     fn component_coverage_separates_desktop_and_extension() {
         let root = fixture("integration_observations");
         let inventory = discover_without_contract(&root).expect("fixture inventory must succeed");
-        let coverage = build_component_coverage(&inventory);
+        let analysis =
+            analyze_observations(&root, &inventory).expect("observation analysis must succeed");
+        let files: BTreeSet<&str> = inventory
+            .files
+            .iter()
+            .map(|file| file.path.as_str())
+            .collect();
+        let manifests = read_manifests(&root, &files);
+        let topology =
+            components::build_topology(&root, &inventory, &analysis, &manifests.observations);
+        let coverage = build_component_coverage(&inventory, &topology);
         let names: Vec<&str> = coverage
             .iter()
             .map(|item| item.component.as_str())
@@ -852,6 +892,31 @@ mod tests {
                 .iter()
                 .all(|item| item.languages.iter().all(|language| language.files > 0))
         );
+    }
+
+    #[test]
+    fn component_coverage_does_not_depend_on_fixed_paths() {
+        let root = fixture("discovery_generic_topology");
+        let inventory = discover_without_contract(&root).expect("fixture inventory must succeed");
+        let analysis =
+            analyze_observations(&root, &inventory).expect("observation analysis must succeed");
+        let files: BTreeSet<&str> = inventory
+            .files
+            .iter()
+            .map(|file| file.path.as_str())
+            .collect();
+        let manifests = read_manifests(&root, &files);
+        let topology =
+            components::build_topology(&root, &inventory, &analysis, &manifests.observations);
+        let coverage = build_component_coverage(&inventory, &topology);
+        let names: Vec<&str> = coverage
+            .iter()
+            .map(|item| item.component.as_str())
+            .collect();
+
+        assert!(names.contains(&DESKTOP_FRONTEND_LABEL));
+        assert!(names.contains(&"@loja/faturamento"));
+        assert!(names.contains(&"rascunhos"));
     }
 
     #[test]

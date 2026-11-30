@@ -11,6 +11,7 @@ use serde::Serialize;
 use crate::analysis::{Analysis, AnalysisCoverage, describe_unsupported_code_extensions};
 use crate::audit::{ContractStatus, DiscoveryReport, ExecutionMode, execution_mode_label};
 use crate::contract::Contract;
+use crate::discovery::components::ComponentTopology;
 use crate::discovery::integrations::{ComponentCoverage, IntegrationObservation};
 use crate::discovery::{Inventory, SkipReason, SkippedEntry};
 use crate::findings::{AppliedException, Finding, Severity};
@@ -963,6 +964,7 @@ impl DiscoveryReport {
         }
 
         lines.extend(component_text_lines(&self.candidates.components));
+        lines.extend(topology_text_lines(&self.candidates.component_topology));
         lines.extend(integration_text_lines(&self.candidates.integrations));
 
         if !self.analysis.external_packages.is_empty() {
@@ -1150,6 +1152,7 @@ impl DiscoveryReport {
         }
 
         lines.extend(component_markdown_lines(&self.candidates.components));
+        lines.extend(topology_markdown_lines(&self.candidates.component_topology));
         lines.extend(integration_markdown_lines(&self.candidates.integrations));
 
         if !self.analysis.external_packages.is_empty() {
@@ -1226,6 +1229,118 @@ fn component_text_lines(components: &[ComponentCoverage]) -> Vec<String> {
                 language.extension, language.files
             ));
         }
+    }
+    lines
+}
+
+/// Linhas de texto que descrevem a topologia genérica sem aprovar arquitetura.
+fn topology_text_lines(topology: &ComponentTopology) -> Vec<String> {
+    if topology.components.is_empty() && topology.declared_packages.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec![String::new(), "Topologia e componentes:".to_owned()];
+    for component in &topology.components {
+        lines.push(format!(
+            "  - {} [{}]",
+            component.name,
+            component.origin.as_str()
+        ));
+        lines.push(format!("      id: {}", component.id));
+        if let Some(parent) = &component.parent {
+            lines.push(format!("      componente superior: {parent}"));
+        }
+        let roles = component
+            .roles
+            .iter()
+            .map(|role| role.label())
+            .collect::<Vec<_>>()
+            .join(", ");
+        lines.push(format!("      papéis sugeridos: {roles}"));
+        lines.push(format!(
+            "      confiança do papel: {}",
+            component.role_confidence.as_str()
+        ));
+        if !component.role_confidence_detail.is_empty() {
+            lines.push(format!(
+                "      base da confiança: {}",
+                component.role_confidence_detail
+            ));
+        }
+        for package in &component.packages {
+            lines.push(format!(
+                "      pacote declarado: {} [{}]",
+                package.name, package.ecosystem
+            ));
+        }
+        for evidence in component.evidence.iter().take(3) {
+            lines.push(format!("      evidência: {evidence}"));
+        }
+        for limitation in &component.limitations {
+            lines.push(format!("      ressalva: {limitation}"));
+        }
+    }
+    for limitation in &topology.limitations {
+        lines.push(format!("  - ressalva: {limitation}"));
+    }
+    lines
+}
+
+/// Seção Markdown que descreve a topologia genérica sem aprovar arquitetura.
+fn topology_markdown_lines(topology: &ComponentTopology) -> Vec<String> {
+    if topology.components.is_empty() && topology.declared_packages.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec![String::new(), "## Topologia e componentes".to_owned()];
+    for component in &topology.components {
+        lines.push(String::new());
+        lines.push(format!(
+            "### {} [{}]",
+            markdown_text(&component.name),
+            component.origin.as_str()
+        ));
+        lines.push(format!(
+            "- **Identificador:** `{}`",
+            markdown_text(&component.id)
+        ));
+        if let Some(parent) = &component.parent {
+            lines.push(format!(
+                "- **Componente superior:** `{}`",
+                markdown_text(parent)
+            ));
+        }
+        let roles = component
+            .roles
+            .iter()
+            .map(|role| role.label())
+            .collect::<Vec<_>>()
+            .join(", ");
+        lines.push(format!("- **Papéis sugeridos:** {roles}"));
+        lines.push(format!(
+            "- **Confiança do papel:** {}",
+            markdown_text(component.role_confidence.as_str())
+        ));
+        if !component.role_confidence_detail.is_empty() {
+            lines.push(format!(
+                "- **Base da confiança:** {}",
+                markdown_text(&component.role_confidence_detail)
+            ));
+        }
+        for package in &component.packages {
+            lines.push(format!(
+                "- **Pacote declarado:** `{}` [{}]",
+                markdown_text(&package.name),
+                package.ecosystem
+            ));
+        }
+        for evidence in component.evidence.iter().take(3) {
+            lines.push(format!("- **Evidência:** `{}`", markdown_text(evidence)));
+        }
+        for limitation in &component.limitations {
+            lines.push(format!("- **Ressalva:** {}", markdown_text(limitation)));
+        }
+    }
+    for limitation in &topology.limitations {
+        lines.push(format!("- **Ressalva:** {}", markdown_text(limitation)));
     }
     lines
 }
@@ -2128,6 +2243,7 @@ mod tests {
 
         for label in [
             "Componentes e linguagens",
+            "Topologia e componentes",
             "Integrações entre processos",
             "frontend Tauri → backend Tauri",
             "extensão VS Code → CLI",
@@ -2141,6 +2257,28 @@ mod tests {
                 .expect("components must be an array")
                 .iter()
                 .any(|item| item["component"] == "vscode-extension")
+        );
+        assert!(
+            value["candidates"]["component_topology"]["components"]
+                .as_array()
+                .expect("component topology must be an array")
+                .iter()
+                .any(|item| item["roles"][0] == "unknown")
+        );
+        assert!(
+            value["candidates"]["component_topology"]["components"]
+                .as_array()
+                .expect("component topology must be an array")
+                .iter()
+                .all(|item| item["role_confidence"] == "não determinada")
+        );
+        assert!(
+            text.contains("confiança do papel: não determinada"),
+            "texto deve explicar a confiança do papel"
+        );
+        assert!(
+            markdown.contains("**Confiança do papel:** não determinada"),
+            "Markdown deve explicar a confiança do papel"
         );
         assert!(
             value["candidates"]["integrations"]

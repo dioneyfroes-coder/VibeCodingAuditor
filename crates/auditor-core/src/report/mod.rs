@@ -1287,6 +1287,24 @@ fn topology_text_lines(topology: &ComponentTopology) -> Vec<String> {
                 lines.push(format!("      evidência do papel: {line}"));
             }
         }
+        for responsibility in &component.directory_responsibilities {
+            lines.push(format!(
+                "      responsabilidade de diretório: {} -> {} ({})",
+                responsibility.path,
+                responsibility.candidates.join(", "),
+                responsibility.confidence.as_str()
+            ));
+            lines.push(format!(
+                "      base da responsabilidade: {}",
+                responsibility.confidence_detail
+            ));
+            for line in responsibility.evidence.iter().take(2) {
+                lines.push(format!("      evidência da responsabilidade: {line}"));
+            }
+            for limitation in &responsibility.limitations {
+                lines.push(format!("      ressalva da responsabilidade: {limitation}"));
+            }
+        }
         for package in &component.packages {
             lines.push(format!(
                 "      pacote declarado: {} [{}]",
@@ -1370,6 +1388,35 @@ fn topology_markdown_lines(topology: &ComponentTopology) -> Vec<String> {
                 lines.push(format!(
                     "- **Evidência do papel:** `{}`",
                     markdown_text(line)
+                ));
+            }
+        }
+        for responsibility in &component.directory_responsibilities {
+            lines.push(format!(
+                "- **Responsabilidade de diretório:** `{}` -> {} ({})",
+                markdown_text(&responsibility.path),
+                responsibility
+                    .candidates
+                    .iter()
+                    .map(|c| markdown_text(c))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                responsibility.confidence.as_str()
+            ));
+            lines.push(format!(
+                "- **Base da responsabilidade:** {}",
+                markdown_text(&responsibility.confidence_detail)
+            ));
+            for line in responsibility.evidence.iter().take(2) {
+                lines.push(format!(
+                    "- **Evidência da responsabilidade:** `{}`",
+                    markdown_text(line)
+                ));
+            }
+            for limitation in &responsibility.limitations {
+                lines.push(format!(
+                    "- **Ressalva da responsabilidade:** {}",
+                    markdown_text(limitation)
                 ));
             }
         }

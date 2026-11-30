@@ -21,6 +21,9 @@ pub mod components;
 /// Reconhecimento determinístico de ecossistemas, frameworks e papéis prováveis.
 pub mod ecosystems;
 
+/// Responsabilidades prováveis de diretórios, sem aprovação arquitetural.
+pub mod responsibilities;
+
 /// Leitura declarativa de `package.json`, `pyproject.toml` e `go.mod`.
 pub mod manifests;
 

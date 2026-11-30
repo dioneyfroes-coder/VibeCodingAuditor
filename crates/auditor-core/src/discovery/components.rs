@@ -21,6 +21,7 @@ use super::Inventory;
 use super::candidates::{LanguageCoverage, analyzer_for, manifest_directory};
 use super::ecosystems::{self, EcosystemRecognition, EcosystemSignal, RoleEvidence};
 use super::manifests::ManifestObservation;
+use super::responsibilities::{self, DirectoryResponsibility};
 use crate::analysis::Analysis;
 
 /// Rótulo especializado do frontend Tauri, derivado de conteúdo.
@@ -191,6 +192,9 @@ pub struct ComponentObservation {
     /// Evidências por papel sugerido, com confiança individual.
     #[serde(default)]
     pub role_evidence: Vec<RoleEvidence>,
+    /// Responsabilidades prováveis inferidas por diretórios internos.
+    #[serde(default)]
+    pub directory_responsibilities: Vec<DirectoryResponsibility>,
     /// Evidências curtas da observação.
     pub evidence: Vec<String>,
     /// Ressalvas locais do componente.
@@ -457,6 +461,9 @@ fn build_component(
     let recognition: EcosystemRecognition =
         ecosystems::recognize(project_root, key, &packages, manifests, files, &file_texts);
     local_limitations.extend(recognition.limitations.iter().cloned());
+
+    let responsibility = responsibilities::recognize(files, &file_texts);
+    local_limitations.extend(responsibility.limitations.iter().cloned());
     local_limitations.sort();
     local_limitations.dedup();
     limitations.extend(local_limitations.iter().cloned());
@@ -491,6 +498,7 @@ fn build_component(
         role_confidence: recognition.confidence,
         role_confidence_detail: recognition.confidence_detail,
         role_evidence: recognition.roles,
+        directory_responsibilities: responsibility.directories,
         evidence,
         limitations: local_limitations,
         specialized_label,
@@ -737,6 +745,51 @@ mod tests {
         let web = component("@demo/web");
         assert_eq!(web.roles, vec![ComponentRole::Unknown]);
         assert_eq!(web.role_confidence, ComponentConfidence::Undetermined);
+    }
+
+    #[test]
+    fn directory_responsibilities_are_suggested_with_evidence_and_ambiguity() {
+        let topology = topology_for("discovery_responsibility_dirs");
+        let component = topology
+            .components
+            .iter()
+            .find(|item| item.paths.iter().any(|path| path == "src"))
+            .or_else(|| topology.components.first())
+            .expect("component should exist");
+
+        let responsibility = |path: &str| {
+            component
+                .directory_responsibilities
+                .iter()
+                .find(|item| item.path == path)
+                .unwrap_or_else(|| panic!("responsabilidade para {path} deve existir"))
+        };
+
+        let domain = responsibility("src/domain");
+        assert!(
+            domain
+                .candidates
+                .iter()
+                .any(|candidate| candidate == "domínio")
+        );
+        assert_eq!(domain.confidence, ComponentConfidence::Media);
+
+        let models = responsibility("src/models");
+        assert_eq!(models.confidence, ComponentConfidence::Baixa);
+        assert!(
+            models
+                .limitations
+                .iter()
+                .any(|line| line.to_ascii_lowercase().contains("conflito"))
+        );
+
+        let types = responsibility("src/types");
+        assert!(
+            types
+                .candidates
+                .iter()
+                .any(|candidate| candidate == "tipos")
+        );
     }
 
     #[test]

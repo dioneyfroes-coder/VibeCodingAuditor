@@ -24,6 +24,7 @@ export interface CheckupCheck {
 export interface CheckupSection {
   checks: CheckupCheck[];
   limitations: string[];
+  observations?: string[];
 }
 
 /// Estado do contrato serializado pelo núcleo.

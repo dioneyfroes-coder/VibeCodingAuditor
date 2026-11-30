@@ -83,6 +83,9 @@ pub struct CheckupSection {
     pub checks: Vec<CheckupCheck>,
     /// Fronteiras específicas das verificações do check-up.
     pub limitations: Vec<String>,
+    /// Observações factuais da descoberta, sem achado nem aprovação.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub observations: Vec<String>,
 }
 
 /// Formato de saída de um relatório.
@@ -476,6 +479,12 @@ impl AuditReport {
 
         if let Some(checkup) = &self.checkup {
             let mut checkup_lines = vec![String::new(), "Check-up rápido:".to_owned()];
+            if !checkup.observations.is_empty() {
+                checkup_lines.push("  O que foi identificado:".to_owned());
+                for observation in &checkup.observations {
+                    checkup_lines.push(format!("  - {observation}"));
+                }
+            }
             for check in &checkup.checks {
                 checkup_lines.push(format!(
                     "  - [{}] {}: {} — {} achado(s)",
@@ -645,6 +654,15 @@ impl AuditReport {
 
         if let Some(checkup) = &self.checkup {
             let mut checkup_lines = vec![String::new(), "## Check-up rápido".to_owned()];
+            if !checkup.observations.is_empty() {
+                checkup_lines.push(String::new());
+                checkup_lines.push("### O que foi identificado".to_owned());
+                for observation in &checkup.observations {
+                    checkup_lines.push(format!("- {}", markdown_text(observation)));
+                }
+            }
+            checkup_lines.push(String::new());
+            checkup_lines.push("### Verificações".to_owned());
             for check in &checkup.checks {
                 checkup_lines.push(format!(
                     "- **{}:** {} — {} — {} achado(s)",

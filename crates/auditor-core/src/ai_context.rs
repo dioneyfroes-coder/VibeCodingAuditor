@@ -460,6 +460,7 @@ mod tests {
         report.checkup = Some(CheckupSection {
             checks: Vec::new(),
             limitations: vec!["somente imports estáticos foram lidos".to_owned()],
+            observations: Vec::new(),
         });
 
         let text = context(&report, None).expect("context must succeed");

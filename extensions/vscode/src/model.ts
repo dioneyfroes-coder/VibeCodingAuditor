@@ -49,6 +49,7 @@ export interface CheckupCheck {
 export interface CheckupSection {
   checks: CheckupCheck[];
   limitations: string[];
+  observations?: string[];
 }
 
 /// Achado devolvido por `auditor-cli audit --format json`.
@@ -364,6 +365,9 @@ export function discoveryMessages(run: DiscoveryRun, limit = 8): string[] {
 /// Mensagens informativas do check-up, sem transformar revisão em diagnóstico.
 export function checkupMessages(run: CheckupRun): string[] {
   const messages = ['Check-up rápido: verificações que não usam contrato aprovado.'];
+  for (const observation of run.checkup.observations ?? []) {
+    messages.push(`Identificado: ${observation}`);
+  }
   for (const check of run.checkup.checks) {
     messages.push(
       `${check.label}: ${check.status} — ${check.finding_count} ${

@@ -136,6 +136,16 @@ export default function CheckupPanel({
       {report.checkup && (
         <details className="detalhe-bloco">
           <summary>Verificações do check-up</summary>
+          {report.checkup.observations && report.checkup.observations.length > 0 && (
+            <>
+              <p className="detail"><strong>O que foi identificado</strong></p>
+              <ul className="detail">
+                {report.checkup.observations.map((obs, i) => (
+                  <li key={`obs-${i}`}>{obs}</li>
+                ))}
+              </ul>
+            </>
+          )}
           <ul className="detail">
             {report.checkup.checks.map((check) => (
               <li key={check.id}>

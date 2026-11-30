@@ -1214,8 +1214,8 @@ Não foram criados `Cargo.toml`, `auditor.example.toml`, `.gitignore`, diretóri
 
 ### E9.5 — Check-up mais útil e correções de comunicação (30/11/2026, parcial)
 
-- **Decisão:** corrigir a comunicação da verificação de atualizações no desktop para remover redundância de tipo/rótulo. `statusLine()` não prefixa `Atualização:` quando a própria mensagem já é clara; mensagens de atualização ficam diretas e preservam natureza `info/success/error`.
-- **Compatibilidade:** mudança apenas de apresentação no desktop; sem alteração de núcleo, check-up, contratos, SQLite, schema, `rule_id`, dependências, workflows, tag ou release.
-- **Evidência:** `apps/desktop/tests/status.test.mjs` atualizado para validar a composição exibida.
-- **Verificação:** `npm --prefix apps/desktop test` (**62 passed, 0 failed**). Detalhes em `docs/validation/etapa-9/9.5.md`.
-- **Limitação:** 9.5 continua em andamento nos itens de “check-up mais útil” baseados em novos sinais de fronteira; nenhum novo sinal foi promovido a check-up nesta rodada para evitar hipótese apresentada como falha. E2E em janela real e piloto com iniciantes seguem pendentes.
+- **Decisão:** corrigir a comunicação da verificação de atualizações no desktop para remover redundância de tipo/rótulo (`statusLine()` sem prefixo `Atualização:` quando a mensagem já é clara). Acrescentar ao check-up um bloco aditivo `observations` com fatos identificados pela descoberta (componentes, papéis prováveis, estado agregado de relações HTTP observadas), sem criar novo `rule_id`, sem promover hipótese a achado e sem alterar os 3 check-ups estáveis.
+- **Compatibilidade:** `CheckupSection.observations` é aditivo (`serde(default)`, omitido quando vazio); `report_schema_version` do check-up permanece 3; descoberta 2. Sem alteração de contrato, SQLite, `rule_id`, dependências, workflows, tag ou release.
+- **Evidência:** `apps/desktop/tests/status.test.mjs` atualizado; smoke de check-up em `discovery_http_relations` retornou `schema=3`, `findings=0` e observações factuais.
+- **Verificação:** `cargo fmt --all --check`, `cargo test --workspace` (**401 passed, 0 failed**), `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings`, Node/npm (8 + 62 + 29), build Vite e smokes CLI. Detalhes em `docs/validation/etapa-9/9.5.md`.
+- **Limitação:** 9.5 continua parcial: faltam sinais de fronteira adicionais só com evidência suficiente e sem virar achado/regra nova. E2E em janela real e piloto com iniciantes seguem pendentes.

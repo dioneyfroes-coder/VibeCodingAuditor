@@ -4,6 +4,7 @@
 //! pipeline: contrato, descoberta, análise, regras e relatório. Ela não escolhe
 //! regras nem interpreta resultados: apenas encadeia os módulos do núcleo.
 
+use std::collections::BTreeSet;
 use std::error::Error;
 use std::fmt;
 use std::path::Path;
@@ -326,12 +327,13 @@ pub fn checkup_project(root: &Path) -> Result<AuditReport, AuditError> {
     let inventory = discovery::discover_without_contract(root)?;
     let analysis = analysis::analyze_observations(root, &inventory)?;
     let candidates = candidates::build_candidates(&inventory, &analysis);
-    let (mut findings, section) = checkup::evaluate_project(
+    let (mut findings, mut section) = checkup::evaluate_project(
         root,
         &inventory,
         &candidates.observed_dependencies,
         &analysis.coverage,
     );
+    section.observations = checkup_observations(&candidates);
     explain_findings(&mut findings);
 
     let checkup_limitations = section.limitations.clone();
@@ -348,6 +350,50 @@ pub fn checkup_project(root: &Path) -> Result<AuditReport, AuditError> {
     }
     report.limitations.sort();
     Ok(report)
+}
+
+/// Resume observações factuais da descoberta para o check-up, sem achado nem regra.
+fn checkup_observations(candidates: &DiscoveryCandidates) -> Vec<String> {
+    let mut observations = Vec::new();
+    let component_count = candidates.component_topology.components.len();
+    if component_count > 0 {
+        observations.push(format!(
+            "Componentes identificados: {component_count} (com base em manifestos e estrutura observada)."
+        ));
+    }
+    let mut roles: BTreeSet<String> = BTreeSet::new();
+    for component in &candidates.component_topology.components {
+        for role in &component.roles {
+            roles.insert(role.as_str().to_owned());
+        }
+    }
+    if !roles.is_empty() {
+        observations.push(format!(
+            "Papéis prováveis observados: {}. Confirmação humana necessária.",
+            roles.into_iter().collect::<Vec<_>>().join(", ")
+        ));
+    }
+    let matched = candidates
+        .integrations
+        .iter()
+        .filter(|obs| obs.state.as_str() == "matched")
+        .count();
+    let review = candidates
+        .integrations
+        .iter()
+        .filter(|obs| {
+            matches!(
+                obs.state.as_str(),
+                "ambiguous" | "needs_review" | "unresolved"
+            )
+        })
+        .count();
+    if matched > 0 || review > 0 {
+        observations.push(format!(
+            "Relações HTTP observadas: {matched} com correspondência local, {review} exigem revisão ou não foram confirmadas."
+        ));
+    }
+    observations
 }
 
 /// Escolhe o modo pela presença do contrato, sem fallback silencioso.

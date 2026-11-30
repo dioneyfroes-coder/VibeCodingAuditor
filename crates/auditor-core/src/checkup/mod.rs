@@ -128,6 +128,7 @@ pub fn evaluate(
             "Ciclos do check-up usam somente importações estáticas resolvidas para arquivos incluídos; carregamento dinâmico e código gerado podem não aparecer."
                 .to_owned(),
         ],
+        observations: Vec::new(),
     };
 
     (findings, section)
@@ -163,6 +164,7 @@ pub fn evaluate_project(
         CheckupSection {
             checks,
             limitations,
+            observations: Vec::new(),
         },
     )
 }

@@ -1211,3 +1211,11 @@ Não foram criados `Cargo.toml`, `auditor.example.toml`, `.gitignore`, diretóri
 - **Evidência:** fixture `discovery_http_relations` cobre match, ambiguidade, externo, dinâmico e rota sem chamada. Teste de integração valida estados e preservação de evidência.
 - **Verificação:** etapa concluída com `cargo fmt --all --check`, `cargo test --workspace` (**401 passed, 0 failed**), `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings`, Node/`npm` (8 + 62 + 29), build Vite e smokes de CLI em 7 fixtures com `schema=2`, `findings=0`. Detalhes em `docs/validation/etapa-9/9.4.md`.
 - **Limitação:** subconjunto literal inicial (Express/Fastify/NestJS e `fetch`/`axios`); sem resolução de baseURL/proxy/env/template complexo; `probable` reservado pelo enum mas não emitido pelo subconjunto atual. Observações não viram achados. Piloto com iniciantes segue pendente; E2E/builds de distribuição não reexecutados.
+
+### E9.5 — Check-up mais útil e correções de comunicação (30/11/2026, parcial)
+
+- **Decisão:** corrigir a comunicação da verificação de atualizações no desktop para remover redundância de tipo/rótulo. `statusLine()` não prefixa `Atualização:` quando a própria mensagem já é clara; mensagens de atualização ficam diretas e preservam natureza `info/success/error`.
+- **Compatibilidade:** mudança apenas de apresentação no desktop; sem alteração de núcleo, check-up, contratos, SQLite, schema, `rule_id`, dependências, workflows, tag ou release.
+- **Evidência:** `apps/desktop/tests/status.test.mjs` atualizado para validar a composição exibida.
+- **Verificação:** `npm --prefix apps/desktop test` (**62 passed, 0 failed**). Detalhes em `docs/validation/etapa-9/9.5.md`.
+- **Limitação:** 9.5 continua em andamento nos itens de “check-up mais útil” baseados em novos sinais de fronteira; nenhum novo sinal foi promovido a check-up nesta rodada para evitar hipótese apresentada como falha. E2E em janela real e piloto com iniciantes seguem pendentes.

@@ -50,6 +50,9 @@ function countLabel(count: number, singular: string, plural: string): string {
 
 /// Linha única exibida na área de status.
 export function statusLine(status: ActionStatus): string {
+  if (status.action === 'update') {
+    return status.message;
+  }
   return `${ACTION_LABELS[status.action]}: ${status.message}`;
 }
 
@@ -125,22 +128,30 @@ export function builderStatus(message: string, kind: StatusKind = 'info'): Actio
 
 /// Verificação concluída sem uma versão mais nova no manifesto.
 export function updateNoneStatus(): ActionStatus {
-  return { action: 'update', kind: 'info', message: 'nenhuma atualização disponível' };
+  return { action: 'update', kind: 'info', message: 'O aplicativo já está atualizado.' };
 }
 
 /// Manifesto assinado apontou uma versão mais nova; a instalação depende de confirmação.
 export function updateFoundStatus(version: string): ActionStatus {
-  return { action: 'update', kind: 'info', message: `versão ${version} disponível` };
+  return {
+    action: 'update',
+    kind: 'info',
+    message: `Versão ${version} disponível para instalação.`,
+  };
 }
 
 /// Usuário decidiu não instalar a atualização oferecida.
 export function updateCancelledStatus(): ActionStatus {
-  return { action: 'update', kind: 'info', message: 'instalação cancelada' };
+  return { action: 'update', kind: 'info', message: 'Instalação da atualização cancelada.' };
 }
 
 /// Instalação concluída; no Windows o próprio instalador encerra o aplicativo.
 export function updateInstalledStatus(version: string): ActionStatus {
-  return { action: 'update', kind: 'success', message: `versão ${version} instalada` };
+  return {
+    action: 'update',
+    kind: 'success',
+    message: `Versão ${version} instalada. No Windows, abra o aplicativo novamente.`,
+  };
 }
 
 /// Falha operacional, preservando a mensagem recebida do núcleo.

@@ -28,6 +28,10 @@ pub enum IntegrationKind {
     TauriCommand,
     /// Extensão VS Code invocando o executável da CLI.
     CliInvocation,
+    /// Rota HTTP declarada em backend.
+    HttpRoute,
+    /// Chamada HTTP observada em frontend/cliente.
+    HttpCall,
 }
 
 impl IntegrationKind {
@@ -37,6 +41,8 @@ impl IntegrationKind {
             Self::TauriInvoke => "tauri_invoke",
             Self::TauriCommand => "tauri_command",
             Self::CliInvocation => "cli_invocation",
+            Self::HttpRoute => "http_route",
+            Self::HttpCall => "http_call",
         }
     }
 
@@ -46,6 +52,8 @@ impl IntegrationKind {
             Self::TauriInvoke => "frontend Tauri → backend Tauri",
             Self::TauriCommand => "backend Tauri → registro de comando",
             Self::CliInvocation => "extensão VS Code → CLI",
+            Self::HttpRoute => "backend HTTP → rota",
+            Self::HttpCall => "frontend HTTP → chamada",
         }
     }
 }
@@ -56,9 +64,15 @@ impl IntegrationKind {
 pub enum IntegrationState {
     /// Os dois lados foram extraídos como literais e correspondem.
     Matched,
-    /// A chamada é literal, mas o destino não foi confirmado no outro lado.
+    /// Há sinais de relação, mas detalhes não foram resolvidos com certeza.
+    Probable,
+    /// Destino externo identificável.
+    External,
+    /// A chamada ou destino foi encontrado sem par local comprovável.
     Unresolved,
-    /// A extração é ambígua, dinâmica ou depende de geração/wrapper.
+    /// Mais de um destino possível ou extração ambígua.
+    Ambiguous,
+    /// A extração é dinâmica ou depende de geração/wrapper; revisão humana.
     NeedsReview,
 }
 
@@ -67,7 +81,10 @@ impl IntegrationState {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Matched => "correspondida",
+            Self::Probable => "provável",
+            Self::External => "externa",
             Self::Unresolved => "não confirmada",
+            Self::Ambiguous => "ambígua",
             Self::NeedsReview => "revisão necessária",
         }
     }
@@ -116,6 +133,15 @@ pub struct IntegrationDiscovery {
 
 /// Observa integrações nos arquivos do inventário, sem executar projeto algum.
 pub fn observe_integrations(inventory: &Inventory) -> IntegrationDiscovery {
+    let empty = ComponentTopology::default();
+    observe_integrations_with_topology(inventory, &empty)
+}
+
+/// Observa integrações com contexto da topologia genérica de componentes.
+pub fn observe_integrations_with_topology(
+    inventory: &Inventory,
+    topology: &ComponentTopology,
+) -> IntegrationDiscovery {
     let mut texts: BTreeMap<String, String> = BTreeMap::new();
     let mut result = IntegrationDiscovery::default();
 
@@ -181,6 +207,7 @@ pub fn observe_integrations(inventory: &Inventory) -> IntegrationDiscovery {
     }
 
     confirm_invokes(&mut result);
+    observe_http_relations(&texts, topology, &mut result);
     result.observations.sort_by(|left, right| {
         (
             &left.component,
@@ -772,6 +799,408 @@ fn is_identifier_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_'
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct HttpRouteObservation {
+    component: String,
+    source: String,
+    line: usize,
+    method: String,
+    path: String,
+    evidence: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct HttpCallObservation {
+    component: String,
+    source: String,
+    line: usize,
+    method: Option<String>,
+    path: String,
+    evidence: String,
+    dynamic: bool,
+    external: bool,
+}
+
+fn observe_http_relations(
+    texts: &BTreeMap<String, String>,
+    topology: &ComponentTopology,
+    result: &mut IntegrationDiscovery,
+) {
+    let mut routes = Vec::new();
+    let mut calls = Vec::new();
+
+    for (path, text) in texts {
+        let component = component_name_for_file(topology, path, text);
+        let roles = component_roles_for_file(topology, path, text);
+        let is_backend = roles.iter().any(|role| {
+            matches!(
+                role,
+                components::ComponentRole::Backend
+                    | components::ComponentRole::Api
+                    | components::ComponentRole::FullStack
+            )
+        });
+        let is_frontend = roles.iter().any(|role| {
+            matches!(
+                role,
+                components::ComponentRole::Frontend | components::ComponentRole::FullStack
+            )
+        });
+
+        if is_backend || has_backend_route_hint(text) {
+            collect_http_routes(path, text, &component, &mut routes, &mut result.limitations);
+        }
+        if is_frontend || has_frontend_http_hint(text) {
+            collect_http_calls(path, text, &component, &mut calls, &mut result.limitations);
+        }
+    }
+
+    for route in &routes {
+        result.observations.push(IntegrationObservation {
+            component: route.component.clone(),
+            kind: IntegrationKind::HttpRoute,
+            source: route.source.clone(),
+            target: format!("{} {}", route.method.to_ascii_uppercase(), route.path),
+            line: Some(route.line),
+            evidence: route.evidence.clone(),
+            state: IntegrationState::Unresolved,
+            detail: "rota HTTP observada no backend; nenhuma chamada correspondente confirmada"
+                .to_owned(),
+        });
+    }
+
+    for call in &calls {
+        if call.dynamic {
+            result.observations.push(IntegrationObservation {
+                component: call.component.clone(),
+                kind: IntegrationKind::HttpCall,
+                source: call.source.clone(),
+                target: call.path.clone(),
+                line: Some(call.line),
+                evidence: call.evidence.clone(),
+                state: IntegrationState::NeedsReview,
+                detail: "URL ou método dinâmico; nenhuma associação automática foi feita"
+                    .to_owned(),
+            });
+            result.limitations.push(format!(
+                "{}:{} — chamada HTTP dinâmica não foi associada a destino local",
+                call.source, call.line
+            ));
+            continue;
+        }
+        if call.external {
+            result.observations.push(IntegrationObservation {
+                component: call.component.clone(),
+                kind: IntegrationKind::HttpCall,
+                source: call.source.clone(),
+                target: call.path.clone(),
+                line: Some(call.line),
+                evidence: call.evidence.clone(),
+                state: IntegrationState::External,
+                detail: "destino externo identificável; não foi associado a componente local"
+                    .to_owned(),
+            });
+            continue;
+        }
+
+        let method = call.method.as_deref().unwrap_or("ANY");
+        let matches: Vec<&HttpRouteObservation> = routes
+            .iter()
+            .filter(|route| route_matches_call(route, method, &call.path))
+            .collect();
+        let (state, detail) = match matches.len() {
+            0 => (
+                IntegrationState::Unresolved,
+                "chamada HTTP local observada sem rota local correspondente comprovável".to_owned(),
+            ),
+            1 => (
+                IntegrationState::Matched,
+                format!(
+                    "método e caminho correspondem à rota em {}:{}",
+                    matches[0].source, matches[0].line
+                ),
+            ),
+            _ => {
+                let options = matches
+                    .iter()
+                    .map(|route| format!("{}:{}", route.source, route.line))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                (
+                    IntegrationState::Ambiguous,
+                    format!("mais de um destino local possível: {options}"),
+                )
+            }
+        };
+        result.observations.push(IntegrationObservation {
+            component: call.component.clone(),
+            kind: IntegrationKind::HttpCall,
+            source: call.source.clone(),
+            target: format!("{} {}", method.to_ascii_uppercase(), call.path),
+            line: Some(call.line),
+            evidence: call.evidence.clone(),
+            state,
+            detail,
+        });
+    }
+
+    let matched_targets: BTreeSet<String> = result
+        .observations
+        .iter()
+        .filter(|obs| {
+            obs.kind == IntegrationKind::HttpCall && obs.state == IntegrationState::Matched
+        })
+        .map(|obs| obs.target.clone())
+        .collect();
+    for route in &mut result.observations {
+        if route.kind != IntegrationKind::HttpRoute || route.state != IntegrationState::Unresolved {
+            continue;
+        }
+        if matched_targets.contains(&route.target) {
+            route.state = IntegrationState::Matched;
+            route.detail = "rota HTTP corresponde a chamada local observada".to_owned();
+        }
+    }
+}
+
+fn component_name_for_file(topology: &ComponentTopology, path: &str, text: &str) -> String {
+    if let Some(label) = components::specialized_label(path, text) {
+        return label.to_owned();
+    }
+    components::component_for_path(topology, path)
+        .map(|item| item.name.clone())
+        .unwrap_or_else(|| "raiz".to_owned())
+}
+
+fn component_roles_for_file(
+    topology: &ComponentTopology,
+    path: &str,
+    text: &str,
+) -> Vec<components::ComponentRole> {
+    if let Some(component) = components::component_for_path(topology, path) {
+        return component.roles.clone();
+    }
+    if components::specialized_label(path, text) == Some(DESKTOP_FRONTEND_LABEL) {
+        return vec![components::ComponentRole::Frontend];
+    }
+    if components::specialized_label(path, text) == Some(DESKTOP_BACKEND_LABEL) {
+        return vec![components::ComponentRole::Backend];
+    }
+    Vec::new()
+}
+
+fn has_backend_route_hint(text: &str) -> bool {
+    [
+        "app.get(",
+        "router.post(",
+        "fastify.get(",
+        "@Get(",
+        "@Controller(",
+    ]
+    .iter()
+    .any(|needle| text.contains(needle))
+}
+
+fn has_frontend_http_hint(text: &str) -> bool {
+    ["fetch(", "axios.get(", "axios.post(", "axios("]
+        .iter()
+        .any(|needle| text.contains(needle))
+}
+
+fn collect_http_routes(
+    path: &str,
+    text: &str,
+    component: &str,
+    routes: &mut Vec<HttpRouteObservation>,
+    limitations: &mut Vec<String>,
+) {
+    let methods = ["get", "post", "put", "delete", "patch"];
+    for (index, line) in text.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("//") || trimmed.starts_with("/*") || trimmed.starts_with('*') {
+            continue;
+        }
+        for method in methods {
+            for pattern in [format!(".{method}("), format!("@{}(", capitalize(method))] {
+                if let Some(pos) = line.find(&pattern) {
+                    let arg_start = pos + pattern.len();
+                    match first_argument(line, arg_start) {
+                        Argument::Literal(route_path) if route_path.starts_with('/') => {
+                            routes.push(HttpRouteObservation {
+                                component: component.to_owned(),
+                                source: path.to_owned(),
+                                line: index + 1,
+                                method: method.to_owned(),
+                                path: normalize_http_path(&route_path),
+                                evidence: trimmed.to_owned(),
+                            });
+                        }
+                        Argument::Literal(_) => {}
+                        Argument::Dynamic(expr) => {
+                            limitations.push(format!(
+                                "{}:{} — rota HTTP dinâmica '{}' não foi associada",
+                                path,
+                                index + 1,
+                                expr
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn collect_http_calls(
+    path: &str,
+    text: &str,
+    component: &str,
+    calls: &mut Vec<HttpCallObservation>,
+    limitations: &mut Vec<String>,
+) {
+    for (index, line) in text.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("//") || trimmed.starts_with("/*") || trimmed.starts_with('*') {
+            continue;
+        }
+        if let Some(pos) = find_word_outside_literals(line, "fetch")
+            && line.as_bytes().get(pos + 5) == Some(&b'(')
+        {
+            match first_argument(line, pos + 6) {
+                Argument::Literal(url) => calls.push(http_call_from_url(
+                    component,
+                    path,
+                    index + 1,
+                    None,
+                    url,
+                    trimmed.to_owned(),
+                    line,
+                )),
+                Argument::Dynamic(expr) => {
+                    calls.push(HttpCallObservation {
+                        component: component.to_owned(),
+                        source: path.to_owned(),
+                        line: index + 1,
+                        method: None,
+                        path: expr.clone(),
+                        evidence: trimmed.to_owned(),
+                        dynamic: true,
+                        external: false,
+                    });
+                    limitations.push(format!(
+                        "{}:{} — fetch com URL dinâmica '{}' não foi associado",
+                        path,
+                        index + 1,
+                        expr
+                    ));
+                }
+            }
+        }
+        for method in ["get", "post", "put", "delete", "patch"] {
+            let needle = format!("axios.{method}(");
+            if let Some(pos) = line.find(&needle) {
+                let arg_start = pos + needle.len();
+                match first_argument(line, arg_start) {
+                    Argument::Literal(url) => calls.push(http_call_from_url(
+                        component,
+                        path,
+                        index + 1,
+                        Some(method.to_owned()),
+                        url,
+                        trimmed.to_owned(),
+                        line,
+                    )),
+                    Argument::Dynamic(expr) => {
+                        calls.push(HttpCallObservation {
+                            component: component.to_owned(),
+                            source: path.to_owned(),
+                            line: index + 1,
+                            method: Some(method.to_owned()),
+                            path: expr.clone(),
+                            evidence: trimmed.to_owned(),
+                            dynamic: true,
+                            external: false,
+                        });
+                        limitations.push(format!(
+                            "{}:{} — axios.{method} com URL dinâmica '{}' não foi associado",
+                            path,
+                            index + 1,
+                            expr
+                        ));
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn http_call_from_url(
+    component: &str,
+    path: &str,
+    line: usize,
+    explicit_method: Option<String>,
+    url: String,
+    evidence: String,
+    full_line: &str,
+) -> HttpCallObservation {
+    let method = explicit_method.or_else(|| extract_fetch_method(full_line));
+    let external = url.starts_with("http://") || url.starts_with("https://");
+    let dynamic = url.contains("${") || (!url.starts_with('/') && !external);
+    let normalized = if external || dynamic {
+        url
+    } else {
+        normalize_http_path(&url)
+    };
+    HttpCallObservation {
+        component: component.to_owned(),
+        source: path.to_owned(),
+        line,
+        method,
+        path: normalized,
+        evidence,
+        dynamic,
+        external,
+    }
+}
+
+fn extract_fetch_method(line: &str) -> Option<String> {
+    let lower = line.to_ascii_lowercase();
+    for method in ["get", "post", "put", "delete", "patch"] {
+        if lower.contains(&format!("method: '{method}'"))
+            || lower.contains(&format!("method: \"{method}\""))
+        {
+            return Some(method.to_owned());
+        }
+    }
+    None
+}
+
+fn normalize_http_path(path: &str) -> String {
+    let no_query = path.split(['?', '#']).next().unwrap_or(path);
+    if no_query.is_empty() {
+        "/".to_owned()
+    } else if no_query.starts_with('/') {
+        no_query.to_owned()
+    } else {
+        format!("/{no_query}")
+    }
+}
+
+fn route_matches_call(route: &HttpRouteObservation, method: &str, path: &str) -> bool {
+    let method_ok = method == "ANY" || route.method.eq_ignore_ascii_case(method);
+    method_ok && normalize_http_path(&route.path) == normalize_http_path(path)
+}
+
+fn capitalize(value: &str) -> String {
+    let mut chars = value.chars();
+    let Some(first) = chars.next() else {
+        return String::new();
+    };
+    let mut out = first.to_ascii_uppercase().to_string();
+    out.push_str(chars.as_str());
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
@@ -892,6 +1321,54 @@ mod tests {
                 .iter()
                 .all(|item| item.languages.iter().all(|language| language.files > 0))
         );
+    }
+
+    #[test]
+    fn http_relations_are_classified_without_inventing_destinations() {
+        let root = fixture("discovery_http_relations");
+        let inventory = discover_without_contract(&root).expect("fixture inventory must succeed");
+        let analysis =
+            analyze_observations(&root, &inventory).expect("observation analysis must succeed");
+        let files: BTreeSet<&str> = inventory
+            .files
+            .iter()
+            .map(|file| file.path.as_str())
+            .collect();
+        let manifests = read_manifests(&root, &files);
+        let topology =
+            components::build_topology(&root, &inventory, &analysis, &manifests.observations);
+        let result = observe_integrations_with_topology(&inventory, &topology);
+
+        let calls: Vec<&IntegrationObservation> = result
+            .observations
+            .iter()
+            .filter(|obs| obs.kind == IntegrationKind::HttpCall)
+            .collect();
+        assert!(calls.iter().any(|obs| {
+            obs.state == IntegrationState::Matched && obs.target.contains("POST /api/users")
+        }));
+        assert!(calls.iter().any(|obs| {
+            obs.state == IntegrationState::Ambiguous && obs.target.contains("/api/users")
+        }));
+        assert!(calls.iter().any(
+            |obs| obs.state == IntegrationState::External && obs.target.contains("example.com")
+        ));
+        assert!(
+            calls
+                .iter()
+                .any(|obs| obs.state == IntegrationState::NeedsReview)
+        );
+        assert!(
+            calls
+                .iter()
+                .any(|obs| obs.state == IntegrationState::Unresolved
+                    && obs.target.contains("/api/missing"))
+        );
+        assert!(result.observations.iter().any(|obs| {
+            obs.kind == IntegrationKind::HttpRoute
+                && obs.state == IntegrationState::Matched
+                && obs.target.contains("/api/users")
+        }));
     }
 
     #[test]

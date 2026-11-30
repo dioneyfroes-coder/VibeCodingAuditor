@@ -175,7 +175,6 @@ pub fn build_candidates(inventory: &Inventory, analysis: &Analysis) -> Discovery
         ))
     });
 
-    let integration_discovery = integrations::observe_integrations(inventory);
     let manifests: ManifestDiscovery = super::manifests::read_manifests(&inventory.root, &files);
     let component_topology = components::build_topology(
         &inventory.root,
@@ -183,6 +182,8 @@ pub fn build_candidates(inventory: &Inventory, analysis: &Analysis) -> Discovery
         analysis,
         &manifests.observations,
     );
+    let integration_discovery =
+        integrations::observe_integrations_with_topology(inventory, &component_topology);
     let components = integrations::build_component_coverage(inventory, &component_topology);
     for observation in &manifests.observations {
         limitations.extend(observation.limitations.iter().cloned());

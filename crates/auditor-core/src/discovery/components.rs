@@ -2,8 +2,10 @@
 //!
 //! Este módulo não aprova arquitetura e não emite achados. Ele descreve partes
 //! do repositório a partir de manifests declarados e, quando não há manifesto,
-//! de agrupamentos de diretório explicitamente marcados como hipótese. Nomes
-//! como `apps`, `crates` ou `extensions` não têm significado especial aqui.
+//! de agrupamentos de diretório explicitamente marcados como hipótese. Sinais
+//! de frameworks e papéis prováveis são acrescentados por `discovery::ecosystems`,
+//! sempre como observação. Nomes como `apps`, `crates` ou `extensions` não têm
+//! significado especial aqui.
 //!
 //! Detectores especializados (Tauri, VS Code) são apenas rótulos opcionais
 //! obtidos por assinatura no conteúdo dos arquivos. Eles ajudam a preservar
@@ -17,6 +19,7 @@ use serde::Serialize;
 
 use super::Inventory;
 use super::candidates::{LanguageCoverage, analyzer_for, manifest_directory};
+use super::ecosystems::{self, EcosystemRecognition, EcosystemSignal, RoleEvidence};
 use super::manifests::ManifestObservation;
 use crate::analysis::Analysis;
 
@@ -137,9 +140,6 @@ impl ComponentConfidence {
     }
 }
 
-/// Racional fixo enquanto não houver reconhecedor de papel nesta subfase.
-const UNDETERMINED_ROLE_DETAIL: &str = "sem reconhecedor de papel ativo: papéis permanecem unknown e rótulos especializados são apenas indícios opcionais";
-
 /// Pacote declarado em manifesto, distinto da unidade funcional inferida.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct DeclaredPackage {
@@ -175,6 +175,9 @@ pub struct ComponentObservation {
     pub languages: Vec<LanguageCoverage>,
     /// Ecossistemas declarados no componente.
     pub ecosystems: Vec<String>,
+    /// Sinais de frameworks, bibliotecas e configurações reconhecidos.
+    #[serde(default)]
+    pub ecosystem_signals: Vec<EcosystemSignal>,
     /// Pacotes declarados que originaram o componente.
     pub packages: Vec<DeclaredPackage>,
     /// Papéis sugeridos; `unknown` quando não há sinal suficiente.
@@ -185,6 +188,9 @@ pub struct ComponentObservation {
     /// Motivo determinístico da confiança atribuída ao papel.
     #[serde(default)]
     pub role_confidence_detail: String,
+    /// Evidências por papel sugerido, com confiança individual.
+    #[serde(default)]
+    pub role_evidence: Vec<RoleEvidence>,
     /// Evidências curtas da observação.
     pub evidence: Vec<String>,
     /// Ressalvas locais do componente.
@@ -303,6 +309,7 @@ pub fn build_topology(
                 &files,
                 &roots,
                 &root_ids,
+                manifests,
                 &mut limitations,
             )
         })
@@ -365,6 +372,7 @@ fn build_component(
     files: &[&str],
     roots: &BTreeMap<String, ComponentRoot>,
     root_ids: &BTreeMap<String, String>,
+    manifests: &[ManifestObservation],
     limitations: &mut Vec<String>,
 ) -> ComponentObservation {
     let mut packages = root.packages.clone();
@@ -432,6 +440,24 @@ fn build_component(
             packages.len()
         ));
     }
+
+    let mut file_texts: BTreeMap<&str, String> = BTreeMap::new();
+    for file in files {
+        match fs::read_to_string(
+            project_root.join(file.replace('/', std::path::MAIN_SEPARATOR_STR)),
+        ) {
+            Ok(text) => {
+                file_texts.insert(file, text);
+            }
+            Err(error) => local_limitations.push(format!(
+                "{file} não pôde ser lida para reconhecimento: {error}"
+            )),
+        }
+    }
+
+    let recognition: EcosystemRecognition =
+        ecosystems::recognize(project_root, key, &packages, manifests, files, &file_texts);
+    local_limitations.extend(recognition.limitations.iter().cloned());
     local_limitations.sort();
     local_limitations.dedup();
     limitations.extend(local_limitations.iter().cloned());
@@ -444,7 +470,12 @@ fn build_component(
         .max_by_key(|candidate| root_depth(candidate))
         .and_then(|candidate| root_ids.get(candidate).cloned());
 
-    let specialized_label = dominant_specialized_label(project_root, files);
+    let specialized_label = dominant_specialized_label(&file_texts);
+    let roles: Vec<ComponentRole> = if recognition.roles.is_empty() {
+        vec![ComponentRole::Unknown]
+    } else {
+        recognition.roles.iter().map(|item| item.role).collect()
+    };
 
     ComponentObservation {
         id: component_id(key, root),
@@ -455,10 +486,12 @@ fn build_component(
         files: files.len(),
         languages,
         ecosystems,
+        ecosystem_signals: recognition.signals,
         packages,
-        roles: vec![ComponentRole::Unknown],
-        role_confidence: ComponentConfidence::Undetermined,
-        role_confidence_detail: UNDETERMINED_ROLE_DETAIL.to_owned(),
+        roles,
+        role_confidence: recognition.confidence,
+        role_confidence_detail: recognition.confidence_detail,
+        role_evidence: recognition.roles,
         evidence,
         limitations: local_limitations,
         specialized_label,
@@ -475,16 +508,11 @@ fn component_id(key: &str, root: &ComponentRoot) -> String {
     }
 }
 
-/// Rótulo especializado predominante nos arquivos do componente.
-fn dominant_specialized_label(project_root: &Path, files: &[&str]) -> Option<String> {
+/// Rótulo especializado predominante nos textos já lidos do componente.
+fn dominant_specialized_label(texts: &BTreeMap<&str, String>) -> Option<String> {
     let mut counts: BTreeMap<&'static str, usize> = BTreeMap::new();
-    for file in files {
-        let Ok(text) =
-            fs::read_to_string(project_root.join(file.replace('/', std::path::MAIN_SEPARATOR_STR)))
-        else {
-            continue;
-        };
-        if let Some(label) = specialized_label(file, &text) {
+    for (file, text) in texts {
+        if let Some(label) = specialized_label(file, text) {
             *counts.entry(label).or_default() += 1;
         }
     }
@@ -584,6 +612,7 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
+    use super::ecosystems::{SignalOrigin, UNDETERMINED_ROLE_DETAIL};
     use crate::analysis::analyze_observations;
     use crate::discovery::discover_without_contract;
     use crate::discovery::manifests::read_manifests;
@@ -656,11 +685,101 @@ mod tests {
             "não determinada"
         );
 
-        let topology = topology_for("discovery_generic_topology");
+        let topology = topology_for("discovery_no_contract");
         assert!(topology.components.iter().all(|component| {
             component.role_confidence == ComponentConfidence::Undetermined
                 && component.role_confidence_detail == UNDETERMINED_ROLE_DETAIL
+                && component.roles == vec![ComponentRole::Unknown]
         }));
+    }
+
+    #[test]
+    fn a_react_dependency_alone_does_not_prove_a_frontend_application() {
+        let topology = topology_for("discovery_generic_topology");
+        let vitrine = topology
+            .components
+            .iter()
+            .find(|component| component.name == "@loja/vitrine")
+            .expect("vitrine component must exist");
+        assert_eq!(vitrine.roles, vec![ComponentRole::Unknown]);
+        assert_eq!(vitrine.role_confidence, ComponentConfidence::Undetermined);
+        assert!(
+            vitrine
+                .ecosystem_signals
+                .iter()
+                .any(|signal| signal.name == "react" && signal.origins.contains(&SignalOrigin::DeclaredDependency))
+        );
+    }
+
+    #[test]
+    fn development_dependency_does_not_prove_a_backend() {
+        let topology = topology_for("discovery_manifest_npm_workspace");
+        let component = |name: &str| {
+            topology
+                .components
+                .iter()
+                .find(|item| item.name == name)
+                .unwrap_or_else(|| panic!("componente {name} deve existir"))
+        };
+        let api = component("@demo/api");
+        assert_eq!(api.roles, vec![ComponentRole::Backend]);
+        assert_eq!(api.role_confidence, ComponentConfidence::Media);
+        assert!(api.role_evidence.iter().any(|evidence| {
+            evidence.role == ComponentRole::Backend
+                && evidence.detail.contains("não confirmado")
+        }));
+        let web = component("@demo/web");
+        assert_eq!(web.roles, vec![ComponentRole::Unknown]);
+        assert_eq!(web.role_confidence, ComponentConfidence::Undetermined);
+    }
+
+    #[test]
+    fn recognizers_combine_manifest_config_and_source_evidence() {
+        let topology = topology_for("discovery_ecosystem_signals");
+        let component = |name: &str| {
+            topology
+                .components
+                .iter()
+                .find(|item| item.name == name)
+                .unwrap_or_else(|| panic!("componente {name} deve existir"))
+        };
+        let web = component("@demo/site");
+        assert!(web.roles.contains(&ComponentRole::Frontend));
+        assert_eq!(web.role_confidence, ComponentConfidence::Alta);
+        assert!(web.role_evidence.iter().any(|evidence| {
+            evidence.role == ComponentRole::Frontend
+                && evidence.confidence == ComponentConfidence::Alta
+        }));
+        assert!(web.ecosystem_signals.iter().any(|signal| {
+            signal.name == "vite" && signal.origins.contains(&SignalOrigin::Configuration)
+        }));
+
+        let full = component("@demo/painel");
+        assert!(full.roles.contains(&ComponentRole::FullStack));
+        assert_eq!(full.role_confidence, ComponentConfidence::Alta);
+
+        let api = component("@demo/servidor");
+        assert!(api.roles.contains(&ComponentRole::Backend));
+        assert_eq!(api.role_confidence, ComponentConfidence::Alta);
+
+        let library = component("@demo/utilitarios");
+        assert!(library.roles.contains(&ComponentRole::Library));
+        assert_eq!(library.role_confidence, ComponentConfidence::Media);
+
+        let cli = component("@demo/ferramenta");
+        assert!(cli.roles.contains(&ComponentRole::Cli));
+        assert_eq!(cli.role_confidence, ComponentConfidence::Alta);
+        assert!(cli.ecosystem_signals.iter().any(|signal| {
+            signal.name == "node-executavel"
+                && signal.origins.contains(&SignalOrigin::PackageMetadata)
+        }));
+        assert!(
+            topology
+                .components
+                .iter()
+                .all(|item| item.roles.iter().all(|role| *role != ComponentRole::Unknown)
+                    || item.role_confidence == ComponentConfidence::Undetermined)
+        );
     }
 
     #[test]
@@ -787,11 +906,16 @@ mod tests {
         assert!(topology.components.iter().any(|component| {
             component.specialized_label.as_deref() == Some(VSCODE_EXTENSION_LABEL)
         }));
+        assert!(topology.components.iter().any(|component| {
+            component.roles.contains(&ComponentRole::Frontend)
+                && component.role_confidence >= ComponentConfidence::Media
+        }));
         assert!(
             topology
                 .components
                 .iter()
-                .all(|component| component.roles.contains(&ComponentRole::Unknown))
+                .all(|component| component.roles.iter().all(|role| *role != ComponentRole::Unknown)
+                    || component.role_confidence == ComponentConfidence::Undetermined)
         );
         assert!(topology.components.iter().any(|component| {
             component

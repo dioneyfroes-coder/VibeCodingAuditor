@@ -18,6 +18,9 @@ pub mod candidates;
 /// Topologia genérica de componentes, pacotes e papéis sugeridos.
 pub mod components;
 
+/// Reconhecimento determinístico de ecossistemas, frameworks e papéis prováveis.
+pub mod ecosystems;
+
 /// Leitura declarativa de `package.json`, `pyproject.toml` e `go.mod`.
 pub mod manifests;
 

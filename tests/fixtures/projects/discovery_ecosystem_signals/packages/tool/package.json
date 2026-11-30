@@ -1,0 +1,10 @@
+{
+  "name": "@demo/ferramenta",
+  "version": "1.0.0",
+  "bin": {
+    "demo": "./bin/demo.js"
+  },
+  "dependencies": {
+    "commander": "^14.0.0"
+  }
+}

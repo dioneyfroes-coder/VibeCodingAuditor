@@ -1266,6 +1266,27 @@ fn topology_text_lines(topology: &ComponentTopology) -> Vec<String> {
                 component.role_confidence_detail
             ));
         }
+        for signal in &component.ecosystem_signals {
+            lines.push(format!(
+                "      sinal: {} [{}]",
+                signal.name,
+                signal.kind.label()
+            ));
+            for evidence in signal.evidence.iter().take(2) {
+                lines.push(format!("      evidência do sinal: {evidence}"));
+            }
+        }
+        for evidence in &component.role_evidence {
+            lines.push(format!(
+                "      papel observado: {} ({}) — {}",
+                evidence.role.label(),
+                evidence.confidence.as_str(),
+                evidence.detail
+            ));
+            for line in evidence.evidence.iter().take(2) {
+                lines.push(format!("      evidência do papel: {line}"));
+            }
+        }
         for package in &component.packages {
             lines.push(format!(
                 "      pacote declarado: {} [{}]",
@@ -1324,6 +1345,33 @@ fn topology_markdown_lines(topology: &ComponentTopology) -> Vec<String> {
                 "- **Base da confiança:** {}",
                 markdown_text(&component.role_confidence_detail)
             ));
+        }
+        for signal in &component.ecosystem_signals {
+            lines.push(format!(
+                "- **Sinal:** `{}` [{}]",
+                markdown_text(&signal.name),
+                signal.kind.label()
+            ));
+            for evidence in signal.evidence.iter().take(2) {
+                lines.push(format!(
+                    "- **Evidência do sinal:** `{}`",
+                    markdown_text(evidence)
+                ));
+            }
+        }
+        for evidence in &component.role_evidence {
+            lines.push(format!(
+                "- **Papel observado:** {} ({}) — {}",
+                evidence.role.label(),
+                evidence.confidence.as_str(),
+                markdown_text(&evidence.detail)
+            ));
+            for line in evidence.evidence.iter().take(2) {
+                lines.push(format!(
+                    "- **Evidência do papel:** `{}`",
+                    markdown_text(line)
+                ));
+            }
         }
         for package in &component.packages {
             lines.push(format!(
@@ -2287,6 +2335,87 @@ mod tests {
                 .iter()
                 .any(|item| item["kind"] == "tauri_invoke" && item["state"] == "matched")
         );
+    }
+
+    #[test]
+    fn discovery_report_shows_ecosystem_signals_and_role_evidence() {
+        let report = crate::audit::discover_project(&project_fixture("discovery_ecosystem_signals"))
+            .expect("discovery must succeed");
+        let text = report
+            .render(ReportFormat::Text)
+            .expect("text rendering cannot fail");
+        let markdown = report
+            .render(ReportFormat::Markdown)
+            .expect("Markdown rendering cannot fail");
+        let output = report
+            .render(ReportFormat::Json)
+            .expect("JSON rendering must succeed");
+        let value: serde_json::Value = serde_json::from_str(&output).expect("JSON must be valid");
+
+        assert_eq!(value["report_schema_version"], 2);
+        assert_eq!(
+            value["findings"].as_array().map(|items| items.len()),
+            Some(0),
+            "descoberta não gera achados"
+        );
+        for label in [
+            "sinal: react",
+            "papel observado: frontend (alta)",
+            "papel observado: backend (alta)",
+            "papel observado: full-stack (alta)",
+            "papel observado: biblioteca (média)",
+            "papel observado: CLI (alta)",
+        ] {
+            assert!(text.contains(label), "texto deve conter {label}");
+        }
+        for label in [
+            "- **Sinal:** `react`",
+            "- **Papel observado:** frontend (alta)",
+            "- **Papel observado:** backend (alta)",
+            "- **Papel observado:** full-stack (alta)",
+            "- **Papel observado:** biblioteca (média)",
+            "- **Papel observado:** CLI (alta)",
+        ] {
+            assert!(markdown.contains(label), "Markdown deve conter {label}");
+        }
+
+        let components = value["candidates"]["component_topology"]["components"]
+            .as_array()
+            .expect("component topology must be an array");
+        let find = |name: &str| {
+            components
+                .iter()
+                .find(|item| item["name"].as_str() == Some(name))
+                .unwrap_or_else(|| panic!("componente {name} deve existir"))
+        };
+        let web = find("@demo/site");
+        assert!(web["ecosystem_signals"]
+            .as_array()
+            .expect("signals must be an array")
+            .iter()
+            .any(|item| item["name"].as_str() == Some("vite")));
+        assert!(web["role_evidence"]
+            .as_array()
+            .expect("role evidence must be an array")
+            .iter()
+            .any(|item| {
+                item["role"].as_str() == Some("frontend")
+                    && item["confidence"].as_str() == Some("alta")
+            }));
+        for (name, role) in [
+            ("@demo/servidor", "backend"),
+            ("@demo/painel", "full_stack"),
+            ("@demo/utilitarios", "library"),
+            ("@demo/ferramenta", "cli"),
+        ] {
+            let component = find(name);
+            assert!(component["roles"]
+                .as_array()
+                .expect("roles must be an array")
+                .iter()
+                .any(|item| item.as_str() == Some(role)));
+            assert_ne!(component["role_confidence"].as_str(), Some("não determinada"));
+        }
     }
 
     #[test]

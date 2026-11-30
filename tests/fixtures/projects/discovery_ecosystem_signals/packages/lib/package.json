@@ -1,0 +1,9 @@
+{
+  "name": "@demo/utilitarios",
+  "version": "1.0.0",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "peerDependencies": {
+    "react": "^19.0.0"
+  }
+}

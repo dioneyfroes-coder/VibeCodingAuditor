@@ -201,6 +201,82 @@ export interface ProjectRunStatus {
   contract: { status: string; schema_version?: number };
 }
 
+export type ComponentOrigin = 'declared_package' | 'inferred_directory';
+export type ComponentRole =
+  | 'frontend'
+  | 'backend'
+  | 'api'
+  | 'full_stack'
+  | 'library'
+  | 'cli'
+  | 'desktop_app'
+  | 'worker'
+  | 'shared'
+  | 'unknown';
+export type ComponentConfidence = 'alta' | 'média' | 'baixa' | 'não determinada';
+
+export interface ResponsibilityCandidate {
+  path: string;
+  candidates: string[];
+  confidence: ComponentConfidence;
+  confidence_detail: string;
+  evidence: string[];
+  limitations: string[];
+}
+
+export interface EcosystemSignal {
+  name: string;
+  kind: string;
+  evidence: string[];
+  limitations: string[];
+}
+
+export interface ComponentObservation {
+  id: string;
+  name: string;
+  origin: ComponentOrigin;
+  paths: string[];
+  files: number;
+  ecosystems: string[];
+  roles: ComponentRole[];
+  role_confidence: ComponentConfidence;
+  role_confidence_detail?: string;
+  ecosystem_signals?: EcosystemSignal[];
+  directory_responsibilities?: ResponsibilityCandidate[];
+  evidence: string[];
+  limitations: string[];
+}
+
+export interface ComponentTopology {
+  components: ComponentObservation[];
+  limitations: string[];
+}
+
+export type IntegrationKind =
+  | 'tauri_invoke'
+  | 'tauri_command'
+  | 'cli_invocation'
+  | 'http_route'
+  | 'http_call';
+export type IntegrationState =
+  | 'matched'
+  | 'probable'
+  | 'external'
+  | 'unresolved'
+  | 'ambiguous'
+  | 'needs_review';
+
+export interface IntegrationObservation {
+  component: string;
+  kind: IntegrationKind;
+  source: string;
+  target: string;
+  line: number | null;
+  evidence: string;
+  state: IntegrationState;
+  detail: string;
+}
+
 export interface DiscoveryCandidates {
   candidate_modules: Array<{
     name: string;
@@ -212,6 +288,8 @@ export interface DiscoveryCandidates {
   observed_dependencies: ObservedDependency[];
   ambiguities: Ambiguity[];
   languages: Array<{ extension: string; files: number; analyzer: string | null }>;
+  component_topology?: ComponentTopology;
+  integrations?: IntegrationObservation[];
   limitations: string[];
 }
 
@@ -919,6 +997,143 @@ export function observationLines(report: DiscoveryReport | null, limit = 8): str
       `${dependency.source} → ${dependency.target} [${dependency.resolution}]`,
     );
   return [...dependencies, ...report.candidates.limitations];
+}
+
+const ROLE_LABELS: Record<ComponentRole, string> = {
+  frontend: 'interface (frontend)',
+  backend: 'servidor (backend)',
+  api: 'API',
+  full_stack: 'interface e servidor no mesmo pacote (full-stack)',
+  library: 'biblioteca reutilizável',
+  cli: 'programa de linha de comando (CLI)',
+  desktop_app: 'aplicação desktop',
+  worker: 'processamento em segundo plano (worker)',
+  shared: 'código compartilhado',
+  unknown: 'papel não determinado',
+};
+
+const CONFIDENCE_LABELS: Record<ComponentConfidence, string> = {
+  alta: 'confiança alta',
+  média: 'confiança média',
+  baixa: 'confiança baixa',
+  'não determinada': 'confiança não determinada',
+};
+
+const ORIGIN_LABELS: Record<ComponentOrigin, string> = {
+  declared_package: 'confirmado por manifesto declarado',
+  inferred_directory: 'hipótese por agrupamento de diretório',
+};
+
+const INTEGRATION_KIND_LABELS: Record<IntegrationKind, string> = {
+  tauri_invoke: 'chamada do frontend desktop para o backend desktop',
+  tauri_command: 'comando registrado no backend desktop',
+  cli_invocation: 'extensão chamando o programa de linha de comando (CLI)',
+  http_route: 'rota HTTP no servidor',
+  http_call: 'chamada HTTP do cliente/interface',
+};
+
+const INTEGRATION_STATE_LABELS: Record<IntegrationState, string> = {
+  matched: 'confirmada localmente',
+  probable: 'provável, mas ainda precisa de revisão',
+  external: 'aponta para endereço externo',
+  unresolved: 'não confirmada localmente',
+  ambiguous: 'ambígua (mais de uma possibilidade)',
+  needs_review: 'precisa de revisão',
+};
+
+/// Resumo simples do tipo provável de projeto, sem afirmar como fato confirmado.
+export function discoveryProjectKind(report: DiscoveryReport): string {
+  const components = report.candidates.component_topology?.components ?? [];
+  if (components.length === 0) {
+    return 'Não foi possível identificar partes principais com confiança suficiente.';
+  }
+  const roles = new Set(components.flatMap((component) => component.roles));
+  const origins = new Set(components.map((component) => component.origin));
+  const hasFrontend = roles.has('frontend');
+  const hasBackend = roles.has('backend') || roles.has('api');
+  const hasFullStack = roles.has('full_stack');
+  const hasDesktop = roles.has('desktop_app');
+  const hasCli = roles.has('cli');
+  const hasOnlyUnknown = roles.size === 1 && roles.has('unknown');
+
+  let kind = 'Parece ser um projeto de software com partes identificadas.';
+  if (hasFrontend && hasBackend) {
+    kind = 'Parece ser um projeto com interface e servidor/API em partes separadas.';
+  } else if (hasFullStack) {
+    kind = 'Parece ser um projeto com interface e servidor no mesmo pacote (full-stack).';
+  } else if (hasFrontend) {
+    kind = 'Parece ser um projeto com interface (frontend).';
+  } else if (hasBackend) {
+    kind = 'Parece ser um projeto com servidor/API (backend).';
+  } else if (hasDesktop) {
+    kind = 'Parece ser uma aplicação desktop.';
+  } else if (hasCli) {
+    kind = 'Parece ser um programa de linha de comando (CLI).';
+  } else if (hasOnlyUnknown) {
+    kind = 'Foram encontradas partes do projeto, mas o papel delas ainda não está claro.';
+  }
+
+  if (origins.has('inferred_directory')) {
+    return `${kind} Algumas partes são hipóteses e precisam de revisão.`;
+  }
+  return kind;
+}
+
+/// Linhas legíveis para componentes encontrados/sugeridos.
+export function discoveryComponentLines(report: DiscoveryReport, limit = 8): string[] {
+  const components = report.candidates.component_topology?.components ?? [];
+  return components.slice(0, limit).map((component) => {
+    const roleText =
+      component.roles.length === 0
+        ? ROLE_LABELS.unknown
+        : component.roles.map((role) => ROLE_LABELS[role]).join(', ');
+    const paths = component.paths.length > 0 ? component.paths.join(', ') : 'raiz';
+    return `${component.name} (${paths}) — ${roleText}; ${CONFIDENCE_LABELS[component.role_confidence]}; ${ORIGIN_LABELS[component.origin]}.`;
+  });
+}
+
+/// Resumo de conexões observadas, sem apresentar hipótese como fato confirmado.
+export function discoveryConnectionLines(report: DiscoveryReport, limit = 8): string[] {
+  const integrations = report.candidates.integrations ?? [];
+  return integrations.slice(0, limit).map((integration) => {
+    const where = integration.line ? `${integration.source}:${integration.line}` : integration.source;
+    return `${INTEGRATION_KIND_LABELS[integration.kind]}: ${integration.target} — ${INTEGRATION_STATE_LABELS[integration.state]}. Evidência: ${where}. ${integration.detail}`;
+  });
+}
+
+/// Separa observações confirmadas de hipóteses/pontos de revisão.
+export function discoveryStatusGroups(report: DiscoveryReport): {
+  confirmed: string[];
+  hypotheses: string[];
+} {
+  const components = report.candidates.component_topology?.components ?? [];
+  const integrations = report.candidates.integrations ?? [];
+  const confirmed: string[] = [];
+  const hypotheses: string[] = [];
+
+  for (const component of components) {
+    const line = `${component.name}: ${ORIGIN_LABELS[component.origin]}; papel ${CONFIDENCE_LABELS[component.role_confidence]}.`;
+    if (component.origin === 'declared_package' && component.role_confidence === 'alta') {
+      confirmed.push(line);
+    } else {
+      hypotheses.push(line);
+    }
+  }
+
+  for (const integration of integrations) {
+    const line = `${integration.target} (${INTEGRATION_KIND_LABELS[integration.kind]}): ${INTEGRATION_STATE_LABELS[integration.state]}.`;
+    if (integration.state === 'matched' || integration.state === 'external') {
+      confirmed.push(line);
+    } else {
+      hypotheses.push(line);
+    }
+  }
+
+  for (const ambiguity of report.candidates.ambiguities ?? []) {
+    hypotheses.push(`Ambiguidade: ${ambiguity.subject} — ${ambiguity.detail}`);
+  }
+
+  return { confirmed, hypotheses };
 }
 
 /// Achados da auditoria de conformidade executada após a gravação.

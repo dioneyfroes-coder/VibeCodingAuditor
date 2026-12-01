@@ -3,7 +3,14 @@
 /// Cada painel mostra apenas o que o núcleo devolveu. O mapa usa as cores da
 /// classificação recebida e o histórico compara somente contagens registradas.
 
-import { observationLines, type DiscoveryReport } from './builderFlow.js';
+import {
+  discoveryComponentLines,
+  discoveryConnectionLines,
+  discoveryProjectKind,
+  discoveryStatusGroups,
+  observationLines,
+  type DiscoveryReport,
+} from './builderFlow.js';
 import { historyChangeLines } from './checkupView.js';
 import type { Analysis, DependencyKind, RunSummary } from './model.js';
 import { coverageLabel, dependencyListLabel, historyRunLine } from './reportView.js';
@@ -47,33 +54,118 @@ export function DiscoveryPanel({
     ? allObservations
     : allObservations.slice(0, OBSERVATION_PREVIEW_LIMIT);
   const hidden = allObservations.length - visible.length;
+  const components = report.candidates.component_topology?.components ?? [];
+  const parts = discoveryComponentLines(report, 50);
+  const connections = discoveryConnectionLines(report, 50);
+  const status = discoveryStatusGroups(report);
+  const initialItems = showAll ? 50 : OBSERVATION_PREVIEW_LIMIT;
+  const confirmed = status.confirmed.slice(0, initialItems);
+  const hypotheses = status.hypotheses.slice(0, initialItems);
+  const hiddenParts = Math.max(parts.length - initialItems, 0);
+  const hiddenConnections = Math.max(connections.length - initialItems, 0);
+  const hiddenStatus = Math.max(
+    status.confirmed.length + status.hypotheses.length - confirmed.length - hypotheses.length,
+    0,
+  );
+  const hasMoreContent =
+    allObservations.length > OBSERVATION_PREVIEW_LIMIT ||
+    parts.length > OBSERVATION_PREVIEW_LIMIT ||
+    connections.length > OBSERVATION_PREVIEW_LIMIT ||
+    status.confirmed.length + status.hypotheses.length > OBSERVATION_PREVIEW_LIMIT;
+
+  const renderList = (items: string[], emptyText: string, id: string) =>
+    items.length === 0 ? (
+      <p>{emptyText}</p>
+    ) : (
+      <ul className="observacoes" id={id}>
+        {items.map((line, index) => (
+          <li key={`${id}-${index}-${line}`}>{line}</li>
+        ))}
+      </ul>
+    );
 
   return (
     <div id="painel-descoberta">
-      <h2>O que foi encontrado</h2>
+      <h2>O que encontramos</h2>
       <p className="detail">
         Sem <code>auditor.toml</code>, o programa apenas observa a estrutura. Nenhuma
         dependência foi aprovada e nada foi comparado com regras.
       </p>
-      {visible.length === 0 ? (
-        <p>Nada a observar nesta pasta.</p>
-      ) : (
-        <ul className="observacoes">
-          {visible.map((line, index) => (
-            <li key={`${index}-${line}`}>{line}</li>
-          ))}
-        </ul>
-      )}
-      {hidden > 0 && (
-        <button type="button" className="secundario" onClick={onShowAll}>
-          Ver mais {hidden} observações
-        </button>
-      )}
-      {showAll && visible.length > OBSERVATION_PREVIEW_LIMIT && (
-        <button type="button" className="secundario" onClick={onShowLess}>
-          Mostrar menos
-        </button>
-      )}
+
+      <section className="descoberta-secao" aria-labelledby="descoberta-tipo">
+        <h3 id="descoberta-tipo">Que tipo de projeto parece ser</h3>
+        <p>{discoveryProjectKind(report)}</p>
+      </section>
+
+      <section className="descoberta-secao" aria-labelledby="descoberta-partes">
+        <h3 id="descoberta-partes">Partes principais encontradas</h3>
+        {renderList(parts, 'Nenhuma parte principal identificada com segurança.', 'descoberta-lista-partes')}
+        {components.map((component) => (
+          <details key={component.id} className="descoberta-detalhes">
+            <summary>Evidências de {component.name}</summary>
+            {component.directory_responsibilities && component.directory_responsibilities.length > 0 && (
+              <ul className="observacoes">
+                {component.directory_responsibilities.map((responsibility, index) => (
+                  <li key={`${component.id}-responsabilidade-${index}`}>
+                    {responsibility.path}: {responsibility.candidates.join(', ')} —{' '}
+                    {responsibility.confidence_detail}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {(component.ecosystem_signals?.length ?? 0) > 0 && (
+              <ul className="observacoes">
+                {(component.ecosystem_signals ?? []).map((signal, index) => (
+                  <li key={`${component.id}-sinal-${index}`}>
+                    Sinal técnico: {signal.name} ({signal.kind})
+                  </li>
+                ))}
+              </ul>
+            )}
+            <ul className="observacoes">
+              {component.evidence.map((line, index) => (
+                <li key={`${component.id}-evidencia-${index}`}>{line}</li>
+              ))}
+              {component.limitations.map((line, index) => (
+                <li key={`${component.id}-limitacao-${index}`}>{line}</li>
+              ))}
+            </ul>
+          </details>
+        ))}
+      </section>
+
+      <section className="descoberta-secao" aria-labelledby="descoberta-conexoes">
+        <h3 id="descoberta-conexoes">Como as partes parecem se comunicar</h3>
+        {renderList(
+          connections,
+          'Não foi possível observar uma conexão entre partes com a evidência disponível.',
+          'descoberta-lista-conexoes',
+        )}
+      </section>
+
+      <section className="descoberta-secao" aria-labelledby="descoberta-estado">
+        <h3 id="descoberta-estado">Confirmado e ainda hipótese</h3>
+        <h4>Encontrado com evidência mais forte</h4>
+        {renderList(confirmed, 'Nada confirmado com a evidência disponível.', 'descoberta-lista-confirmado')}
+        <h4>Ainda precisa de revisão</h4>
+        {renderList(hypotheses, 'Nenhuma hipótese pendente registrada.', 'descoberta-lista-hipoteses')}
+      </section>
+
+      <section className="descoberta-secao" aria-labelledby="descoberta-tecnico">
+        <h3 id="descoberta-tecnico">Detalhes técnicos</h3>
+        {renderList(visible, 'Nada a observar nesta pasta.', 'descoberta-lista-tecnica')}
+        {!showAll && (hidden > 0 || hiddenParts > 0 || hiddenConnections > 0 || hiddenStatus > 0) && (
+          <button type="button" className="secundario" onClick={onShowAll}>
+            Ver mais observações
+          </button>
+        )}
+        {showAll && hasMoreContent && (
+          <button type="button" className="secundario" onClick={onShowLess}>
+            Mostrar menos
+          </button>
+        )}
+      </section>
+
       <p className="detail">
         Próximo passo opcional: definir a arquitetura com o assistente. Nada é gravado sem
         prévia, diff e confirmação separada.

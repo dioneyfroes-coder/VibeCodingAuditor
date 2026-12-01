@@ -14,6 +14,10 @@ import {
   decideDependency,
   decideObservedDependency,
   detectedStatus,
+  discoveryComponentLines,
+  discoveryConnectionLines,
+  discoveryProjectKind,
+  discoveryStatusGroups,
   diffLinePrefix,
   diffSummary,
   effectsLine,
@@ -549,6 +553,105 @@ test('exceções aplicadas aparecem como informação explícita', () => {
   assert.match(lines[0], /Integração temporária revisada/);
 });
 
+test('resumo de descoberta explica papéis e separa hipóteses', () => {
+  const report = {
+    candidates: {
+      candidate_modules: [],
+      observed_dependencies: [],
+      ambiguities: [{ subject: 'api.ts', detail: 'destino dinâmico', options: [] }],
+      languages: [],
+      component_topology: {
+        components: [
+          {
+            id: 'manifest:frontend/package.json',
+            name: '@demo/web',
+            origin: 'declared_package',
+            paths: ['frontend'],
+            files: 3,
+            ecosystems: ['npm'],
+            roles: ['frontend'],
+            role_confidence: 'média',
+            evidence: ['package.json: react'],
+            limitations: [],
+          },
+          {
+            id: 'manifest:backend/package.json',
+            name: '@demo/api',
+            origin: 'declared_package',
+            paths: ['backend'],
+            files: 2,
+            ecosystems: ['npm'],
+            roles: ['backend'],
+            role_confidence: 'alta',
+            evidence: ['package.json: express'],
+            limitations: [],
+          },
+        ],
+        limitations: [],
+      },
+      integrations: [
+        {
+          component: '@demo/web',
+          kind: 'http_call',
+          source: 'frontend/src/api.ts',
+          target: 'POST /api/users',
+          line: 3,
+          evidence: "await fetch('/api/users', { method: 'POST' });",
+          state: 'matched',
+          detail: 'método e caminho correspondem à rota local',
+        },
+        {
+          component: '@demo/web',
+          kind: 'http_call',
+          source: 'frontend/src/api.ts',
+          target: '/api/' + '${id}',
+          line: 6,
+          evidence: 'await fetch(path);',
+          state: 'needs_review',
+          detail: 'caminho montado dinamicamente',
+        },
+      ],
+      limitations: [],
+    },
+    analysis: { limitations: [] },
+  };
+
+  assert.match(discoveryProjectKind(report), /Parece ser um projeto com interface e servidor\/API/);
+  const parts = discoveryComponentLines(report);
+  assert.equal(parts.length, 2);
+  assert.match(parts[0], /@demo\/web \(frontend\) — interface \(frontend\); confiança média/);
+  assert.match(parts[1], /@demo\/api \(backend\) — servidor \(backend\); confiança alta/);
+
+  const connections = discoveryConnectionLines(report);
+  assert.equal(connections.length, 2);
+  assert.match(connections[0], /confirmada localmente/);
+  assert.match(connections[1], /precisa de revisão/);
+
+  const status = discoveryStatusGroups(report);
+  assert.equal(status.confirmed.length, 2);
+  assert.equal(status.hypotheses.length, 3);
+  assert.match(status.hypotheses[2], /Ambiguidade: api\.ts/);
+});
+
+test('resumo sem componentes não afirma tipo de projeto', () => {
+  const report = {
+    candidates: {
+      candidate_modules: [],
+      observed_dependencies: [],
+      ambiguities: [],
+      languages: [],
+      component_topology: { components: [], limitations: [] },
+      integrations: [],
+      limitations: [],
+    },
+    analysis: { limitations: [] },
+  };
+  assert.match(discoveryProjectKind(report), /Não foi possível identificar/);
+  assert.deepEqual(discoveryComponentLines(report), []);
+  assert.deepEqual(discoveryConnectionLines(report), []);
+  assert.deepEqual(discoveryStatusGroups(report), { confirmed: [], hypotheses: [] });
+});
+
 test('painel lado a lado recorta apenas os dados do núcleo', () => {
   const report = {
     candidates: {
@@ -559,6 +662,8 @@ test('painel lado a lado recorta apenas os dados do núcleo', () => {
       ],
       ambiguities: [],
       languages: [],
+      component_topology: { components: [], limitations: [] },
+      integrations: [],
       limitations: ['analisador parcial'],
     },
     analysis: { limitations: [] },

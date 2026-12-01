@@ -135,12 +135,84 @@ export interface ObservedDependency {
   evidence: string | null;
 }
 
+/// Papel provável de um componente, classificado somente pelo núcleo.
+export type ComponentRole =
+  | 'frontend'
+  | 'backend'
+  | 'api'
+  | 'full_stack'
+  | 'library'
+  | 'cli'
+  | 'desktop_app'
+  | 'worker'
+  | 'shared'
+  | 'unknown';
+
+/// Confiança qualitativa já serializada pelo núcleo.
+export type ComponentConfidence = 'alta' | 'média' | 'baixa' | 'não determinada';
+
+/// Origem da hipótese sobre um componente.
+export type ComponentOrigin = 'declared_package' | 'inferred_directory';
+
+/// Responsabilidade provável de um diretório, com evidência e ressalvas do núcleo.
+export interface DirectoryResponsibility {
+  path: string;
+  candidates: string[];
+  confidence: ComponentConfidence;
+  confidence_detail: string;
+  evidence: string[];
+  limitations: string[];
+}
+
+/// Sinal de ecossistema observado pelo núcleo.
+export interface EcosystemSignal {
+  name: string;
+  kind: string;
+  evidence: string[];
+  limitations: string[];
+}
+
+/// Componente reconhecido na topologia aditiva da descoberta.
+export interface ComponentObservation {
+  id: string;
+  name: string;
+  origin: ComponentOrigin;
+  paths: string[];
+  roles: ComponentRole[];
+  role_confidence: ComponentConfidence;
+  role_confidence_detail?: string;
+  ecosystem_signals?: EcosystemSignal[];
+  directory_responsibilities?: DirectoryResponsibility[];
+  evidence: string[];
+  limitations: string[];
+}
+
+/// Topologia aditiva devolvida pela CLI.
+export interface ComponentTopology {
+  components: ComponentObservation[];
+  limitations: string[];
+}
+
+/// Relação entre processos observada pelo núcleo, sem força de regra.
+export interface IntegrationObservation {
+  component: string;
+  kind: string;
+  source: string;
+  target: string;
+  line: number | null;
+  evidence: string;
+  state: string;
+  detail: string;
+}
+
 /// Material de descoberta devolvido pela CLI, sem conclusões de conformidade.
 export interface DiscoveryCandidates {
   candidate_modules: unknown[];
   observed_dependencies: ObservedDependency[];
   ambiguities: unknown[];
   languages: unknown[];
+  component_topology?: ComponentTopology;
+  integrations?: IntegrationObservation[];
   limitations: string[];
 }
 
@@ -345,11 +417,68 @@ function resolutionLabel(resolution: string): string {
   }
 }
 
+const ROLE_LABELS: Record<ComponentRole, string> = {
+  frontend: 'interface (frontend)',
+  backend: 'servidor (backend)',
+  api: 'API',
+  full_stack: 'interface e servidor no mesmo pacote (full-stack)',
+  library: 'biblioteca reutilizável',
+  cli: 'programa de linha de comando (CLI)',
+  desktop_app: 'aplicação desktop',
+  worker: 'processamento em segundo plano (worker)',
+  shared: 'código compartilhado',
+  unknown: 'papel não determinado',
+};
+
+const CONFIDENCE_LABELS: Record<ComponentConfidence, string> = {
+  alta: 'confiança alta',
+  média: 'confiança média',
+  baixa: 'confiança baixa',
+  'não determinada': 'confiança não determinada',
+};
+
+const ORIGIN_LABELS: Record<ComponentOrigin, string> = {
+  declared_package: 'confirmado por manifesto declarado',
+  inferred_directory: 'hipótese por agrupamento de diretório',
+};
+
+const INTEGRATION_STATE_LABELS: Record<string, string> = {
+  matched: 'confirmada localmente',
+  probable: 'provável, mas ainda precisa de revisão',
+  external: 'aponta para endereço externo',
+  unresolved: 'não confirmada localmente',
+  ambiguous: 'ambígua (mais de uma possibilidade)',
+  needs_review: 'precisa de revisão',
+};
+
+/// Apresenta a topologia e as relações já classificadas pelo núcleo.
+/// Nenhuma regra é avaliada aqui e nenhuma hipótese vira diagnóstico.
+export function discoveryStructureLines(run: DiscoveryRun, limit = 8): string[] {
+  const lines: string[] = [];
+  const components = run.candidates.component_topology?.components ?? [];
+  for (const component of components.slice(0, limit)) {
+    const paths = component.paths.length > 0 ? component.paths.join(', ') : 'raiz';
+    const roles =
+      component.roles.length === 0
+        ? ROLE_LABELS.unknown
+        : component.roles.map((role) => ROLE_LABELS[role] ?? role).join(', ');
+    lines.push(
+      `Parte ${component.name} (${paths}): ${roles}; ${CONFIDENCE_LABELS[component.role_confidence] ?? component.role_confidence}; ${ORIGIN_LABELS[component.origin] ?? component.origin}.`,
+    );
+  }
+  for (const integration of (run.candidates.integrations ?? []).slice(0, limit)) {
+    const state = INTEGRATION_STATE_LABELS[integration.state] ?? integration.state;
+    lines.push(`Relação ${integration.target}: ${state}. Evidência: ${integration.source}.`);
+  }
+  return lines;
+}
+
 /// Mensagens informativas da descoberta; nenhuma é um diagnóstico de violação.
 export function discoveryMessages(run: DiscoveryRun, limit = 8): string[] {
   const messages = [
     'Pasta sem auditor.toml: modo de descoberta; nenhuma violação foi classificada.',
   ];
+  messages.push(...discoveryStructureLines(run, limit));
   for (const dependency of run.candidates.observed_dependencies.slice(0, limit)) {
     messages.push(
       `${dependency.source} → ${dependency.target} [${resolutionLabel(dependency.resolution)}]`,

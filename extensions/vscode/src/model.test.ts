@@ -16,6 +16,7 @@ import {
   diagnosticMessage,
   diagnosticRange,
   discoveryMessages,
+  discoveryStructureLines,
   exceptionMessages,
   findingDetailMarkdown,
   findingPickLabel,
@@ -171,6 +172,33 @@ function discoveryRun(): DiscoveryRun {
       ],
       ambiguities: [],
       languages: [],
+      component_topology: {
+        components: [
+          {
+            id: 'manifest:package.json',
+            name: 'demo-web',
+            origin: 'declared_package',
+            paths: ['apps/web'],
+            roles: ['frontend'],
+            role_confidence: 'média',
+            evidence: ['package.json: react'],
+            limitations: [],
+          },
+        ],
+        limitations: [],
+      },
+      integrations: [
+        {
+          component: 'demo-web',
+          kind: 'http_call',
+          source: 'apps/web/src/api.ts',
+          target: 'GET /api/users',
+          line: 3,
+          evidence: "fetch('/api/users')",
+          state: 'matched',
+          detail: 'rota local correspondente',
+        },
+      ],
       limitations: ['sem analisador para .rb'],
     },
   };
@@ -273,6 +301,21 @@ test('descoberta mostra observações e orientação, nunca diagnósticos de vio
   assert.ok(messages.some((message) => message.includes('sem analisador para .rb')));
   assert.ok(messages.some((message) => message.includes('Architecture Builder')));
   assert.ok(!messages.some((message) => message.includes('dep.not_allowed')));
+});
+
+test('descoberta mostra partes e relações vindas da CLI sem virar diagnóstico', () => {
+  const run = parseCliRun(discoveryRun());
+  if (run.mode !== 'discovery') {
+    assert.fail('a CLI devolveu um modo diferente de descoberta');
+  }
+  const lines = discoveryStructureLines(run);
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /Parte demo-web \(apps\/web\): interface \(frontend\); confiança média/);
+  assert.match(lines[1], /Relação GET \/api\/users: confirmada localmente/);
+
+  const messages = discoveryMessages(run);
+  assert.ok(messages.some((message) => message.includes('Parte demo-web')));
+  assert.equal(hasViolationDiagnostics(run), false);
 });
 
 test('resumo e rótulo do modo vêm dos dados da CLI', () => {

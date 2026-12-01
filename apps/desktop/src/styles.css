@@ -606,6 +606,32 @@ button.secundario {
   padding-left: 22px;
 }
 
+.descoberta-secao {
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  margin: 12px 0;
+  padding: 12px 14px;
+}
+
+.descoberta-secao h3 {
+  margin: 0 0 6px;
+}
+
+.descoberta-secao h4 {
+  margin: 12px 0 2px;
+}
+
+.descoberta-detalhes {
+  border-top: 1px solid var(--borda);
+  margin-top: 8px;
+  padding-top: 8px;
+}
+
+.descoberta-detalhes summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+
 pre.contrato {
   max-height: 55vh;
 }

@@ -109,6 +109,9 @@ Na descoberta:
 - `audit` entrega o mesmo conteúdo em texto, JSON ou Markdown, com `mode: "discovery"` e `findings: []`.
 - Candidatos a módulo vêm de diretórios e manifests, têm `needs_confirmation: true` e não são aprovados automaticamente.
 - Dependências declaradas em `package.json`, `pyproject.toml`, `go.mod` e `Cargo.toml` são observações com origem e evidência; nenhuma é aprovada ou rejeitada pelo Auditor.
+- Componentes, papéis prováveis, responsabilidades sugeridas e relações entre partes aparecem como observações; “parece”, “confirmado” e “precisa de revisão” são estados diferentes, nunca uma conclusão arquitetural.
+
+Na desktop, a descoberta responde primeiro, em linguagem corrente, que tipo de projeto parece ser, quais são as partes principais, o que cada uma parece fazer e como elas se conectam. Depois vêm o que foi confirmado, o que ainda é hipótese e os detalhes técnicos com evidências. A CLI mostra as mesmas seções de topologia e integrações em texto/Markdown; a extensão inclui as partes e relações no canal de saída, sem transformá-las em diagnósticos.
 
 O Builder percorre dez etapas: descoberta, escopo, organização, módulos, camadas, domínios, regras, exceções, dependências e revisão. A primeira etapa começa pelo nome do projeto e por uma pergunta simples: ver a estrutura básica, separar por camadas, usar um padrão com direções definidas ou “Não sei; quero começar com algo simples”. Cada opção mostra um exemplo do que muda; nenhuma aprova a estrutura encontrada. A etapa de organização repete as mesmas opções com os nomes técnicos.
 

@@ -13,6 +13,7 @@
     "src/status.ts",
     "src/viewState.ts",
     "src/builderFlow.ts",
+    "src/DetailPanels.tsx",
     "src/BuilderWizard.tsx",
     "src/BuilderChoices.tsx",
     "src/CheckupPanel.tsx",

@@ -114,6 +114,8 @@ test('CLI E2E — descoberta sem contrato gera JSON estável', () => {
   assert.equal(report.report_schema_version, 2);
   assert.ok(Array.isArray(report.candidates.candidate_modules));
   assert.ok(Array.isArray(report.candidates.observed_dependencies));
+  assert.ok(Array.isArray(report.candidates.component_topology.components));
+  assert.ok(Array.isArray(report.candidates.integrations));
 });
 
 test('CLI E2E — discover mantém modo descoberta com contrato presente', () => {
@@ -124,6 +126,7 @@ test('CLI E2E — discover mantém modo descoberta com contrato presente', () =>
   assert.equal(report.contract.status, 'present');
   assert.equal(report.report_schema_version, 2);
   assert.ok(Array.isArray(report.candidates.components));
+  assert.ok(Array.isArray(report.candidates.component_topology.components));
   assert.ok(Array.isArray(report.candidates.integrations));
 });
 

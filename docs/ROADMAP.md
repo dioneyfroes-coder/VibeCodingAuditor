@@ -1040,7 +1040,8 @@ Esta seção será atualizada somente com evidência de testes e comportamentos 
 
 - [x] Correção de comunicação: verificação de atualizações sem redundância “tipo + Atualização + mensagem”; frase direta (“O aplicativo já está atualizado.”) e demais estados claros. Teste de desktop atualizado.
 - [x] Check-up mostra “O que foi identificado” com observações factuais aditivas derivadas da descoberta (componentes, papéis prováveis, estado agregado de relações HTTP), sem novo `rule_id`, sem achado e sem aprovação arquitetural.
-- [ ] Avaliar novos sinais de fronteira para check-up somente com evidência suficiente, sem criar regra nova nem apresentar hipótese como falha.
+- [x] Sinal conservador de fronteira cruzada: importações resolvidas entre componentes com papéis frontend/backend prováveis não ambíguos geram “Pontos para revisão” informativo, com evidência limitada; sem `rule_id`, sem achado.
+- [ ] Avaliar outros sinais de fronteira para check-up somente com evidência suficiente, sem criar regra nova nem apresentar hipótese como falha.
 - [ ] Revisar consistência de mensagens CLI/desktop/extensão para os sinais novos, se houver.
 - [x] Verificação executada: `cargo fmt --all --check`, `cargo test --workspace` (**401 passed, 0 failed**), `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings`, Node/npm (8 + 62 + 29), build Vite e smokes CLI (7 discovery + 1 check-up). Registro em `docs/validation/etapa-9/9.5.md`.
 - [ ] Limitação: ampliação do check-up permanece pendente; E2E em janela real e piloto com iniciantes seguem pendentes.

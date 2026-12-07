@@ -1682,6 +1682,27 @@ mod tests {
         assert!(!section.limitations.is_empty());
     }
 
+    /// Importação interna resolvida cruzando fronteira frontend->backend/api
+    /// gera observação conservadora de revisão, nunca achado.
+    #[test]
+    fn checkup_cross_boundary_import_is_reported_as_observation_not_finding() {
+        let root = project_fixture("checkup_boundary_cross");
+        let report = checkup_project(&root).expect("check-up must succeed");
+
+        assert_eq!(report.mode, ExecutionMode::Checkup);
+        assert_eq!(report.contract, ContractStatus::Missing);
+        assert!(report.findings.is_empty());
+        let section = report
+            .checkup
+            .as_ref()
+            .expect("check-up section must exist");
+        assert!(section.observations.iter().any(|item| {
+            item.contains("Pontos para revis") && item.contains("cruzam componentes")
+        }));
+        assert!(section.observations.iter().any(|item| {
+            item.contains("frontend/src/app.ts") && item.contains("backend/src/service.ts")
+        }));
+    }
     /// Um contrato presente não vira regra no check-up.
     #[test]
     fn checkup_does_not_use_a_contract_present_in_the_root() {

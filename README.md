@@ -26,7 +26,7 @@ Não há nota geral de qualidade nem selo de “projeto saudável”. Veja [o qu
 
 ## Instalar
 
-A versão publicada é Windows 11 x64. Baixe o instalador, a CLI em ZIP e a extensão VS Code na [release `0.6.0-rc.2`](https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.2) e confira os hashes em `SHA256SUMS.txt`. O instalador é por usuário atual e não altera o `PATH`.
+A versão publicada é Windows 11 x64. Baixe o instalador, a CLI em ZIP e a extensão VS Code na [release `0.6.0-rc.3`](https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.3) e confira os hashes em `SHA256SUMS.txt`. O instalador é por usuário atual e não altera o `PATH`.
 
 O certificado do instalador é autoassinado: o Windows pode mostrar “Publicador desconhecido”. A conferência do hash é a forma confiável de validar o download. Detalhes em [Instalação](docs/user/INSTALLATION.md) e [Solução de problemas](docs/user/TROUBLESHOOTING.md).
 
@@ -66,4 +66,4 @@ O guia completo está em [Como usar](docs/user/USER_GUIDE.md).
 
 ## Estado da versão publicada
 
-`0.6.0-rc.2` é a pré-release publicada em 29/11/2026. O repositório prepara a candidata `0.6.0-rc.3` com as mudanças das Etapas 8 e 9; ela ainda não foi publicada e só se torna oficial após tag, CI aprovado e release. A versão estável `0.6.0` depende de nova decisão. Builds gerados localmente não são releases oficiais.
+`0.6.0-rc.3` é a pré-release publicada em 07/12/2026. Ela reúne as mudanças das Etapas 8 e 9; a `0.6.0-rc.2` permanece publicada como release anterior. A versão estável `0.6.0` depende de nova decisão. Builds gerados localmente não são releases oficiais.

@@ -3,7 +3,7 @@
 | Sintoma | Causa provável | O que fazer |
 |---|---|---|
 | O Windows avisa “Publicador desconhecido” ou mostra SmartScreen | O instalador é assinado com certificado autoassinado; o Windows não conhece a raiz | Confira o signatário nas propriedades e, sobretudo, o hash em `SHA256SUMS.txt`. |
-| `Get-FileHash` não confere com `SHA256SUMS.txt` | Download incompleto ou arquivo trocado | Baixe novamente pela [release](https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.2). Não instale o arquivo. |
+| `Get-FileHash` não confere com `SHA256SUMS.txt` | Download incompleto ou arquivo trocado | Baixe novamente pela [release](https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.3). Não instale o arquivo. |
 | “Verificar atualizações” informa falha de rede ou manifesto ausente | Build local, sem `latest.json` publicado, ou URL da versão indisponível | Confira se `latest.json` existe na release da versão instalada. Builds locais não têm atualizador. |
 | A extensão não encontra a CLI | O nome padrão não está no `PATH`, ou o caminho antigo ficou configurado | Defina `vibeCodingAuditor.cliPath` para `%LOCALAPPDATA%\Vibe Coding Auditor\resources\cli\vibe-coding-auditor-cli.exe`. Não é feita varredura recursiva. |
 | A desktop mostra um histórico diferente do esperado | Desktop e CLI isolada usam bancos diferentes | Confira o campo **Banco de histórico**. Padrão da desktop: `%APPDATA%\com.vibecodingauditor.desktop\auditor.db`; padrão da CLI: `data/auditor.db`. |

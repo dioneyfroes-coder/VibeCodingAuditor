@@ -2,7 +2,7 @@
 
 A numeração acompanha os quatro manifestos verificados por `node scripts/check-version.mjs`.
 
-A primeira versão publicada é a pré-release `0.6.0-rc.1`, disponível em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.1`. A pré-release `0.6.0-rc.2` foi publicada em 29/11/2026 em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.2`. A candidata `0.6.0-rc.3` está preparada no repositório, mas ainda não foi publicada.
+A primeira versão publicada é a pré-release `0.6.0-rc.1`, disponível em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.1`. A pré-release `0.6.0-rc.2` foi publicada em 29/11/2026 em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.2`. A pré-release `0.6.0-rc.3` foi publicada em 07/12/2026 em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.3`.
 
 ## 0.6.0-rc.1 — 28/11/2026 (pré-release)
 
@@ -77,9 +77,9 @@ A Etapa 8 de auditoria útil e experiência acessível foi encerrada nas fases 8
 
 A validação manual foi feita somente pelo desenvolvedor. **Não houve participantes iniciantes**, portanto as metas de 80% de compreensão do plano não foram medidas e não são afirmadas; o piloto com o público pretendido segue como pendência registrada. O instalador NSIS local foi gerado, mas é não assinado e não é release oficial. Detalhes em `docs/validation/etapa-8/8.7.md` e decisão `E8.7` em `docs/DECISIONS.md`.
 
-## 0.6.0-rc.3 — 01/12/2026 (preparada, não publicada)
+## 0.6.0-rc.3 — 07/12/2026 (pré-release publicada)
 
-Candidata que reúne as Etapas 8 e 9 já presentes no `main`. Nenhuma regra de auditoria, `rule_id`, `auditor.toml` de projeto auditado, SQLite, `report_schema_version`, analisador, dependência ou workflow de CI/release foi alterado. Quatro manifestos, `Cargo.lock` e os dois lockfiles npm passam a `0.6.0-rc.3`; o endpoint fixo do atualizador passa a apontar para a release `v0.6.0-rc.3`, mantendo a verificação manual e a confirmação antes de qualquer download.
+Candidata que reúne as Etapas 8 e 9 já presentes no `main`, publicada em 07/12/2026 após CI verde e confirmação explícita. Nenhuma regra de auditoria, `rule_id`, `auditor.toml` de projeto auditado, SQLite, `report_schema_version`, analisador, dependência ou workflow de CI/release foi alterado. Quatro manifestos, `Cargo.lock` e os dois lockfiles npm passaram a `0.6.0-rc.3`; o endpoint fixo do atualizador aponta para a release `v0.6.0-rc.3`, mantendo a verificação manual e a confirmação antes de qualquer download.
 
 ### Mudanças desde a release `0.6.0-rc.2`
 
@@ -91,7 +91,7 @@ Candidata que reúne as Etapas 8 e 9 já presentes no `main`. Nenhuma regra de a
 
 Suíte local completa verde antes do bump e repetida após o bump; detalhes em `docs/validation/etapa-9/fechamento.md`. O piloto com pessoas iniciantes não foi realizado e nenhuma métrica de compreensão foi inventada. A associação entre linguagens diferentes e chamadas/rotas dinâmicas permanece limitada; 9.5 segue parcial. O instalador e o `.vsix` desta versão, quando gerados localmente, continuam sem assinatura de código e não são release oficial.
 
-A publicação depende de push da versão, CI aprovado no commit da tag, tag `v0.6.0-rc.3` e workflow de release. Nenhum desses passos foi executado nesta preparação.
+Publicação: CI Windows #76 verde no commit `f14d759`, tag `v0.6.0-rc.3` enviada com confirmação explícita, workflow **Release Windows #5** concluído com sucesso e release publicada com assets validados (`setup.exe`, `.sig`, `latest.json`, `SHA256SUMS.txt`, ZIP da CLI, `.vsix`).
 
 ## 0.6.0 — planejada
 

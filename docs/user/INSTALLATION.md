@@ -1,12 +1,12 @@
 # Instalação
 
-A distribuição atual é Windows 11 x64. A versão publicada é a pré-release `0.6.0-rc.2`, em [GitHub Releases](https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.2). A versão estável `0.6.0` ainda não foi publicada.
+A distribuição atual é Windows 11 x64. A versão publicada é a pré-release `0.6.0-rc.3`, em [GitHub Releases](https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.3). A versão estável `0.6.0` ainda não foi publicada.
 
 ## Baixar e conferir
 
 A release contém:
 
-- instalador NSIS (`Vibe.Coding.Auditor_0.6.0-rc.2_x64-setup.exe`);
+- instalador NSIS (`Vibe.Coding.Auditor_0.6.0-rc.3_x64-setup.exe`);
 - assinatura do instalador (`.sig`) e `latest.json` para o atualizador;
 - ZIP da CLI (`vibe-coding-auditor-cli`);
 - extensão VS Code (`.vsix`);

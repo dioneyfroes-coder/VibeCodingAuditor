@@ -1,6 +1,6 @@
 # Matriz de capacidades
 
-Base: `0.6.0-rc.3` (candidata preparada em 01/12/2026; a release publicada continua `0.6.0-rc.2`), inspeção do código e execução das fixtures em 01/12/2026. "Código" significa analisador de relações implementado no núcleo; ler um manifest **não** implica analisar a linguagem.
+Base: `0.6.0-rc.3` (pré-release publicada em 07/12/2026), inspeção do código e execução das fixtures em 01/12/2026. "Código" significa analisador de relações implementado no núcleo; ler um manifest **não** implica analisar a linguagem.
 
 ## Por regra
 

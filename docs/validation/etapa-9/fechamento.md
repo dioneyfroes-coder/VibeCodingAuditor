@@ -1,6 +1,6 @@
 # Fechamento da Etapa 9 — Descoberta estrutural genérica
 
-Data: 06/12/2026. Base: `main` em `d344d41` (`9.7`), versão publicada `0.6.0-rc.2`. Candidata preparada localmente: `0.6.0-rc.3` (não publicada). Decisão desta subfase: `E9.8` em `docs/DECISIONS.md`.
+Data: 06/12/2026 (preparação) / 07/12/2026 (publicação). Base: `main` em `d344d41`/`f14d759`. Candidata `0.6.0-rc.3` preparada e depois publicada como pré-release em 07/12/2026 (CI Windows #76 verde no `f14d759`, tag `v0.6.0-rc.3`, Release Windows #5 com assets validados). Decisão desta subfase: `E9.8` em `docs/DECISIONS.md`.
 
 ## 1. Escopo fechado
 
@@ -12,7 +12,7 @@ Data: 06/12/2026. Base: `main` em `d344d41` (`9.7`), versão publicada `0.6.0-rc
 - 9.5: correção de comunicação da atualização e observações/sinal conservador no check-up (`E9.5`, **parcial**).
 - 9.6: apresentação acessível na desktop e mensagens aditivas na extensão (`E9.6`).
 - 9.7: matriz técnica de 12 fixtures, com 6 testes de integração no núcleo (`E9.7`, validação humana **pendente**).
-- 9.8: documentação, compatibilidade e preparação da candidata `0.6.0-rc.3` (**preparada, não publicada**).
+- 9.8: documentação, compatibilidade e preparação/publicação da candidata `0.6.0-rc.3` (**publicada em 07/12/2026** como pré-release).
 
 ## 2. Capacidade real após a Etapa 9
 
@@ -33,10 +33,9 @@ Data: 06/12/2026. Base: `main` em `d344d41` (`9.7`), versão publicada `0.6.0-rc
 
 ## 4. Versão
 
-- Publicada: `0.6.0-rc.2` (`v0.6.0-rc.2`).
-- Preparada localmente: `0.6.0-rc.3` nos quatro manifestos, `Cargo.lock` e lockfiles npm.
+- Publicada: `0.6.0-rc.3` (`v0.6.0-rc.3`) em 07/12/2026 como pré-release; `0.6.0-rc.2` permanece publicada como release anterior.
 - Justificativa para bump: Etapas 8 e 9 adicionaram check-up, contexto para IA, topologia/papéis/responsabilidades/relações HTTP e apresentação acessível, com mudança visível para usuário e sem mudança de regras/schemas.
-- **Não publicado:** falta confirmar CI no commit da versão, criar tag `v0.6.0-rc.3`, deixar o workflow de release publicar artefatos e validar os assets conforme o processo do projeto.
+- **Publicação confirmada (07/12/2026):** CI Windows #76 verde no `f14d759`; tag `v0.6.0-rc.3` enviada com confirmação explícita; Release Windows #5 (run 47805078619) concluído com sucesso (8m 38s; warning não bloqueante: licença ausente); assets validados por HTTP 200 (`Vibe.Coding.Auditor_0.6.0-rc.3_x64-setup.exe`, `.sig`, `latest.json`, `SHA256SUMS.txt`, `vibe-coding-auditor-cli-0.6.0-rc.3-windows-x64.zip`, `vibe-coding-auditor-0.6.0-rc.3.vsix`); `latest.json` com versão/URL/assinatura coerentes e `SHA256SUMS.txt` com 6 entradas.
 
 ## 5. Comandos executados e resultados
 
@@ -67,13 +66,18 @@ Data: 06/12/2026. Base: `main` em `d344d41` (`9.7`), versão publicada `0.6.0-rc
 - **Etapa 9.5 parcial:** sinais adicionais de fronteira seguem pendentes; o sinal atual é conservador e não cobre casos dinâmicos/não resolvidos.
 - **Validação humana pendente:** nenhum piloto com pessoas iniciantes foi realizado. Não há métrica de compreensão, tempo ou taxa de acerto.
 - **Cobertura de descoberta limitada:** papéis Python não são inferidos por nome de distribuição; chamadas/rotas HTTP dinâmicas, templates complexos, baseURL/proxy/env e associação entre linguagens diferentes sem equivalência determinística permanecem como revisão/limitação.
-- **Build de release da CLI não reproduzido neste ambiente:** o linker MSVC (`link.exe`) não estava disponível, então o executável `target/release/vibe-coding-auditor-cli.exe` não foi recompilado para `0.6.0-rc.3`.
-- **Publicação não executada:** sem tag, sem CI de release, sem assets publicados, sem verificação de release e sem atualização instalada por fora desta máquina.
+- **Build de release da CLI não reproduzido neste ambiente:** o linker MSVC (`link.exe`) não estava disponível, então o executável `target/release/vibe-coding-auditor-cli.exe` não foi recompilado localmente para `0.6.0-rc.3`. O artefato publicado da CLI veio do CI.
 
-## 7. Próximo passo recomendado (sem executar automaticamente)
+## 7. Status de publicação (atualizado em 07/12/2026)
 
-1. Recompilar a CLI release em ambiente com MSVC/Build Tools e rerodar `node --test tests/e2e/cli/cli.e2e.test.mjs`.
-2. Fazer commit da preparação `0.6.0-rc.3` (sem incluir os dois planos locais preservados).
-3. Confirmar CI verde no commit.
-4. Criar tag `v0.6.0-rc.3` e aguardar o workflow `Release Windows`.
-5. Validar assets publicados (`SHA256SUMS.txt`, `.sig`, `latest.json`, instalador e VSIX) antes de anunciar.
+- [x] Commit da preparação publicado: `f14d759`.
+- [x] CI verde no commit: CI Windows #76 (sucesso).
+- [x] Tag `v0.6.0-rc.3` criada/enviada com confirmação explícita.
+- [x] Release Windows #5 concluído com sucesso (8m 38s; warning não bloqueante: licença ausente).
+- [x] Assets validados (HTTP 200): setup, `.sig`, `latest.json` (version `0.6.0-rc.3`), `SHA256SUMS.txt` (6 entradas), ZIP da CLI, VSIX.
+
+## 8. Próximos passos recomendados (sem executar automaticamente)
+
+1. Em ambiente com MSVC/Build Tools, recompilar a CLI release (`cargo build --release -p auditor-cli`) e rerodar `node --test tests/e2e/cli/cli.e2e.test.mjs` (pendência local adiada por decisão do usuário).
+2. Planejar/fechar a parte restante da 9.5 (sinais adicionais de fronteira) com cautela conservadora, sem criar achado por hipótese.
+3. Executar piloto humano da 9.7 quando houver participantes (sem inventar métricas).

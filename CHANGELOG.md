@@ -93,6 +93,10 @@ Suíte local completa verde antes do bump e repetida após o bump; detalhes em `
 
 Publicação: CI Windows #76 verde no commit `f14d759`, tag `v0.6.0-rc.3` enviada com confirmação explícita, workflow **Release Windows #5** concluído com sucesso e release publicada com assets validados (`setup.exe`, `.sig`, `latest.json`, `SHA256SUMS.txt`, ZIP da CLI, `.vsix`).
 
+## Não publicado — próxima candidata
+
+- 9.5 (parcial, complemento `E9.5.1` em 07/12/2026): o check-up passa a exibir “Pontos para revisão” também quando uma dependência local declarada em manifesto (`workspace:`/`replace`) liga componentes com papéis frontend/backend prováveis e não ambíguos. A declaração é acoplamento observado, não violação nem achado; `rule_id`, severidade, schema do relatório, contrato e SQLite permanecem iguais. As fixtures `checkup_boundary_cross` (import resolvido) e `checkup_declared_boundary_cross` (workspace declarado) são cobertas por testes no núcleo. Suíte: **409 passed, 0 failed**. Nenhuma tag ou release nova; a próxima candidata, se necessária, permanece `0.6.0-rc.4`.
+
 ## 0.6.0 — planejada
 
 Release estável após nova decisão, validação manual e aceitação da candidata. A próxima correção após `0.6.0-rc.3`, se necessária, será `0.6.0-rc.4`, sem alterar o intervalo de versão.

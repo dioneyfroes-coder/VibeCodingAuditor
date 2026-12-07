@@ -9,7 +9,7 @@ Data: 06/12/2026 (preparação) / 07/12/2026 (publicação). Base: `main` em `d3
 - 9.2: reconhecimento de ecossistemas, frameworks e papéis prováveis (`E9.2`).
 - 9.3: responsabilidades prováveis por diretório (`E9.3`).
 - 9.4: relações HTTP frontend/backend observadas de forma conservadora (`E9.4`).
-- 9.5: correção de comunicação da atualização e observações/sinal conservador no check-up (`E9.5`, **parcial**).
+- 9.5: correção de comunicação da atualização e observações/sinais conservadores no check-up (`E9.5`/`E9.5.1`, **parcial**).
 - 9.6: apresentação acessível na desktop e mensagens aditivas na extensão (`E9.6`).
 - 9.7: matriz técnica de 12 fixtures, com 6 testes de integração no núcleo (`E9.7`, validação humana **pendente**).
 - 9.8: documentação, compatibilidade e preparação/publicação da candidata `0.6.0-rc.3` (**publicada em 07/12/2026** como pré-release).
@@ -63,7 +63,7 @@ Data: 06/12/2026 (preparação) / 07/12/2026 (publicação). Base: `main` em `d3
 
 ## 6. Limitações honestas
 
-- **Etapa 9.5 parcial:** sinais adicionais de fronteira seguem pendentes; o sinal atual é conservador e não cobre casos dinâmicos/não resolvidos.
+- **Etapa 9.5 parcial:** sinais adicionais de fronteira seguem pendentes; os sinais atuais (importação resolvida e dependência local declarada) são conservadores e não cobrem casos dinâmicos/não resolvidos nem políticas declaradas.
 - **Validação humana pendente:** nenhum piloto com pessoas iniciantes foi realizado. Não há métrica de compreensão, tempo ou taxa de acerto.
 - **Cobertura de descoberta limitada:** papéis Python não são inferidos por nome de distribuição; chamadas/rotas HTTP dinâmicas, templates complexos, baseURL/proxy/env e associação entre linguagens diferentes sem equivalência determinística permanecem como revisão/limitação.
 - **Build de release da CLI não reproduzido neste ambiente:** o linker MSVC (`link.exe`) não estava disponível, então o executável `target/release/vibe-coding-auditor-cli.exe` não foi recompilado localmente para `0.6.0-rc.3`. O artefato publicado da CLI veio do CI.

@@ -15,6 +15,8 @@ use crate::analysis::{self, Analysis, AnalysisError};
 use crate::checkup;
 use crate::contract::{self, Contract, ContractError};
 use crate::discovery::candidates::{self, DiscoveryCandidates};
+use crate::discovery::components::{ComponentObservation, ComponentRole};
+use crate::discovery::manifests::DependencyDestination;
 use crate::discovery::{self, DiscoveryError, Inventory};
 use crate::findings::{Finding, explain_findings};
 use crate::report::{AuditReport, REPORT_SCHEMA_VERSION, SkipReasonSummary};
@@ -394,7 +396,41 @@ fn checkup_observations(candidates: &DiscoveryCandidates) -> Vec<String> {
         ));
     }
     observations.extend(boundary_observations(candidates));
+    observations.extend(declared_boundary_observations(candidates));
     observations
+}
+
+/// Localiza o componente cujo caminho contém `path`, preferindo o mais específico.
+fn component_for_path<'a>(
+    components: &'a [ComponentObservation],
+    path: &str,
+) -> Option<&'a ComponentObservation> {
+    components
+        .iter()
+        .filter(|component| {
+            component
+                .paths
+                .iter()
+                .any(|root| root == "." || path == root || path.starts_with(&format!("{root}/")))
+        })
+        .max_by_key(|component| {
+            component
+                .paths
+                .iter()
+                .map(|root| if root == "." { 0 } else { root.len() })
+                .max()
+                .unwrap_or(0)
+        })
+}
+
+/// Papel provável de interface, sem converter sugestão em decisão.
+fn is_frontend(role: ComponentRole) -> bool {
+    matches!(role, ComponentRole::Frontend)
+}
+
+/// Papel provável de servidor ou API, sem converter sugestão em decisão.
+fn is_backend(role: ComponentRole) -> bool {
+    matches!(role, ComponentRole::Backend | ComponentRole::Api)
 }
 
 /// Observa imports internos que cruzam componentes com papéis prováveis distintos.
@@ -403,36 +439,6 @@ fn checkup_observations(candidates: &DiscoveryCandidates) -> Vec<String> {
 /// aprovado, não há fronteira declarada sendo contrariada. Apenas dependências
 /// resolvidas e papéis não ambíguos geram observação; evidência é limitada.
 fn boundary_observations(candidates: &DiscoveryCandidates) -> Vec<String> {
-    use crate::discovery::components::ComponentRole;
-
-    fn component_for<'a>(
-        components: &'a [crate::discovery::components::ComponentObservation],
-        path: &str,
-    ) -> Option<&'a crate::discovery::components::ComponentObservation> {
-        components
-            .iter()
-            .filter(|component| {
-                component.paths.iter().any(|root| {
-                    root == "." || path == root || path.starts_with(&format!("{root}/"))
-                })
-            })
-            .max_by_key(|component| {
-                component
-                    .paths
-                    .iter()
-                    .map(|root| if root == "." { 0 } else { root.len() })
-                    .max()
-                    .unwrap_or(0)
-            })
-    }
-
-    fn is_frontend(role: ComponentRole) -> bool {
-        matches!(role, ComponentRole::Frontend)
-    }
-    fn is_backend(role: ComponentRole) -> bool {
-        matches!(role, ComponentRole::Backend | ComponentRole::Api)
-    }
-
     let components = &candidates.component_topology.components;
     let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
     let mut examples: Vec<String> = Vec::new();
@@ -444,8 +450,8 @@ fn boundary_observations(candidates: &DiscoveryCandidates) -> Vec<String> {
             continue;
         };
         let (Some(source_component), Some(target_component)) = (
-            component_for(components, &dep.source),
-            component_for(components, target),
+            component_for_path(components, &dep.source),
+            component_for_path(components, target),
         ) else {
             continue;
         };
@@ -485,6 +491,98 @@ fn boundary_observations(candidates: &DiscoveryCandidates) -> Vec<String> {
     }
     let mut observations = vec![format!(
         "Pontos para revisão: {} importação(ões) interna(s) cruzam componentes com papéis prováveis diferentes. Isso não é violação; confirme se a fronteira é pretendida.",
+        seen.len()
+    )];
+    for example in examples {
+        observations.push(format!("Exemplo: {example}"));
+    }
+    if seen.len() > 3 {
+        observations.push(format!("… e mais {} ocorrência(s).", seen.len() - 3));
+    }
+    observations
+}
+
+/// Sinal conservador de acoplamento declarado entre componentes com papéis diferentes.
+///
+/// Considera apenas relações `workspace:` ou `replace` locais já resolvidas pelo
+/// leitor de manifests e ligadas a pacotes declarados. A declaração é tratada
+/// como acoplamento observado, nunca como violação, achado ou regra.
+fn declared_boundary_observations(candidates: &DiscoveryCandidates) -> Vec<String> {
+    fn target_component<'a>(
+        components: &'a [ComponentObservation],
+        name: &str,
+    ) -> Option<&'a ComponentObservation> {
+        let mut matches = components.iter().filter(|component| {
+            component
+                .packages
+                .iter()
+                .any(|package| package.name == name)
+        });
+        let first = matches.next()?;
+        if matches.next().is_some() {
+            return None;
+        }
+        Some(first)
+    }
+
+    let components = &candidates.component_topology.components;
+    let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut examples: Vec<String> = Vec::new();
+    for observation in &candidates.manifests {
+        let Some((directory, _)) = observation.path.rsplit_once('/') else {
+            continue;
+        };
+        let Some(source) = component_for_path(components, directory) else {
+            continue;
+        };
+        let source_front = source.roles.iter().copied().any(is_frontend);
+        let source_back = source.roles.iter().copied().any(is_backend);
+        if source_front == source_back {
+            continue;
+        }
+        for dependency in &observation.dependencies {
+            if dependency.destination != DependencyDestination::LocalWorkspace {
+                continue;
+            }
+            let Some(target) = target_component(components, &dependency.name) else {
+                continue;
+            };
+            if source.id == target.id {
+                continue;
+            }
+            let target_front = target.roles.iter().copied().any(is_frontend);
+            let target_back = target.roles.iter().copied().any(is_backend);
+            let crosses = (source_front && target_back && !target_front)
+                || (source_back && target_front && !target_back);
+            if !crosses {
+                continue;
+            }
+            let key = (source.id.clone(), target.id.clone());
+            if !seen.insert(key) {
+                continue;
+            }
+            let direction = if source_front {
+                "frontend → backend/api"
+            } else {
+                "backend/api → frontend"
+            };
+            examples.push(format!(
+                "{} declara {} ({direction}; evidência: {})",
+                source.name, dependency.name, dependency.evidence
+            ));
+            if examples.len() == 3 {
+                break;
+            }
+        }
+        if examples.len() == 3 {
+            break;
+        }
+    }
+    if examples.is_empty() {
+        return Vec::new();
+    }
+    let mut observations = vec![format!(
+        "Pontos para revisão: {} dependência(s) declarada(s) em manifesto ligam componentes com papéis prováveis diferentes. Isso é acoplamento observado, não violação; confirme se a fronteira é pretendida.",
         seen.len()
     )];
     for example in examples {
@@ -1703,6 +1801,32 @@ mod tests {
             item.contains("frontend/src/app.ts") && item.contains("backend/src/service.ts")
         }));
     }
+
+    /// Dependência local declarada em manifesto ligando frontend e backend/api
+    /// também é observação conservadora de acoplamento, nunca achado.
+    #[test]
+    fn checkup_declared_cross_component_dependency_is_observation_not_finding() {
+        let root = project_fixture("checkup_declared_boundary_cross");
+        let report = checkup_project(&root).expect("check-up must succeed");
+
+        assert_eq!(report.mode, ExecutionMode::Checkup);
+        assert_eq!(report.contract, ContractStatus::Missing);
+        assert!(report.findings.is_empty());
+        let section = report
+            .checkup
+            .as_ref()
+            .expect("check-up section must exist");
+        assert!(section.observations.iter().any(|item| {
+            item.contains("dependência(s) declarada(s)")
+                && item.contains("papéis prováveis diferentes")
+        }));
+        assert!(section.observations.iter().any(|item| {
+            item.contains("@demo/web")
+                && item.contains("@demo/api")
+                && item.contains("frontend → backend/api")
+        }));
+    }
+
     /// Um contrato presente não vira regra no check-up.
     #[test]
     fn checkup_does_not_use_a_contract_present_in_the_root() {

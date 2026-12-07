@@ -47,4 +47,4 @@ npm test
 npm run package
 ```
 
-`npm test` compila o TypeScript e executa os testes puros de conversão e paridade com `node --test`. `npm run package` gera `vibe-coding-auditor-0.6.0-rc.2.vsix`.
+`npm test` compila o TypeScript e executa os testes puros de conversão e paridade com `node --test`. `npm run package` gera `vibe-coding-auditor-0.6.0-rc.3.vsix`.

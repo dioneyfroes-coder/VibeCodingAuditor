@@ -1,0 +1,79 @@
+# Fechamento da Etapa 9 — Descoberta estrutural genérica
+
+Data: 06/12/2026. Base: `main` em `d344d41` (`9.7`), versão publicada `0.6.0-rc.2`. Candidata preparada localmente: `0.6.0-rc.3` (não publicada). Decisão desta subfase: `E9.8` em `docs/DECISIONS.md`.
+
+## 1. Escopo fechado
+
+- 9.0: baseline, matriz e modelo congelados (`E9.0`).
+- 9.1: topologia genérica de componentes (`E9.1`).
+- 9.2: reconhecimento de ecossistemas, frameworks e papéis prováveis (`E9.2`).
+- 9.3: responsabilidades prováveis por diretório (`E9.3`).
+- 9.4: relações HTTP frontend/backend observadas de forma conservadora (`E9.4`).
+- 9.5: correção de comunicação da atualização e observações/sinal conservador no check-up (`E9.5`, **parcial**).
+- 9.6: apresentação acessível na desktop e mensagens aditivas na extensão (`E9.6`).
+- 9.7: matriz técnica de 12 fixtures, com 6 testes de integração no núcleo (`E9.7`, validação humana **pendente**).
+- 9.8: documentação, compatibilidade e preparação da candidata `0.6.0-rc.3` (**preparada, não publicada**).
+
+## 2. Capacidade real após a Etapa 9
+
+- A descoberta sem contrato identifica componentes por manifests e agrupamentos de diretório, sem depender de nomes fixos.
+- Papéis prováveis (`frontend`, `backend`, `full_stack`, `unknown`) usam confiança qualitativa e evidência; `specialized_label` não aumenta confiança.
+- Responsabilidades por diretório são sugestões de baixa/média confiança; conflito interno vira ressalva.
+- Relações HTTP literais podem ficar `matched`; URL externa, rota/chamada dinâmica, ambiguidade e ausência de destino permanecem explícitas.
+- A desktop mostra tipo provável, partes, conexões, confirmado/hipótese e detalhes técnicos; a extensão mostra as mesmas partes no canal de saída; a CLI mantém texto/Markdown/JSON compatíveis.
+- Nenhum dado novo cria `rule_id`, achado, aprovação arquitetural ou gravação de `auditor.toml`.
+
+## 3. Compatibilidade preservada
+
+- Sem alteração de regras de conformidade: 12 `rule_id`s estáveis.
+- Sem alteração de check-up estrutural: 3 verificações estáveis (`checkup.cycle`, `checkup.duplicated_block`, `checkup.concentration`).
+- Sem alteração de contrato: leitura de v1/v2/v3 preservada; nenhuma conversão automática.
+- Sem alteração de persistência: SQLite v4 preservado; `report_schema_version` 2 (descoberta/conformidade) e 3 (check-up) preservados.
+- Sem dependências novas, sem workflows novos, sem tag, sem release e sem publicação.
+
+## 4. Versão
+
+- Publicada: `0.6.0-rc.2` (`v0.6.0-rc.2`).
+- Preparada localmente: `0.6.0-rc.3` nos quatro manifestos, `Cargo.lock` e lockfiles npm.
+- Justificativa para bump: Etapas 8 e 9 adicionaram check-up, contexto para IA, topologia/papéis/responsabilidades/relações HTTP e apresentação acessível, com mudança visível para usuário e sem mudança de regras/schemas.
+- **Não publicado:** falta confirmar CI no commit da versão, criar tag `v0.6.0-rc.3`, deixar o workflow de release publicar artefatos e validar os assets conforme o processo do projeto.
+
+## 5. Comandos executados e resultados
+
+### Após o bump para `0.6.0-rc.3`
+
+| Comando | Resultado |
+|---|---|
+| `node scripts/check-version.mjs` | Código `0`; `0.6.0-rc.3` |
+| `node --test tests/version.test.mjs tests/updateManifest.test.mjs` | **8 passed, 0 failed** |
+| `node -e "JSON.parse(require('fs').readFileSync('apps/desktop/src-tauri/tauri.conf.json','utf8')); console.log('tauri.conf.json valid')"` | Código `0`; `tauri.conf.json valid` |
+| `cargo fmt --all --check` | Código `0` |
+| `cargo check --workspace` | Código `0` |
+| `cargo test --workspace` | **407 passed, 0 failed** (14 CLI unit, 13 integração, 6 fixtures, 344 núcleo, 6 matriz 9.7, 24 desktop, 0 doc-tests) |
+| `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings` | Código `0` |
+| `npm --prefix apps/desktop test` | **66 passed, 0 failed** |
+| `npm --prefix apps/desktop run build` | Código `0` |
+| `npm --prefix extensions/vscode test` | **30 passed, 0 failed** |
+| `cargo build --release -p auditor-cli` | **Falhou**: `link.exe` não encontrado no ambiente (MSVC linker ausente no PATH/instalação detectada) |
+| `node --test tests/e2e/cli/cli.e2e.test.mjs` | **12 passed, 2 failed** porque o binário de release existente ainda é `0.6.0-rc.2`; as falhas são de versão esperada (`rc.3`) vs binário antigo, não de comportamento funcional |
+
+### Validações já registradas e não reexecutadas (sem mudança de produção)
+
+- E2E da CLI contra binário release `0.6.0-rc.2`: **14 passed** em 9.7 (`docs/validation/etapa-9/9.7.md`).
+- E2E desktop em janela real, extensão em host real VS Code `1.146.0`, instalador NSIS local e VSIX local: validados na rodada de 9.6/builds de 01/12/2026, sem reexecução nesta preparação.
+
+## 6. Limitações honestas
+
+- **Etapa 9.5 parcial:** sinais adicionais de fronteira seguem pendentes; o sinal atual é conservador e não cobre casos dinâmicos/não resolvidos.
+- **Validação humana pendente:** nenhum piloto com pessoas iniciantes foi realizado. Não há métrica de compreensão, tempo ou taxa de acerto.
+- **Cobertura de descoberta limitada:** papéis Python não são inferidos por nome de distribuição; chamadas/rotas HTTP dinâmicas, templates complexos, baseURL/proxy/env e associação entre linguagens diferentes sem equivalência determinística permanecem como revisão/limitação.
+- **Build de release da CLI não reproduzido neste ambiente:** o linker MSVC (`link.exe`) não estava disponível, então o executável `target/release/vibe-coding-auditor-cli.exe` não foi recompilado para `0.6.0-rc.3`.
+- **Publicação não executada:** sem tag, sem CI de release, sem assets publicados, sem verificação de release e sem atualização instalada por fora desta máquina.
+
+## 7. Próximo passo recomendado (sem executar automaticamente)
+
+1. Recompilar a CLI release em ambiente com MSVC/Build Tools e rerodar `node --test tests/e2e/cli/cli.e2e.test.mjs`.
+2. Fazer commit da preparação `0.6.0-rc.3` (sem incluir os dois planos locais preservados).
+3. Confirmar CI verde no commit.
+4. Criar tag `v0.6.0-rc.3` e aguardar o workflow `Release Windows`.
+5. Validar assets publicados (`SHA256SUMS.txt`, `.sig`, `latest.json`, instalador e VSIX) antes de anunciar.

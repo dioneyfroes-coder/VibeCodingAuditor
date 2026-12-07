@@ -41,12 +41,14 @@ Sem `auditor.toml`, `audit <pasta>` executa descoberta:
 
 - inventário somente leitura, com motivos de exclusão e contagens de cobertura;
 - relações observadas em Rust, TypeScript/JavaScript e Python, com arquivo e linha;
-- candidatos a módulo e componentes a partir de diretórios e manifests;
-- leitura de `Cargo.toml`, `package.json`, `pyproject.toml` e `go.mod`;
+- componentes e topologia a partir de manifests e diretórios, com papéis prováveis (`frontend`, `backend`, `full_stack`, `unknown`) e confiança qualitativa; uma confiança alta exige manifesto e sinal de papel convergentes;
+- responsabilidades sugeridas por diretórios convencionais como `src/domain`, `src/core`, `src/models` e `src/types`, com confiança no máximo média e conflito mantido como revisão;
+- relações HTTP frontend/backend quando há rota e chamada literais; chamada externa, URL interpolada, rota dinâmica e múltiplos destinos viram `external`, `needs_review` ou `ambiguous`, nunca correspondência forçada;
+- leitura de `Cargo.toml`, `package.json`, `pyproject.toml` e `go.mod`; nomes de distribuição Python não viram papel de aplicação;
 - integrações explícitas reconhecidas em um subconjunto estreito (`invoke(...)` Tauri, comandos registrados e chamada literal da extensão à CLI);
 - limitações para tudo o que não pôde ser determinado.
 
-Observação nunca vira violação sem contrato aprovado. Sugestão nunca vira aprovação de dependência.
+Observação nunca vira violação sem contrato aprovado. Sugestão nunca vira aprovação de dependência. Nenhum desses dados cria `rule_id` ou achado: a desktop mostra o tipo provável, as partes, as conexões e o que ainda é hipótese antes dos detalhes técnicos; a extensão mostra as mesmas partes no canal de saída.
 
 ## Cobertura por linguagem
 
@@ -82,5 +84,7 @@ O campo `skip_summary` separa exclusões intencionais de lacunas de cobertura. D
 - Ciclos: podem ser intencionais e não provam falha.
 - `dep.unresolved`, `file.unmapped` e `file.ambiguous_module`: indicam informação insuficiente, não ausência de problema.
 - Integrações entre processos são reconhecidas somente quando há literal e correspondência determinística; o resto vira revisão ou limitação.
+- Descoberta: nomes enganosos, nomes personalizados e dependências apenas declaradas não recebem confiança alta; responsabilidades por diretório também não passam de confiança média.
+- Descoberta: uma API em linguagem diferente do frontend pode ficar sem papel definido quando não há equivalência determinística; a limitação aparece no relatório em vez de uma suposição.
 
 O Auditor não executa scripts, builds ou testes do projeto, não consulta serviços externos, não verifica vulnerabilidades ou versões desatualizadas e não garante correção funcional ou segurança.

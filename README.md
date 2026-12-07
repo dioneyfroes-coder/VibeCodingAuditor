@@ -10,7 +10,7 @@ Tudo acontece na sua máquina. Não há envio automático de código para servi�
 
 ## O que verifica hoje
 
-- **Sem `auditor.toml`:** inventaria arquivos, mostra relações observadas no código, candidatos a módulo, manifestos reconhecidos e limitações de cobertura. A conformidade com uma arquitetura desejada ainda não foi verificada, e nenhuma observação é apresentada como violação.
+- **Sem `auditor.toml`:** inventaria arquivos, mostra relações observadas no código, candidatos a módulo, manifestos reconhecidos e limitações de cobertura. Também resume que tipo de projeto parece ser, quais são as partes principais e como elas se conectam, separando confirmado de hipótese. A conformidade com uma arquitetura desejada ainda não foi verificada, e nenhuma observação é apresentada como violação.
 - **Com `auditor.toml` válido:** compara a estrutura observada com o contrato que você aprovou, usando 12 regras determinísticas para dependências, ciclos, módulos, arquivos e duplicação de linhas.
 - **Cobertura:** informa quais arquivos de código foram analisados, quais não foram e por quê. Linguagens com manifesto reconhecido, mas sem analisador de código, aparecem como limitação.
 
@@ -66,4 +66,4 @@ O guia completo está em [Como usar](docs/user/USER_GUIDE.md).
 
 ## Estado da versão publicada
 
-`0.6.0-rc.2` é uma pré-release publicada em 29/11/2026. A versão estável `0.6.0` ainda depende de nova decisão. Builds gerados localmente não são releases oficiais.
+`0.6.0-rc.2` é a pré-release publicada em 29/11/2026. O repositório prepara a candidata `0.6.0-rc.3` com as mudanças das Etapas 8 e 9; ela ainda não foi publicada e só se torna oficial após tag, CI aprovado e release. A versão estável `0.6.0` depende de nova decisão. Builds gerados localmente não são releases oficiais.

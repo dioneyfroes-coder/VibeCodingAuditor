@@ -2,7 +2,7 @@
 
 A numeração acompanha os quatro manifestos verificados por `node scripts/check-version.mjs`.
 
-A primeira versão publicada é a pré-release `0.6.0-rc.1`, disponível em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.1`. A pré-release `0.6.0-rc.2` foi publicada em 29/11/2026 em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.2`.
+A primeira versão publicada é a pré-release `0.6.0-rc.1`, disponível em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.1`. A pré-release `0.6.0-rc.2` foi publicada em 29/11/2026 em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.2`. A candidata `0.6.0-rc.3` está preparada no repositório, mas ainda não foi publicada.
 
 ## 0.6.0-rc.1 — 28/11/2026 (pré-release)
 
@@ -77,6 +77,22 @@ A Etapa 8 de auditoria útil e experiência acessível foi encerrada nas fases 8
 
 A validação manual foi feita somente pelo desenvolvedor. **Não houve participantes iniciantes**, portanto as metas de 80% de compreensão do plano não foram medidas e não são afirmadas; o piloto com o público pretendido segue como pendência registrada. O instalador NSIS local foi gerado, mas é não assinado e não é release oficial. Detalhes em `docs/validation/etapa-8/8.7.md` e decisão `E8.7` em `docs/DECISIONS.md`.
 
+## 0.6.0-rc.3 — 01/12/2026 (preparada, não publicada)
+
+Candidata que reúne as Etapas 8 e 9 já presentes no `main`. Nenhuma regra de auditoria, `rule_id`, `auditor.toml` de projeto auditado, SQLite, `report_schema_version`, analisador, dependência ou workflow de CI/release foi alterado. Quatro manifestos, `Cargo.lock` e os dois lockfiles npm passam a `0.6.0-rc.3`; o endpoint fixo do atualizador passa a apontar para a release `v0.6.0-rc.3`, mantendo a verificação manual e a confirmação antes de qualquer download.
+
+### Mudanças desde a release `0.6.0-rc.2`
+
+- Etapa 8: check-up rápido com três verificações (`checkup.cycle`, `checkup.duplicated_block`, `checkup.concentration`), explicações determinísticas dos achados, contexto copiável para IA gerado no núcleo e apresentação alinhada entre CLI, desktop e extensão.
+- Etapa 9: topologia genérica de componentes, reconhecimento determinístico de ecossistemas e papéis prováveis, responsabilidades por diretório, relações HTTP frontend/backend em subconjunto literal e apresentação acessível da estrutura na desktop e na extensão.
+- Validação: doze fixtures de referência e seis testes de matriz cobrem determinismo, imutabilidade, evidência, grupo de controle e ambiguidades, sem ajustar heurísticas para satisfazer fixtures.
+
+### Estado e limitações
+
+Suíte local completa verde antes do bump e repetida após o bump; detalhes em `docs/validation/etapa-9/fechamento.md`. O piloto com pessoas iniciantes não foi realizado e nenhuma métrica de compreensão foi inventada. A associação entre linguagens diferentes e chamadas/rotas dinâmicas permanece limitada; 9.5 segue parcial. O instalador e o `.vsix` desta versão, quando gerados localmente, continuam sem assinatura de código e não são release oficial.
+
+A publicação depende de push da versão, CI aprovado no commit da tag, tag `v0.6.0-rc.3` e workflow de release. Nenhum desses passos foi executado nesta preparação.
+
 ## 0.6.0 — planejada
 
-Release estável após nova decisão, validação manual e aceitação da candidata. A próxima correção, se necessária, será `0.6.0-rc.3`, sem alterar o intervalo de versão.
+Release estável após nova decisão, validação manual e aceitação da candidata. A próxima correção após `0.6.0-rc.3`, se necessária, será `0.6.0-rc.4`, sem alterar o intervalo de versão.

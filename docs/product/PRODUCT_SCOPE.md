@@ -1,6 +1,6 @@
 # Escopo do produto
 
-Este documento descreve o que o Vibe Coding Auditor **realmente verifica** no código entregue, sem prometer capacidade que não existe. Ele é a referência da Etapa 8 para produto, documentação e interface. Decisões que mudam este escopo devem ser registradas em [DECISIONS.md](../DECISIONS.md).
+Este documento descreve o que o Vibe Coding Auditor **realmente verifica** no código entregue, sem prometer capacidade que não existe. Ele é a referência das Etapas 8 e 9 para produto, documentação e interface. Decisões que mudam este escopo devem ser registradas em [DECISIONS.md](../DECISIONS.md).
 
 ## Posicionamento
 
@@ -52,7 +52,10 @@ Ordem de precedência no v3: módulo → camada → domínio → regra personali
 - Observações de dependências a partir de Rust, TypeScript/JavaScript e Python, com arquivo, linha e evidência — sem rótulo de permitida/proibida.
 - Candidatos a módulo e componentes a partir de manifests e diretórios, sempre como sugestão que exige confirmação.
 - Leitura de `Cargo.toml`, `package.json`, `pyproject.toml` e `go.mod`, separando dependências declaradas, built-ins e pacotes não confirmados.
-- Integrações explícitas reconhecidas em um subconjunto estreito (`invoke(...)` Tauri, comandos registrados e chamada literal da extensão à CLI); o resto vira revisão ou limitação.
+- Topologia genérica de componentes derivada de manifests e agrupamentos de diretório, com papéis prováveis (`frontend`, `backend`, `full_stack`, `unknown`), confiança qualitativa (`alta`, `média`, `baixa`, `não determinada`) e evidência por classificação. Nomes de diretório convencionais e nomes personalizados são sinais fracos, nunca aprovação.
+- Responsabilidades sugeridas por diretórios como `src/domain`, `src/core`, `src/models` e `src/types`, com confiança no máximo média; sinais conflitantes viram revisão, não escolha automática.
+- Relações HTTP frontend/backend observadas em um subconjunto literal: rotas e chamadas com método e caminho fixos podem ser associadas (`matched`); URL externa, destino dinâmico, múltiplos destinos e ausência de rota local permanecem `external`, `needs_review`, `ambiguous` ou `unresolved`.
+- Integrações explícitas reconhecidas em um subconjunto estreito (`invoke(...)` Tauri, comandos registrados e chamada literal da extensão à CLI); o resto vira revisão ou limitação. A desktop apresenta tipo provável, partes, conexões e o que é confirmado ou ainda hipótese; a extensão mostra as mesmas partes no canal de saída. Nenhuma dessas observações vira `finding`.
 
 - `checkup.cycle`: ciclo entre pelo menos dois arquivos com analisador, arestas observadas e resolvidas para arquivos incluídos, um achado `needs_review` por componente e até oito arestas como evidência. Relações externas, ambíguas ou não resolvidas não entram no grafo.
 - `checkup.duplicated_block`: quatro ou mais linhas consecutivas com doze ou mais caracteres após normalização simples, em pelo menos dois arquivos incluídos; evidência com até três localizações e contagem do restante, sem copiar o código integral.
@@ -63,7 +66,8 @@ Ordem de precedência no v3: módulo → camada → domínio → regra personali
 
 - Código sem analisador: Go, Java, C#, C/C++, Ruby, PHP, Swift, Kotlin e demais extensões listadas em [CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md). O manifesto pode ser lido, mas isso nunca habilita a análise da linguagem; a cobertura parcial é explícita no resumo.
 - Correção lógica, comportamento em execução, segurança, vulnerabilidades e versões desatualizadas (sem consulta externa).
-- Comportamento dinâmico: imports construídos em tempo de execução, macros complexas, código gerado, `tsconfig` externo e workspaces npm resolvidos por registry. O `checkup.cycle` também não vê essas relações nem ciclos que passam por pacotes externos.
+- Comportamento dinâmico: imports construídos em tempo de execução, macros complexas, código gerado, `tsconfig` externo e workspaces npm resolvidos por registry. O `checkup.cycle` também não vê essas relações nem ciclos que passam por pacotes externos. Na descoberta, URLs interpoladas e rotas dinâmicas não recebem associação automática.
+- Inferência de papel para pacotes Python pelo nome de distribuição, detecção de frameworks fora do subconjunto inicial e transformação de nomes enganosos ou personalizados em componente confirmado. Quando dois ecossistemas usam linguagens diferentes sem equivalência determinística, a limitação é exibida em vez de uma correspondência inventada.
 - Semântica de duplicação: no check-up, apenas blocos normalizados; renomeações, reordenação e código gerado podem escapar ou aparecer sem indicar problema.
 - Presença ou ausência de testes não é prova de qualidade; por decisão da 8.4.0, essa verificação nunca vira achado e aparece somente como lacuna de verificação.
 - A ferramenta não executa testes do projeto analisado nem altera `auditor.toml`. A gravação pelo Architecture Builder exige diff e confirmação separada.

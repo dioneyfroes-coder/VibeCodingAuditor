@@ -1,6 +1,6 @@
 # Matriz de capacidades
 
-Base: `0.6.0-rc.2`, inspeção do código e execução das fixtures em 29/11/2026. "Código" significa analisador de relações implementado no núcleo; ler um manifest **não** implica analisar a linguagem.
+Base: `0.6.0-rc.3` (candidata preparada em 01/12/2026; a release publicada continua `0.6.0-rc.2`), inspeção do código e execução das fixtures em 01/12/2026. "Código" significa analisador de relações implementado no núcleo; ler um manifest **não** implica analisar a linguagem.
 
 ## Por regra
 
@@ -23,9 +23,22 @@ Base: `0.6.0-rc.2`, inspeção do código e execução das fixtures em 29/11/202
 | Cobertura e exclusões | Não | Sim | Sim | Sim | Inventário e leitura de arquivos | Contagens e motivos | Extensões fora da lista não são classificadas como código |
 | Integrações entre processos | Não | Sim (`invoke`/`#[tauri::command]`) | Sim (`invoke`, CLI literal) | — | Literal reconhecido | Arquivo e linha | Subconjunto estreito; o resto vira revisão |
 
+## Descoberta estrutural (sem contrato)
+
+As linhas abaixo descrevem **observações**, não regras de conformidade. Elas não produzem `findings`, não aprovam dependências e não escrevem `auditor.toml`. A matriz de doze projetos em [9.7.md](../validation/etapa-9/9.7.md) registra determinismo, evidências e grupo de controle.
+
+| Sinal reconhecido | Formas cobertas | Resultado serializado | Evidência | Confiança / estado | Limite explícito |
+|---|---|---|---|---|---|
+| Componentes e topologia | `Cargo.toml`, `package.json` (incluindo workspaces), diretórios sem manifesto e hierarquia de caminhos | `component_topology.components`, com `parent`, linguagens, ecossistemas e origem da unidade | Caminho do manifesto ou diretório | `unknown` quando não há sinal de papel | Nomes arbitrários não viram componente por si só quando não há manifesto nem agrupamento observável |
+| Papéis prováveis | React/Vite, Next.js, Express/Fastify/NestJS, metadados npm (`bin`, `module`, `types`, `exports`), CLI Node, configuração Tauri/VS Code por conteúdo | `roles`, `specialized_label`, `role_confidence` | Manifesto + código/configuração quando convergentes | `alta` com convergência; `média` com declaração isolada; `baixa` com sinal periférico | `specialized_label` nunca aumenta confiança; nomes enganosos e nomes personalizados não passam de hipótese |
+| Responsabilidades por diretório | `src/domain`, `src/core`, `src/models`, `src/types` em qualquer profundidade, com aliases iniciais | `directory_responsibilities` | Nome do diretório, extensão/conteúdo já lido e palavra-chave simples | `média` com corroboração; `baixa` com nome isolado ou conflito | Nunca `alta`; conflito vira ressalva/revisão, não escolha automática |
+| Relações HTTP | Rotas Express/Fastify/NestJS literais e chamadas `fetch`/`axios` literais com método e caminho fixos | `integrations`, estados `matched`, `probable`, `external`, `unresolved`, `ambiguous`, `needs_review` | Arquivo, linha, método e caminho | `matched` somente com correspondência determinística; `probable` reservado | URL externa, interpolação, baseURL/proxy/env e múltiplos destinos não são forçados |
+| Integrações locais | `invoke(...)` Tauri, `#[tauri::command]`, chamada literal da extensão à CLI | `integrations` com origem, destino e estado | Arquivo e linha do literal | Confirmada quando há literal e destino observável | Chamadas construídas em tempo de execução viram revisão ou limitação |
+| Dependências declaradas | Tabelas de dependências dos quatro manifests reconhecidos | Lista de pacotes com escopo (runtime, dev, peer, opcional) | Manifesto e tabela | Somente declaração | Nenhuma dependência é aprovada, rejeitada ou marcada como usada |
+
 ## Por linguagem
 
-Base: `0.6.0-rc.2`, decisão `E8.4.3`. “Código analisado” significa analisador determinístico de relações no núcleo; **ler um manifesto nunca implica analisar a linguagem**. “Confiança” descreve apenas o subconjunto declarado na coluna “Formas cobertas”: ela não avalia correção funcional, segurança ou qualidade do projeto.
+Base: `0.6.0-rc.3`, decisões `E8.4.3` e `E9.2`–`E9.4`. “Código analisado” significa analisador determinístico de relações no núcleo; **ler um manifesto nunca implica analisar a linguagem**. “Confiança” descreve apenas o subconjunto declarado na coluna “Formas cobertas”: ela não avalia correção funcional, segurança ou qualidade do projeto.
 
 | Linguagem | Extensões | Formas cobertas | Recursos não cobertos | Manifesto reconhecido | Confiança |
 |---|---|---|---|---|---|
@@ -57,6 +70,8 @@ Base: `0.6.0-rc.2`, decisão `E8.4.3`. “Código analisado” significa analisa
 | Python (legado) | `.pyw` | Nenhuma | Todo o código `.pyw`, embora `pyproject.toml` seja lido | `pyproject.toml` | Somente manifesto |
 
 Quando essas extensões entram no inventário, aparecem em `coverage.unsupported_code_extensions` e o resumo de `audit`, de `analyze` e da desktop informa explicitamente que a cobertura é parcial. O `checkup` e a descoberta sem contrato inventariam somente extensões com analisador e declaram essa limitação. Nenhuma dessas linguagens é anunciada como suportada por causa do manifesto.
+
+Na descoberta estrutural, React/Next.js/Express/Fastify/NestJS e Vite são reconhecidos por dependências e arquivos de configuração declarados; Tauri e a extensão VS Code são reconhecidos por conteúdo, não pelo caminho da pasta. `pyproject.toml` e `go.mod` são lidos para dependências, mas papéis de aplicação não são inferidos pelo nome de distribuição Python nem código Go é analisado. Confiança alta exige manifesto e sinal de papel convergentes; diretórios convencionais e nomes personalizados ficam em nível baixo/médio.
 
 ### Critério para incluir nova linguagem
 

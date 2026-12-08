@@ -4,7 +4,7 @@
 //! pipeline: contrato, descoberta, análise, regras e relatório. Ela não escolhe
 //! regras nem interpreta resultados: apenas encadeia os módulos do núcleo.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt;
 use std::path::Path;
@@ -357,12 +357,7 @@ pub fn checkup_project(root: &Path) -> Result<AuditReport, AuditError> {
 /// Resume observações factuais da descoberta para o check-up, sem achado nem regra.
 fn checkup_observations(candidates: &DiscoveryCandidates) -> Vec<String> {
     let mut observations = Vec::new();
-    let component_count = candidates.component_topology.components.len();
-    if component_count > 0 {
-        observations.push(format!(
-            "Componentes identificados: {component_count} (com base em manifestos e estrutura observada)."
-        ));
-    }
+    observations.extend(component_observations(candidates));
     let mut roles: BTreeSet<String> = BTreeSet::new();
     for component in &candidates.component_topology.components {
         for role in &component.roles {
@@ -395,9 +390,141 @@ fn checkup_observations(candidates: &DiscoveryCandidates) -> Vec<String> {
             "Relações HTTP observadas: {matched} com correspondência local, {review} exigem revisão ou não foram confirmadas."
         ));
     }
+    observations.extend(technology_observations(candidates));
+    observations.extend(responsibility_observations(candidates));
     observations.extend(boundary_observations(candidates));
     observations.extend(declared_boundary_observations(candidates));
     observations
+}
+
+/// Nomeia os componentes identificados e informa quantos pacotes foram declarados.
+///
+/// O resumo evita repetir a árvore completa da descoberta, mas conserva nome,
+/// caminho e ecossistema para que o resultado seja verificável. Componentes sem
+/// manifesto aparecem apenas por nome e caminho.
+fn component_observations(candidates: &DiscoveryCandidates) -> Vec<String> {
+    const LIMIT: usize = 6;
+
+    let components = &candidates.component_topology.components;
+    if components.is_empty() {
+        return Vec::new();
+    }
+    let total = components.len();
+    let mut items: Vec<String> = components
+        .iter()
+        .take(LIMIT)
+        .map(describe_component)
+        .collect();
+    if total > LIMIT {
+        items.push(format!("… e mais {}", total - LIMIT));
+    }
+    let packages = candidates.component_topology.declared_packages.len();
+    let package_note = match packages {
+        0 => String::new(),
+        1 => " 1 pacote declarado em manifesto.".to_owned(),
+        packages => format!(" {packages} pacotes declarados em manifestos."),
+    };
+    vec![format!(
+        "Componentes identificados: {total} — {}.{package_note} Com base em manifestos e estrutura observada.",
+        items.join(", ")
+    )]
+}
+
+/// Descreve um componente de forma curta e determinística.
+fn describe_component(component: &ComponentObservation) -> String {
+    let name = if component.name.is_empty() {
+        &component.id
+    } else {
+        &component.name
+    };
+    let ecosystems: BTreeSet<&str> = component.ecosystems.iter().map(String::as_str).collect();
+    let mut description = name.to_owned();
+    if !component.paths.is_empty() {
+        let paths: Vec<&str> = component
+            .paths
+            .iter()
+            .map(|path| if path == "." { "raiz" } else { path.as_str() })
+            .collect();
+        description.push_str(&format!(" em {}", paths.join(", ")));
+    }
+    if !ecosystems.is_empty() {
+        description.push_str(&format!(
+            " ({})",
+            ecosystems.into_iter().collect::<Vec<_>>().join(", ")
+        ));
+    }
+    description
+}
+
+/// Resume tecnologias reconhecidas, sem afirmar uso em execução.
+///
+/// Os nomes vêm de sinais já produzidos pela descoberta, com origem em
+/// manifestos, configurações e código inventariado. A mensagem é apenas um
+/// resumo factual; detalhes e evidências permanecem em `component_topology`.
+fn technology_observations(candidates: &DiscoveryCandidates) -> Vec<String> {
+    const LIMIT: usize = 8;
+
+    let mut signals: BTreeMap<String, &'static str> = BTreeMap::new();
+    for component in &candidates.component_topology.components {
+        for signal in &component.ecosystem_signals {
+            signals
+                .entry(signal.name.clone())
+                .or_insert_with(|| signal.kind.label());
+        }
+    }
+    if signals.is_empty() {
+        return Vec::new();
+    }
+    let total = signals.len();
+    let mut items: Vec<String> = signals
+        .iter()
+        .take(LIMIT)
+        .map(|(name, kind)| format!("{name} ({kind})"))
+        .collect();
+    if total > LIMIT {
+        items.push(format!("… e mais {}", total - LIMIT));
+    }
+    vec![format!(
+        "Tecnologias reconhecidas: {}. Sinais vêm de manifestos, configurações e código já inventariado; não provam uso em execução.",
+        items.join(", ")
+    )]
+}
+
+/// Resume responsabilidades sugeridas por diretório com a confiança observada.
+///
+/// A sugestão nunca é promovida a fato arquitetural: o caminho e o nível de
+/// confiança acompanham cada item para que a revisão humana seja possível.
+fn responsibility_observations(candidates: &DiscoveryCandidates) -> Vec<String> {
+    const LIMIT: usize = 6;
+
+    let mut suggestions: BTreeSet<(String, String, String)> = BTreeSet::new();
+    for component in &candidates.component_topology.components {
+        for directory in &component.directory_responsibilities {
+            for candidate in &directory.candidates {
+                suggestions.insert((
+                    directory.path.clone(),
+                    candidate.clone(),
+                    directory.confidence.as_str().to_owned(),
+                ));
+            }
+        }
+    }
+    if suggestions.is_empty() {
+        return Vec::new();
+    }
+    let total = suggestions.len();
+    let mut items: Vec<String> = suggestions
+        .iter()
+        .take(LIMIT)
+        .map(|(path, candidate, confidence)| format!("{candidate} em {path} ({confidence})"))
+        .collect();
+    if total > LIMIT {
+        items.push(format!("… e mais {}", total - LIMIT));
+    }
+    vec![format!(
+        "Responsabilidades sugeridas por diretório: {}. São indícios por nome e conteúdo; não comprovam camadas nem arquitetura.",
+        items.join(", ")
+    )]
 }
 
 /// Localiza o componente cujo caminho contém `path`, preferindo o mais específico.
@@ -1824,6 +1951,50 @@ mod tests {
             item.contains("@demo/web")
                 && item.contains("@demo/api")
                 && item.contains("frontend → backend/api")
+        }));
+    }
+
+    /// Componentes e tecnologias reconhecidos aparecem como resumo factual.
+    #[test]
+    fn checkup_reports_identified_components_and_technologies_as_observation() {
+        let root = project_fixture("discovery_matrix_02_react_express_split");
+        let report = checkup_project(&root).expect("check-up must succeed");
+
+        assert!(report.findings.is_empty());
+        let section = report
+            .checkup
+            .as_ref()
+            .expect("check-up section must exist");
+        assert!(section.observations.iter().any(|item| {
+            item.contains("Componentes identificados: 2")
+                && item.contains("matrix-split-api em backend (npm)")
+                && item.contains("matrix-split-web em frontend (npm)")
+                && item.contains("2 pacotes declarados em manifestos")
+        }));
+        assert!(section.observations.iter().any(|item| {
+            item.contains("Tecnologias reconhecidas:")
+                && item.contains("react (biblioteca)")
+                && item.contains("express (framework)")
+                && item.contains("não provam uso em execução")
+        }));
+    }
+
+    /// Responsabilidades por diretório mantêm caminho e confiança na observação.
+    #[test]
+    fn checkup_reports_directory_responsibilities_with_confidence() {
+        let root = project_fixture("discovery_matrix_07_conventional_dirs");
+        let report = checkup_project(&root).expect("check-up must succeed");
+
+        assert!(report.findings.is_empty());
+        let section = report
+            .checkup
+            .as_ref()
+            .expect("check-up section must exist");
+        assert!(section.observations.iter().any(|item| {
+            item.contains("Responsabilidades sugeridas por diretório:")
+                && item.contains("domínio em src/domain (média)")
+                && item.contains("modelos em src/models (média)")
+                && item.contains("não comprovam camadas nem arquitetura")
         }));
     }
 

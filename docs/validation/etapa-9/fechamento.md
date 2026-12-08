@@ -1,6 +1,6 @@
 # Fechamento da Etapa 9 — Descoberta estrutural genérica
 
-Data: 06/12/2026 (preparação) / 07/12/2026 (publicação). Base: `main` em `d344d41`/`f14d759`. Candidata `0.6.0-rc.3` preparada e depois publicada como pré-release em 07/12/2026 (CI Windows #76 verde no `f14d759`, tag `v0.6.0-rc.3`, Release Windows #5 com assets validados). Decisão desta subfase: `E9.8` em `docs/DECISIONS.md`.
+Data: 06/12/2026 (preparação) / 07/12/2026 (publicação) / 08/12/2026 (encerramento da 9.5). Base: `main` em `d344d41`/`f14d759`. Candidata `0.6.0-rc.3` preparada e depois publicada como pré-release em 07/12/2026 (CI Windows #76 verde no `f14d759`, tag `v0.6.0-rc.3`, Release Windows #5 com assets validados). Decisão desta subfase: `E9.8` em `docs/DECISIONS.md`; o encerramento da 9.5 está em `E9.5.2`.
 
 ## 1. Escopo fechado
 
@@ -9,7 +9,7 @@ Data: 06/12/2026 (preparação) / 07/12/2026 (publicação). Base: `main` em `d3
 - 9.2: reconhecimento de ecossistemas, frameworks e papéis prováveis (`E9.2`).
 - 9.3: responsabilidades prováveis por diretório (`E9.3`).
 - 9.4: relações HTTP frontend/backend observadas de forma conservadora (`E9.4`).
-- 9.5: correção de comunicação da atualização e observações/sinais conservadores no check-up (`E9.5`/`E9.5.1`, **parcial**).
+- 9.5: correção de comunicação da atualização, observações factuais e sinais conservadores no check-up (`E9.5`/`E9.5.1`/`E9.5.2`, **concluída em 08/12/2026**).
 - 9.6: apresentação acessível na desktop e mensagens aditivas na extensão (`E9.6`).
 - 9.7: matriz técnica de 12 fixtures, com 6 testes de integração no núcleo (`E9.7`, validação humana **pendente**).
 - 9.8: documentação, compatibilidade e preparação/publicação da candidata `0.6.0-rc.3` (**publicada em 07/12/2026** como pré-release).
@@ -20,6 +20,7 @@ Data: 06/12/2026 (preparação) / 07/12/2026 (publicação). Base: `main` em `d3
 - Papéis prováveis (`frontend`, `backend`, `full_stack`, `unknown`) usam confiança qualitativa e evidência; `specialized_label` não aumenta confiança.
 - Responsabilidades por diretório são sugestões de baixa/média confiança; conflito interno vira ressalva.
 - Relações HTTP literais podem ficar `matched`; URL externa, rota/chamada dinâmica, ambiguidade e ausência de destino permanecem explícitas.
+- O check-up resume componentes nomeados (com caminho e ecossistema), pacotes declarados, papéis prováveis, tecnologias reconhecidas, responsabilidades sugeridas (com caminho e confiança) e relação HTTP agregada, sempre como observação; os dois sinais de fronteira continuam conservadores.
 - A desktop mostra tipo provável, partes, conexões, confirmado/hipótese e detalhes técnicos; a extensão mostra as mesmas partes no canal de saída; a CLI mantém texto/Markdown/JSON compatíveis.
 - Nenhum dado novo cria `rule_id`, achado, aprovação arquitetural ou gravação de `auditor.toml`.
 
@@ -35,6 +36,7 @@ Data: 06/12/2026 (preparação) / 07/12/2026 (publicação). Base: `main` em `d3
 
 - Publicada: `0.6.0-rc.3` (`v0.6.0-rc.3`) em 07/12/2026 como pré-release; `0.6.0-rc.2` permanece publicada como release anterior.
 - Justificativa para bump: Etapas 8 e 9 adicionaram check-up, contexto para IA, topologia/papéis/responsabilidades/relações HTTP e apresentação acessível, com mudança visível para usuário e sem mudança de regras/schemas.
+- Não publicado após `0.6.0-rc.3`: o complemento `E9.5.1` (dependência local declarada) e o encerramento `E9.5.2` (resumo de tecnologias/responsabilidades) estão no `main`, mas não em release; exigem nova candidata `0.6.0-rc.4` se forem distribuídos.
 - **Publicação confirmada (07/12/2026):** CI Windows #76 verde no `f14d759`; tag `v0.6.0-rc.3` enviada com confirmação explícita; Release Windows #5 (run 47805078619) concluído com sucesso (8m 38s; warning não bloqueante: licença ausente); assets validados por HTTP 200 (`Vibe.Coding.Auditor_0.6.0-rc.3_x64-setup.exe`, `.sig`, `latest.json`, `SHA256SUMS.txt`, `vibe-coding-auditor-cli-0.6.0-rc.3-windows-x64.zip`, `vibe-coding-auditor-0.6.0-rc.3.vsix`); `latest.json` com versão/URL/assinatura coerentes e `SHA256SUMS.txt` com 6 entradas.
 
 ## 5. Comandos executados e resultados
@@ -56,6 +58,21 @@ Data: 06/12/2026 (preparação) / 07/12/2026 (publicação). Base: `main` em `d3
 | `cargo build --release -p auditor-cli` | **Falhou**: `link.exe` não encontrado no ambiente (MSVC linker ausente no PATH/instalação detectada) |
 | `node --test tests/e2e/cli/cli.e2e.test.mjs` | **12 passed, 2 failed** porque o binário de release existente ainda é `0.6.0-rc.2`; as falhas são de versão esperada (`rc.3`) vs binário antigo, não de comportamento funcional |
 
+### Encerramento da 9.5 em 08/12/2026
+
+| Comando | Resultado |
+|---|---|
+| `cargo fmt --all -- --check` | Código `0` |
+| `cargo test -p auditor-core audit::tests::checkup_ --lib` | **9 passed, 0 failed** |
+| `cargo test --workspace` | **411 passed, 0 failed** (14 CLI unit, 13 CLI integração, 6 fixtures, 348 núcleo, 6 matriz 9.7, 24 desktop, 0 doc-tests) |
+| `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings` | Código `0` |
+| `npm --prefix apps/desktop test` | **67 passed, 0 failed** |
+| `npm --prefix extensions/vscode test` | **30 passed, 0 failed** |
+| `node scripts/check-version.mjs` | Código `0`, versão `0.6.0-rc.3` |
+| `node --test tests/version.test.mjs tests/updateManifest.test.mjs` | **8 passed, 0 failed** |
+
+Nenhuma tag, release ou publicação foi feita nesta rodada. As mudanças desde `v0.6.0-rc.3` permanecem registradas em `CHANGELOG.md` como não publicadas; a próxima candidata, se necessária, continua `0.6.0-rc.4`.
+
 ### Validações já registradas e não reexecutadas (sem mudança de produção)
 
 - E2E da CLI contra binário release `0.6.0-rc.2`: **14 passed** em 9.7 (`docs/validation/etapa-9/9.7.md`).
@@ -63,7 +80,7 @@ Data: 06/12/2026 (preparação) / 07/12/2026 (publicação). Base: `main` em `d3
 
 ## 6. Limitações honestas
 
-- **Etapa 9.5 parcial:** sinais adicionais de fronteira seguem pendentes; os sinais atuais (importação resolvida e dependência local declarada) são conservadores e não cobrem casos dinâmicos/não resolvidos nem políticas declaradas.
+- **Cobertura da 9.5:** encerrada sem novos alertas; o resumo de tecnologias/responsabilidades é informativo e os sinais de fronteira continuam limitados a importação resolvida e dependência local declarada com papéis não ambíguos. Casos dinâmicos/não resolvidos, políticas declaradas e camadas internas permanecem fora.
 - **Validação humana pendente:** nenhum piloto com pessoas iniciantes foi realizado. Não há métrica de compreensão, tempo ou taxa de acerto.
 - **Cobertura de descoberta limitada:** papéis Python não são inferidos por nome de distribuição; chamadas/rotas HTTP dinâmicas, templates complexos, baseURL/proxy/env e associação entre linguagens diferentes sem equivalência determinística permanecem como revisão/limitação.
 - **Build de release da CLI não reproduzido neste ambiente:** o linker MSVC (`link.exe`) não estava disponível, então o executável `target/release/vibe-coding-auditor-cli.exe` não foi recompilado localmente para `0.6.0-rc.3`. O artefato publicado da CLI veio do CI.
@@ -79,5 +96,5 @@ Data: 06/12/2026 (preparação) / 07/12/2026 (publicação). Base: `main` em `d3
 ## 8. Próximos passos recomendados (sem executar automaticamente)
 
 1. Em ambiente com MSVC/Build Tools, recompilar a CLI release (`cargo build --release -p auditor-cli`) e rerodar `node --test tests/e2e/cli/cli.e2e.test.mjs` (pendência local adiada por decisão do usuário).
-2. Planejar/fechar a parte restante da 9.5 (sinais adicionais de fronteira) com cautela conservadora, sem criar achado por hipótese.
-3. Executar piloto humano da 9.7 quando houver participantes (sem inventar métricas).
+2. Executar piloto humano da 9.7 quando houver participantes (sem inventar métricas).
+3. Se as mudanças não publicadas forem distribuídas, preparar e publicar uma nova candidata `0.6.0-rc.4` somente por tag e após CI verde, com confirmação explícita.

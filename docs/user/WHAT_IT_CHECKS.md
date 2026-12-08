@@ -35,6 +35,8 @@ Precedência no contrato v3: módulo → camada → domínio → regra personali
 
 Todos os itens são `needs_review`: o relatório diz quando não encontrou, quando precisa de revisão e quando não conseguiu verificar, sem transformar sinal em violação. A ausência de diretórios de teste ou de arquivos de lint/formatação reconhecidos na raiz aparece apenas como limitação; não é achado e não prova qualidade baixa.
 
+Antes das verificações, o check-up também resume **o que foi identificado**: componentes nomeados com caminho/ecossistema, pacotes declarados, papéis prováveis, tecnologias reconhecidas em manifestos/configurações e responsabilidades sugeridas por diretório, com caminho e confiança qualitativa. O resumo é informativo: não prova uso em execução, não confirma camadas e não aprova arquitetura. Os únicos pontos de fronteira exibidos são importação resolvida e dependência local declarada entre componentes com papéis complementares não ambíguos, sempre como revisão.
+
 ## Sem contrato
 
 Sem `auditor.toml`, `audit <pasta>` executa descoberta:

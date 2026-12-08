@@ -1,6 +1,6 @@
 param(
   [string]$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path,
-  [string]$Installer = (Join-Path $RepoRoot 'target\release\bundle\nsis\Vibe Coding Auditor_0.6.0-rc.3_x64-setup.exe'),
+  [string]$Installer = (Join-Path $RepoRoot 'target\release\bundle\nsis\Vibe Coding Auditor_0.6.0-rc.4_x64-setup.exe'),
   [string]$InstallDir = (Join-Path $env:TEMP 'vca-uninstall-instalacao'),
   [string]$AppDataDir = (Join-Path $env:APPDATA 'com.vibecodingauditor.desktop')
 )
@@ -108,19 +108,30 @@ finally {
     Remove-Item -LiteralPath $InstallDir -Recurse -Force
   }
   foreach ($entry in $registryBackups) {
-    $psPath = "HKCU:\" + $entry.Key.Substring(5)
-    if (Test-Path -LiteralPath $psPath) {
-      Remove-Item -LiteralPath $psPath -Recurse -Force
+    try {
+      $psPath = "HKCU:\" + $entry.Key.Substring(5)
+      if (Test-Path -LiteralPath $psPath) {
+        Remove-Item -LiteralPath $psPath -Recurse -Force
+      }
+      # Start-Process evita que a mensagem de sucesso do reg.exe no stderr
+      # aborte o finally quando $ErrorActionPreference é Stop.
+      $import = Start-Process -FilePath 'reg.exe' -ArgumentList @('import', $entry.File) -Wait -PassThru -NoNewWindow
+      if ($import.ExitCode -ne 0) { Write-Warning "Falha ao restaurar $($entry.Key)" }
+    } catch {
+      Write-Warning "Falha ao restaurar $($entry.Key): $($_.Exception.Message)"
+    } finally {
+      Remove-Item -LiteralPath $entry.File -Force -ErrorAction SilentlyContinue
     }
-    & reg.exe import $entry.File | Out-Null
-    if ($LASTEXITCODE -ne 0) { Write-Warning "Falha ao restaurar $($entry.Key)" }
-    Remove-Item -LiteralPath $entry.File -Force -ErrorAction SilentlyContinue
   }
-  if (Test-Path -LiteralPath $AppDataDir) {
-    Remove-Item -LiteralPath $AppDataDir -Recurse -Force
-  }
-  if ($appDataExisted -and (Test-Path -LiteralPath $backup)) {
-    Move-Item -LiteralPath $backup -Destination $AppDataDir -Force
+  try {
+    if (Test-Path -LiteralPath $AppDataDir) {
+      Remove-Item -LiteralPath $AppDataDir -Recurse -Force
+    }
+    if ($appDataExisted -and (Test-Path -LiteralPath $backup)) {
+      Move-Item -LiteralPath $backup -Destination $AppDataDir -Force
+    }
+  } catch {
+    Write-Warning "Falha ao restaurar os dados do aplicativo: $($_.Exception.Message)"
   }
   Remove-Item -LiteralPath $projectRoot -Recurse -Force -ErrorAction SilentlyContinue
   Remove-Item -LiteralPath $unregisteredRoot -Recurse -Force -ErrorAction SilentlyContinue

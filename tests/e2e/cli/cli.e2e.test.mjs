@@ -273,3 +273,19 @@ test('CLI E2E — descoberta não inventa contexto de achado', () => {
   assert.equal(run.code, 0, run.stderr);
   assert.match(run.stdout, /Modo descoberta: não há achados/);
 });
+
+test('CLI E2E — check-up mostra observações de fronteira em texto e Markdown', () => {
+  const project = fixture('checkup_declared_boundary_cross');
+
+  const text = runCli(['checkup', project, '--format', 'text']);
+  assert.equal(text.code, 0, text.stderr);
+  assert.match(text.stdout, /O que foi identificado:/);
+  assert.match(text.stdout, /Pontos para revisão: 1 dependência\(s\) declarada\(s\)/);
+  assert.match(text.stdout, /@demo\/web declara @demo\/api/);
+
+  const markdown = runCli(['checkup', project, '--format', 'markdown']);
+  assert.equal(markdown.code, 0, markdown.stderr);
+  assert.match(markdown.stdout, /### O que foi identificado/);
+  assert.match(markdown.stdout, /Pontos para revisão: 1 dependência\(s\) declarada\(s\)/);
+  assert.match(markdown.stdout, /@demo\/web declara @demo\/api/);
+});

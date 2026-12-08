@@ -148,3 +148,32 @@ test('primeira pergunta oferece exemplo e opção para quem não sabe', () => {
   assert.match(markup, /Exemplo:/);
   assert.match(markup, /name="intencao-arquitetura"/);
 });
+
+test('observações do check-up aparecem como informação, inclusive pontos de fronteira', () => {
+  const withObservations = report();
+  withObservations.checkup = {
+    observations: [
+      'Pontos para revisão: 1 dependência(s) declarada(s) em manifesto ligam componentes com papéis prováveis diferentes. Isso é acoplamento observado, não violação; confirme se a fronteira é pretendida.',
+      'Exemplo: @demo/web declara @demo/api (frontend → backend/api; evidência: packages/web/package.json:dependencies.@demo/api = workspace:*)',
+    ],
+    checks: [],
+    limitations: [],
+  };
+  const markup = renderToStaticMarkup(
+    createElement(CheckupPanel, {
+      report: withObservations,
+      severityFilter: 'all',
+      ruleFilter: 'all',
+      showAllFindings: false,
+      onSeverityFilter: () => {},
+      onRuleFilter: () => {},
+      onShowAll: () => {},
+      onShowLess: () => {},
+    }),
+  );
+
+  assert.match(markup, /Verificações do check-up/);
+  assert.match(markup, /O que foi identificado/);
+  assert.match(markup, /Pontos para revisão/);
+  assert.match(markup, /@demo\/web declara @demo\/api/);
+});

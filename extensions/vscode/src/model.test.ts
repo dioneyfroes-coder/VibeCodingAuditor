@@ -230,6 +230,9 @@ function checkupRun(): CheckupRun {
     mode: 'checkup',
     contract: { status: 'missing' },
     checkup: {
+      observations: [
+        'Pontos para revisão: 1 dependência(s) declarada(s) em manifesto ligam componentes com papéis prováveis diferentes. Isso é acoplamento observado, não violação; confirme se a fronteira é pretendida.'
+      ],
       checks: [
         {
           id: 'checkup.cycle',
@@ -284,6 +287,9 @@ test('check-up mostra verificações e limitações como informação, nunca com
   }
   const messages = checkupMessages(run);
   assert.ok(messages.some((message) => message.includes('Check-up rápido')));
+  assert.ok(
+    messages.some((message) => message.includes('Identificado: Pontos para revisão')),
+  );
   assert.ok(
     messages.some(
       (message) => message.includes('Ciclos entre arquivos observados') && message.includes('needs_review'),

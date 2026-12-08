@@ -83,7 +83,7 @@ Nenhuma tag, release ou publicação foi feita nesta rodada. As mudanças desde 
 - **Cobertura da 9.5:** encerrada sem novos alertas; o resumo de tecnologias/responsabilidades é informativo e os sinais de fronteira continuam limitados a importação resolvida e dependência local declarada com papéis não ambíguos. Casos dinâmicos/não resolvidos, políticas declaradas e camadas internas permanecem fora.
 - **Validação humana pendente:** nenhum piloto com pessoas iniciantes foi realizado. Não há métrica de compreensão, tempo ou taxa de acerto. O protocolo executável foi preparado em 08/12/2026 (`E9.7.1`) em `docs/validation/etapa-9/9.7-piloto.md`, mas nenhuma sessão foi realizada.
 - **Cobertura de descoberta limitada:** papéis Python não são inferidos por nome de distribuição; chamadas/rotas HTTP dinâmicas, templates complexos, baseURL/proxy/env e associação entre linguagens diferentes sem equivalência determinística permanecem como revisão/limitação.
-- **Build de release da CLI não reproduzido neste ambiente:** o linker MSVC (`link.exe`) não estava disponível, então o executável `target/release/vibe-coding-auditor-cli.exe` não foi recompilado localmente para `0.6.0-rc.3`. O artefato publicado da CLI veio do CI.
+- **Build de release da CLI não reproduzido neste ambiente (naquela data):** o linker MSVC (`link.exe`) não estava no `PATH`, então o executável `target/release/vibe-coding-auditor-cli.exe` não foi recompilado localmente para `0.6.0-rc.3`. O artefato publicado da CLI veio do CI. Isso foi resolvido em 08/12/2026 com `Launch-VsDevShell.ps1` na candidata `rc.4`; ver seção 9.
 
 ## 7. Status de publicação (atualizado em 07/12/2026)
 
@@ -95,6 +95,15 @@ Nenhuma tag, release ou publicação foi feita nesta rodada. As mudanças desde 
 
 ## 8. Próximos passos recomendados (sem executar automaticamente)
 
-1. Em ambiente com MSVC/Build Tools, recompilar a CLI release (`cargo build --release -p auditor-cli`) e rerodar `node --test tests/e2e/cli/cli.e2e.test.mjs` (pendência local adiada por decisão do usuário).
+1. Em ambiente com MSVC/Build Tools, recompilar a CLI release (`cargo build --release -p auditor-cli`) e rerodar `node --test tests/e2e/cli/cli.e2e.test.mjs` (concluído em 08/12/2026 para a `rc.4`; ver seção 9).
 2. Executar o piloto humano da 9.7 quando houver participantes, seguindo `docs/validation/etapa-9/9.7-piloto.md` (sem inventar métricas).
-3. Se as mudanças não publicadas forem distribuídas, preparar e publicar uma nova candidata `0.6.0-rc.4` somente por tag e após CI verde, com confirmação explícita.
+3. Se as mudanças não publicadas forem distribuídas, preparar e publicar uma nova candidata `0.6.0-rc.4` somente por tag e após CI verde, com confirmação explícita. A preparação local foi feita em 08/12/2026 (`E9.8.1`); a publicação continua pendente.
+
+## 9. Candidata `0.6.0-rc.4` e instalador local (08/12/2026)
+
+- Decisão `E9.8.1`: quatro manifestos, `Cargo.lock`, os dois lockfiles npm e o endpoint do atualizador passaram a `0.6.0-rc.4`; nada foi publicado.
+- CLI release e instalador NSIS recompilados com MSVC via `Launch-VsDevShell.ps1`; o binário incluído responde `0.6.0-rc.4`.
+- Instalador assinado localmente com o certificado autoassinado (`Authenticode Status = Valid`, thumbprint `DA8DAE5452137945074F86DF85846E7F11893960`, SHA256 `C52B1F348A11ACA2C1AF587B46990E34A4429C51D0C8243CEF906DC0E2E2588E`).
+- Desinstalador embutido validado com `scripts/check-uninstall-cleanup.ps1` = **12 PASS, código 0**; o script foi corrigido para não abortar a restauração do registro por causa do stderr do `reg.exe`.
+- Relatório completo: `docs/validation/etapa-9/instalador-0.6.0-rc.4.md`.
+- Limitação: sem a chave privada do atualizador, o build local não gerou `.sig` nem `latest.json`; a assinatura é autoassinada e o artefato não é release oficial.

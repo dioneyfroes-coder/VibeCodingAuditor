@@ -2,7 +2,7 @@
   "name": "vibe-coding-auditor",
   "displayName": "Vibe Coding Auditor",
   "description": "Mostra no VS Code os achados determinísticos ou as observações de descoberta produzidas pelo núcleo do Vibe Coding Auditor.",
-  "version": "0.6.0-rc.3",
+  "version": "0.6.0-rc.4",
   "publisher": "dioneyfroes-coder",
   "repository": {
     "type": "git",

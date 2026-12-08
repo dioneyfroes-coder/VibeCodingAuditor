@@ -1,6 +1,6 @@
 # Instalação
 
-A distribuição atual é Windows 11 x64. A versão publicada é a pré-release `0.6.0-rc.3`, em [GitHub Releases](https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.3). A versão estável `0.6.0` ainda não foi publicada.
+A distribuição atual é Windows 11 x64. A versão publicada é a pré-release `0.6.0-rc.3`, em [GitHub Releases](https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.3). A versão estável `0.6.0` ainda não foi publicada. A candidata `0.6.0-rc.4` foi preparada localmente em 08/12/2026, mas não foi publicada; use-a apenas para teste local.
 
 ## Baixar e conferir
 
@@ -32,7 +32,7 @@ O aplicativo desktop usa por padrão `%APPDATA%\com.vibecodingauditor.desktop\au
 
 O instalador é assinado no workflow de release com um certificado **autoassinado**. O CI fixa a impressão digital do signatário e exige carimbo de tempo RFC3161, mas o Windows dos usuários não confia na raiz do projeto. Por isso, o instalador pode mostrar **“Publicador desconhecido”** e o SmartScreen. Isso é esperado; a verificação de integridade é o hash publicado.
 
-Nenhum PFX, senha ou chave privada está versionado. Builds gerados localmente não são assinados e não devem ser tratados como release oficial.
+Nenhum PFX, senha ou chave privada está versionado. Builds locais não são releases oficiais. Quando assinados nesta máquina, usam o mesmo certificado autoassinado e não geram `.sig` nem `latest.json`, que dependem da chave privada guardada nos segredos do CI.
 
 ## Atualizar
 

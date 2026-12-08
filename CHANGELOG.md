@@ -95,6 +95,7 @@ Publicação: CI Windows #76 verde no commit `f14d759`, tag `v0.6.0-rc.3` enviad
 
 ## Não publicado — próxima candidata
 
+- 9.7 (protocolo em 08/12/2026, `E9.7.1`): `docs/validation/etapa-9/9.7-piloto.md` passa a descrever consentimento, anonimização, roteiro de sessão, perguntas neutras, formulário de registro e critérios para declarar a validação humana. O piloto **não foi executado**: não há participantes ou métricas. Nenhuma regra, schema, contrato, versão ou release foi alterada.
 - 9.5 (concluída em 08/12/2026, complementos `E9.5.1`/`E9.5.2`): o check-up exibe “Pontos para revisão” quando uma dependência local declarada em manifesto (`workspace:`/`replace`) liga componentes com papéis frontend/backend prováveis e não ambíguos, e também quando uma importação resolvida cruza esses componentes. A declaração/importação é acoplamento observado, não violação nem achado. O check-up passa a resumir componentes nomeados (com caminho e ecossistema), pacotes declarados, tecnologias reconhecidas e responsabilidades sugeridas por diretório com caminho e confiança, explicitando que são indícios e não provam uso em execução, camadas ou arquitetura. `rule_id`, severidade, schema do relatório, contrato e SQLite permanecem iguais. Fixtures cobertas no núcleo incluem `checkup_boundary_cross`, `checkup_declared_boundary_cross`, `discovery_matrix_02_react_express_split` e `discovery_matrix_07_conventional_dirs`. Suíte: **411 passed, 0 failed**. Nenhuma tag ou release nova; a próxima candidata, se necessária, permanece `0.6.0-rc.4`.
 
 ## 0.6.0 — planejada

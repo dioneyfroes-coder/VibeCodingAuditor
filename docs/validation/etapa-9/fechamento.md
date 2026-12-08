@@ -81,7 +81,7 @@ Nenhuma tag, release ou publicação foi feita nesta rodada. As mudanças desde 
 ## 6. Limitações honestas
 
 - **Cobertura da 9.5:** encerrada sem novos alertas; o resumo de tecnologias/responsabilidades é informativo e os sinais de fronteira continuam limitados a importação resolvida e dependência local declarada com papéis não ambíguos. Casos dinâmicos/não resolvidos, políticas declaradas e camadas internas permanecem fora.
-- **Validação humana pendente:** nenhum piloto com pessoas iniciantes foi realizado. Não há métrica de compreensão, tempo ou taxa de acerto.
+- **Validação humana pendente:** nenhum piloto com pessoas iniciantes foi realizado. Não há métrica de compreensão, tempo ou taxa de acerto. O protocolo executável foi preparado em 08/12/2026 (`E9.7.1`) em `docs/validation/etapa-9/9.7-piloto.md`, mas nenhuma sessão foi realizada.
 - **Cobertura de descoberta limitada:** papéis Python não são inferidos por nome de distribuição; chamadas/rotas HTTP dinâmicas, templates complexos, baseURL/proxy/env e associação entre linguagens diferentes sem equivalência determinística permanecem como revisão/limitação.
 - **Build de release da CLI não reproduzido neste ambiente:** o linker MSVC (`link.exe`) não estava disponível, então o executável `target/release/vibe-coding-auditor-cli.exe` não foi recompilado localmente para `0.6.0-rc.3`. O artefato publicado da CLI veio do CI.
 
@@ -96,5 +96,5 @@ Nenhuma tag, release ou publicação foi feita nesta rodada. As mudanças desde 
 ## 8. Próximos passos recomendados (sem executar automaticamente)
 
 1. Em ambiente com MSVC/Build Tools, recompilar a CLI release (`cargo build --release -p auditor-cli`) e rerodar `node --test tests/e2e/cli/cli.e2e.test.mjs` (pendência local adiada por decisão do usuário).
-2. Executar piloto humano da 9.7 quando houver participantes (sem inventar métricas).
+2. Executar o piloto humano da 9.7 quando houver participantes, seguindo `docs/validation/etapa-9/9.7-piloto.md` (sem inventar métricas).
 3. Se as mudanças não publicadas forem distribuídas, preparar e publicar uma nova candidata `0.6.0-rc.4` somente por tag e após CI verde, com confirmação explícita.

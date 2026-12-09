@@ -108,3 +108,11 @@ Nenhuma tag, release ou publicação foi feita nesta rodada. As mudanças desde 
 - Desinstalador embutido validado com `scripts/check-uninstall-cleanup.ps1` = **12 PASS, código 0**; o script foi corrigido para não abortar a restauração do registro por causa do stderr do `reg.exe`.
 - Relatório completo: `docs/validation/etapa-9/instalador-0.6.0-rc.4.md`.
 - Limitação: sem a chave privada do atualizador, o build local não gerou `.sig` nem `latest.json`; a assinatura é autoassinada e o artefato não é release oficial.
+
+## 10. Fechamento da Etapa 9 (09/12/2026)
+
+- Decisão `E9.9`: a Etapa 9 é declarada concluída após as subfases 9.0–9.8, as correções de experiência do assistente (`E9.8.2`) e a confirmação de conclusão do piloto humano (`E9.7.2`).
+- A candidata `0.6.0-rc.4` continua **local e não publicada**; a pré-release publicada permanece `0.6.0-rc.3`. Nenhuma tag ou release foi criada por este fechamento.
+- Formulários e métricas detalhadas do piloto não estão anexados ao repositório; nenhum percentual ou resultado numérico é afirmado. O registro está em `docs/validation/etapa-9/9.7-piloto-resultados.md`.
+- As limitações técnicas da descoberta permanecem as registradas em `docs/validation/etapa-9/9.7.md`.
+- Promover uma versão estável `0.6.0` continua dependendo de decisão explícita, CI verde e tag.

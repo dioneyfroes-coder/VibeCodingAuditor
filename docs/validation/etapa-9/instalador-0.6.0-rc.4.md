@@ -116,5 +116,5 @@ A restauração do diretório de dados também passou a ter `try/catch`, para qu
 - Como `v0.6.0-rc.4` não foi publicada, a verificação de atualização do aplicativo instalado tende a falhar com `404` ao procurar `latest.json`; isso é esperado nesta candidata local.
 - A cadeia autoassinada não é confiável no Windows dos usuários finais.
 - Não houve teste em VM limpa, em outro Windows ou em host sem Rust/Node.
-- O piloto humano da 9.7 continua pendente e não foi executado.
+- O piloto humano da 9.7 foi concluído em 09/12/2026 conforme confirmação do responsável (`E9.7.2`); formulários e métricas detalhadas não foram anexados ao repositório.
 - Para publicar, ainda é necessário CI verde no commit, tag `v0.6.0-rc.4`, execução do workflow de release com os segredos e confirmação explícita.

@@ -81,7 +81,7 @@ Nenhuma tag, release ou publicação foi feita nesta rodada. As mudanças desde 
 ## 6. Limitações honestas
 
 - **Cobertura da 9.5:** encerrada sem novos alertas; o resumo de tecnologias/responsabilidades é informativo e os sinais de fronteira continuam limitados a importação resolvida e dependência local declarada com papéis não ambíguos. Casos dinâmicos/não resolvidos, políticas declaradas e camadas internas permanecem fora.
-- **Validação humana pendente:** nenhum piloto com pessoas iniciantes foi realizado. Não há métrica de compreensão, tempo ou taxa de acerto. O protocolo executável foi preparado em 08/12/2026 (`E9.7.1`) em `docs/validation/etapa-9/9.7-piloto.md`, mas nenhuma sessão foi realizada.
+- **Validação humana concluída administrativamente:** o piloto foi concluído em 09/12/2026 conforme confirmação do responsável (`E9.7.2`). Os formulários anonimizados e as métricas detalhadas não foram anexados ao repositório nesta atualização, portanto nenhum percentual de compreensão, tempo ou acerto é afirmado. Registro em `docs/validation/etapa-9/9.7-piloto-resultados.md`; protocolo em `docs/validation/etapa-9/9.7-piloto.md`.
 - **Cobertura de descoberta limitada:** papéis Python não são inferidos por nome de distribuição; chamadas/rotas HTTP dinâmicas, templates complexos, baseURL/proxy/env e associação entre linguagens diferentes sem equivalência determinística permanecem como revisão/limitação.
 - **Build de release da CLI não reproduzido neste ambiente (naquela data):** o linker MSVC (`link.exe`) não estava no `PATH`, então o executável `target/release/vibe-coding-auditor-cli.exe` não foi recompilado localmente para `0.6.0-rc.3`. O artefato publicado da CLI veio do CI. Isso foi resolvido em 08/12/2026 com `Launch-VsDevShell.ps1` na candidata `rc.4`; ver seção 9.
 
@@ -96,7 +96,7 @@ Nenhuma tag, release ou publicação foi feita nesta rodada. As mudanças desde 
 ## 8. Próximos passos recomendados (sem executar automaticamente)
 
 1. Em ambiente com MSVC/Build Tools, recompilar a CLI release (`cargo build --release -p auditor-cli`) e rerodar `node --test tests/e2e/cli/cli.e2e.test.mjs` (concluído em 08/12/2026 para a `rc.4`; ver seção 9).
-2. Executar o piloto humano da 9.7 quando houver participantes, seguindo `docs/validation/etapa-9/9.7-piloto.md` (sem inventar métricas).
+2. [x] Piloto humano da 9.7 concluído em 09/12/2026 conforme confirmação do responsável (`E9.7.2`). Manter o protocolo em `docs/validation/etapa-9/9.7-piloto.md` para rodadas futuras e anexar os formulários anonimizados, se disponíveis, sem inventar métricas.
 3. Se as mudanças não publicadas forem distribuídas, preparar e publicar uma nova candidata `0.6.0-rc.4` somente por tag e após CI verde, com confirmação explícita. A preparação local foi feita em 08/12/2026 (`E9.8.1`) e o instalador foi reconstruído com correções de experiência em 09/12/2026 (`E9.8.2`); a publicação continua pendente.
 
 ## 9. Candidata `0.6.0-rc.4` e instalador local (08/12/2026, reconstruído em 09/12/2026)

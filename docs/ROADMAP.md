@@ -1036,17 +1036,17 @@ Esta seção será atualizada somente com evidência de testes e comportamentos 
 - [x] Verificação executada: `cargo fmt --all --check`, `cargo test --workspace` (401 passed, 0 failed), `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings`, Node/`npm` (8 + 62 + 29), build Vite e smokes CLI em 7 fixtures com `schema=2`, `findings=0`. Detalhes em `docs/validation/etapa-9/9.4.md`.
 - [x] Limitação: subconjunto literal inicial; sem baseURL/proxy/env/template complexo; `probable` reservado. 9.5+ pendentes; piloto com iniciantes segue pendente; E2E/builds de distribuição não reexecutados.
 
-### Etapa 9.5 — Check-up mais útil e correções de comunicação — Em andamento (parcial) em 30/11/2026
+### Etapa 9.5 — Check-up mais útil e correções de comunicação — Concluída em 08/12/2026
 
 - [x] Correção de comunicação: verificação de atualizações sem redundância “tipo + Atualização + mensagem”; frase direta (“O aplicativo já está atualizado.”) e demais estados claros. Teste de desktop atualizado.
 - [x] Check-up mostra “O que foi identificado” com observações factuais aditivas derivadas da descoberta (componentes, papéis prováveis, estado agregado de relações HTTP), sem novo `rule_id`, sem achado e sem aprovação arquitetural.
 - [x] Sinal conservador de fronteira cruzada: importações resolvidas entre componentes com papéis frontend/backend prováveis não ambíguos geram “Pontos para revisão” informativo, com evidência limitada; sem `rule_id`, sem achado.
 - [x] Complemento em 07/12/2026 (`E9.5.1`): dependência local declarada em manifesto (`workspace:`/`replace`) entre componentes com papéis complementares gera a mesma observação conservadora, com evidência da declaração; sem `rule_id` e sem achado.
-- [ ] Avaliar outros sinais de fronteira para check-up somente com evidência suficiente, sem criar regra nova nem apresentar hipótese como falha.
-- [ ] Revisar consistência de mensagens CLI/desktop/extensão para os sinais novos, se houver.
+- [x] Avaliar outros sinais de fronteira para check-up somente com evidência suficiente, sem criar regra nova nem apresentar hipótese como falha. Avaliação encerrada em 08/12/2026 (`E9.5.2`): só importação resolvida e dependência local declarada passaram no critério conservador.
+- [x] Revisar consistência de mensagens CLI/desktop/extensão para os sinais novos, se houver. Consistência coberta na 9.6 e nas observações aditivas do check-up.
 - [x] Verificação executada: `cargo fmt --all --check`, `cargo test --workspace` (**401 passed, 0 failed**), `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings`, Node/npm (8 + 62 + 29), build Vite e smokes CLI (7 discovery + 1 check-up). Registro em `docs/validation/etapa-9/9.5.md`.
 - [x] Complemento verificado em 07/12/2026: `cargo test -p auditor-core audit::tests::checkup_ --lib` = **7 passed**; `cargo test --workspace` = **409 passed, 0 failed**; `cargo fmt --all --check` e `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings` = código `0`; versão mantida `0.6.0-rc.3`.
-- [ ] Limitação: ampliação do check-up permanece pendente; E2E em janela real segue pendente. O piloto com iniciantes foi concluído em 09/12/2026 (`E9.7.2`), sem métricas detalhadas anexadas.
+- [ ] Limitação: os sinais de fronteira cobrem apenas relações resolvidas/declaradas com papéis não ambíguos; dependências dinâmicas, políticas declaradas e camadas internas permanecem fora. E2E em janela real segue pendente. O piloto com iniciantes foi concluído em 09/12/2026 (`E9.7.2`), sem métricas detalhadas anexadas.
 
 ### Etapa 9.6 — Apresentação acessível da estrutura encontrada — Concluída em 01/12/2026
 

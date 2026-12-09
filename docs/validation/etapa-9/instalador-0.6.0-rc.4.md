@@ -1,6 +1,6 @@
 # Instalador e desinstalador da candidata `0.6.0-rc.4`
 
-Data: 08/12/2026. Base: `main` em `82fcbf6`, com as mudanças não publicadas de `E9.5.2` e `E9.7.1`. Decisão: `E9.8.1` em `docs/DECISIONS.md`.
+Data: 08/12/2026, com reconstrução em 09/12/2026. Base: `main` em `82fcbf6`, com as mudanças não publicadas de `E9.5.2`, `E9.7.1` e `E9.8.2`. Decisões: `E9.8.1` e `E9.8.2` em `docs/DECISIONS.md`.
 
 **Status:** artefatos gerados e validados localmente. Nenhuma tag, release ou publicação foi feita.
 
@@ -41,10 +41,12 @@ npm --prefix apps/desktop run tauri -- build --config <arquivo-temporario>
 
 Resultado: **código `0`**. O `beforeBuildCommand` recompilou a CLI release e copiou `resources/cli/vibe-coding-auditor-cli.exe`; o binário responde `vibe-coding-auditor-cli 0.6.0-rc.4`.
 
+Em 09/12/2026 o instalador foi reconstruído com as correções de experiência do assistente (`E9.8.2`): Descoberta sem duplicar Organização, etapa de camadas omitida na estrutura básica, explicações de módulos/camadas/domínios, navegação fixa e alinhamento de campos. Por decisão explícita do usuário, o número permaneceu `0.6.0-rc.4` e o artefato local anterior foi substituído; nada havia sido publicado.
+
 Artefato gerado:
 
 - `target/release/bundle/nsis/Vibe Coding Auditor_0.6.0-rc.4_x64-setup.exe`
-- Tamanho: **7.136.872 bytes** (6,80 MiB)
+- Tamanho: **7.137.344 bytes**
 
 ## 4. Assinatura local
 
@@ -63,7 +65,7 @@ Verificação com `Get-AuthenticodeSignature`:
 | `Subject` / `Issuer` | `CN=Vibe Coding Auditor (autoassinado), O=Vibe Coding Auditor` |
 | `Thumbprint` | `DA8DAE5452137945074F86DF85846E7F11893960` |
 | Carimbo de tempo | presente, respondente DigiCert |
-| SHA256 | `C52B1F348A11ACA2C1AF587B46990E34A4429C51D0C8243CEF906DC0E2E2588E` |
+| SHA256 | `B875CC1AE7843419649EA896783A93E2764997E79E81399BD99E74A9A2B40DDB` |
 
 A assinatura prova integridade e correspondência com a chave fixada; a cadeia autoassinada não é confiável para usuários finais e pode acionar SmartScreen.
 
@@ -85,7 +87,7 @@ Resultado final: **código `0`**, com 12 asserções `PASS`:
 - `auditor.toml` de raiz não registrada foi preservado;
 - desinstalação com `/S` preservou o banco de histórico, os dados e o `auditor.toml` registrado.
 
-Depois do teste, o banco original foi restaurado (`auditor.db` com 360.448 bytes), sem diretório de backup ou pasta temporária pendente.
+Na reconstrução de 09/12/2026 o teste partiu de `%APPDATA%\com.vibecodingauditor.desktop` ausente; ao final não restaram diretório de backup nem pasta temporária pendente.
 
 ## 6. Correção do script de validação
 
@@ -105,6 +107,7 @@ A restauração do diretório de dados também passou a ter `try/catch`, para qu
 - 12 `rule_id`s de conformidade e 3 check-ups estáveis.
 - Nenhuma dependência, regra, analisador ou `auditor.toml` de projeto auditado foi alterado.
 - Versão publicada: `0.6.0-rc.3`, inalterada.
+- O número `0.6.0-rc.4` foi mantido por decisão do usuário, apesar do novo conteúdo; como a candidata nunca foi publicada, o artefato local anterior foi substituído, sem dois artefatos oficiais com a mesma versão.
 
 ## 8. Limitações e próximo passo
 

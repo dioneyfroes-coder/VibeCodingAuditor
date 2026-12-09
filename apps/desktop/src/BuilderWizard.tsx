@@ -3,7 +3,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import BuilderChoices from './BuilderChoices.js';
 import {
-  BUILDER_STEPS,
   addDraftDomain,
   addDraftException,
   addDraftLayer,
@@ -34,6 +33,7 @@ import {
   savedOutcomeLine,
   setProfile,
   setResolution,
+  stepsForProfile,
   toggleLayerModule,
   updateDraftDomain,
   updateDraftException,
@@ -253,95 +253,112 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
     return null;
   }
 
-  const current = BUILDER_STEPS[step];
+  const steps = stepsForProfile(draft.profile);
+  const stepIndex = Math.min(step, steps.length - 1);
+  const current = steps[stepIndex];
   const keyFor = (source: string, target: string) => `${source}->${target}`;
 
-  const discoveryStep = () => (
-    <>
-      <h3>Primeiro, sobre seu projeto</h3>
-      <label>
-        Nome do projeto
-        <input
-          value={draft.project_name}
-          onChange={(event) => mutate((currentDraft) => ({
-            ...currentDraft,
-            project_name: event.target.value,
-          }))}
-        />
-      </label>
-      <p className="detail">
-        Não é preciso conhecer camadas ou domínios. Escolha uma intenção; você pode mudar depois.
-      </p>
-      <BuilderChoices selected={choiceId} onSelect={chooseSimple} />
-      <p className="hint">
-        A escolha apenas orienta a proposta inicial. Nenhum arquivo é criado ou alterado nesta etapa.
-      </p>
-      <p className="hint">{warningText()}</p>
-      <h3>O que o programa observou</h3>
-      <h4>Módulos candidatos</h4>
-      {report?.candidates.candidate_modules.length ? (
-        <ul className="builder-list">
-          {report.candidates.candidate_modules.map((candidate) => (
-            <li key={`${candidate.name}-${candidate.path}`}>
-              <strong>{candidate.name}</strong> [{candidate.category}] <code>{candidate.path}</code>
-              <ul className="detail">
-                {candidate.evidence.map((evidence) => (
-                  <li key={evidence}>{evidenceLine(evidence)}</li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="detail">Nenhum módulo candidato; é possível configurar manualmente.</p>
-      )}
-      <h4>Relações observadas</h4>
-      {report?.candidates.observed_dependencies.length ? (
-        <ul className="builder-list">
-          {report.candidates.observed_dependencies.map((dependency) => (
-            <li key={keyFor(dependency.source, dependency.target)}>
-              <code>{dependency.source}</code> → <code>{dependency.target}</code> [{dependency.resolution}]
-              <div className="detail">{dependency.detail}</div>
-              {dependency.evidence && (
-                <div className="detail">evidência: {evidenceLine(dependency.evidence)}</div>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="detail">Nenhuma relação observada nos analisadores disponíveis.</p>
-      )}
-      <h4>Cobertura</h4>
-      {report?.candidates.languages.length ? (
-        <ul className="detail">
-          {report.candidates.languages.map((language) => (
-            <li key={language.extension}>
-              {language.extension}: {language.files} arquivo(s) ·{' '}
-              {language.analyzer ?? 'sem analisador'}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="detail">Nenhum arquivo com analisador conhecido.</p>
-      )}
-      <h4>Ambiguidades e limitações</h4>
-      <ul className="detail">
-        {(report?.candidates.ambiguities ?? []).map((ambiguity) => (
-          <li key={`${ambiguity.subject}-${ambiguity.detail}`}>
-            {ambiguity.subject}: {ambiguity.detail}
-          </li>
-        ))}
-        {(report?.candidates.limitations ?? []).map((limitation) => (
-          <li key={limitation}>{limitation}</li>
-        ))}
-      </ul>
-      {draft.pending_decisions.length > 0 && (
+  const discoveryStep = () => {
+    const candidates = report?.candidates;
+    const moduleCount = candidates?.candidate_modules.length ?? 0;
+    const dependencyCount = candidates?.observed_dependencies.length ?? 0;
+    const languageCount = candidates?.languages.length ?? 0;
+    const attentionCount =
+      (candidates?.ambiguities.length ?? 0) + (candidates?.limitations.length ?? 0);
+    return (
+      <>
         <p className="detail">
-          {draft.pending_decisions.length} decisão(ões) pendente(s) registrada(s) no rascunho.
+          Esta aba mostra apenas o que o programa encontrou. Nada aqui vira regra ou aprovação
+          automaticamente; as decisões ficam nas próximas etapas.
         </p>
-      )}
-    </>
-  );
+        <ul className="builder-summary">
+          <li>
+            <strong>{moduleCount}</strong> módulo(s) candidato(s)
+          </li>
+          <li>
+            <strong>{dependencyCount}</strong> relação(ões) observada(s)
+          </li>
+          <li>
+            <strong>{languageCount}</strong> linguagem(ns) com analisador
+          </li>
+          <li>
+            <strong>{attentionCount}</strong> ponto(s) de atenção
+          </li>
+        </ul>
+        <details className="builder-details">
+          <summary>Módulos candidatos ({moduleCount})</summary>
+          {moduleCount > 0 ? (
+            <ul className="builder-list">
+              {candidates?.candidate_modules.map((candidate) => (
+                <li key={`${candidate.name}-${candidate.path}`}>
+                  <strong>{candidate.name}</strong> [{candidate.category}] <code>{candidate.path}</code>
+                  <ul className="detail">
+                    {candidate.evidence.map((evidence) => (
+                      <li key={evidence}>{evidenceLine(evidence)}</li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="detail">Nenhum módulo candidato; é possível configurar manualmente.</p>
+          )}
+        </details>
+        <details className="builder-details">
+          <summary>Relações observadas ({dependencyCount})</summary>
+          {dependencyCount > 0 ? (
+            <ul className="builder-list">
+              {candidates?.observed_dependencies.map((dependency) => (
+                <li key={keyFor(dependency.source, dependency.target)}>
+                  <code>{dependency.source}</code> → <code>{dependency.target}</code> [
+                  {dependency.resolution}]
+                  <div className="detail">{dependency.detail}</div>
+                  {dependency.evidence && (
+                    <div className="detail">evidência: {evidenceLine(dependency.evidence)}</div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="detail">Nenhuma relação observada nos analisadores disponíveis.</p>
+          )}
+        </details>
+        <details className="builder-details">
+          <summary>Cobertura por linguagem ({languageCount})</summary>
+          {languageCount > 0 ? (
+            <ul className="detail">
+              {candidates?.languages.map((language) => (
+                <li key={language.extension}>
+                  {language.extension}: {language.files} arquivo(s) ·{' '}
+                  {language.analyzer ?? 'sem analisador'}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="detail">Nenhum arquivo com analisador conhecido.</p>
+          )}
+        </details>
+        <details className="builder-details">
+          <summary>Ambiguidades e limitações ({attentionCount})</summary>
+          <ul className="detail">
+            {(candidates?.ambiguities ?? []).map((ambiguity) => (
+              <li key={`${ambiguity.subject}-${ambiguity.detail}`}>
+                {ambiguity.subject}: {ambiguity.detail}
+              </li>
+            ))}
+            {(candidates?.limitations ?? []).map((limitation) => (
+              <li key={limitation}>{limitation}</li>
+            ))}
+          </ul>
+        </details>
+        {draft.pending_decisions.length > 0 && (
+          <p className="detail">
+            {draft.pending_decisions.length} decisão(ões) pendente(s) registrada(s) no rascunho.
+          </p>
+        )}
+      </>
+    );
+  };
 
   const scopeStep = () => (
     <>
@@ -384,20 +401,49 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
   const organizationStep = () => (
     <>
       <p className="detail">
-        Estas são as mesmas opções da primeira etapa, com os nomes técnicos ao lado. O perfil
-        escolhido não é escrito no contrato; somente as camadas resultantes.
+        Escolha como o projeto será dividido. A opção define a proposta inicial de camadas; nada
+        é gravado até a confirmação final.
       </p>
       <BuilderChoices selected={choiceId} onSelect={chooseSimple} />
+      <section className="builder-explain">
+        <h4>Módulo e camada: qual é a diferença?</h4>
+        <p>
+          <strong>Módulo</strong> é uma parte do projeto, como uma pasta ou pacote com uma
+          responsabilidade própria. <strong>Camada</strong> é um grupo de módulos que obedece à
+          mesma direção de dependência.
+        </p>
+        <p>
+          Um exemplo comum é <code>interface</code> → <code>aplicação</code> →{' '}
+          <code>núcleo</code>: a interface pode usar a aplicação, que pode usar o núcleo, mas o
+          núcleo não deve depender da interface.
+        </p>
+      </section>
       <p className="detail">
-        Estilo: <code>{draft.style}</code>. Perfis em camadas gravam <code>architecture.layers</code>.
+        Estilo atual: <code>{draft.style}</code>. Perfis em camadas gravam{' '}
+        <code>architecture.layers</code>; a estrutura básica não cria camadas obrigatórias.
       </p>
     </>
   );
 
   const modulesStep = () => (
     <>
+      <p className="detail">
+        Módulos são as partes do projeto. Cada um tem um nome, um caminho de arquivos e uma
+        responsabilidade em texto livre. Confirme os módulos sugeridos pela descoberta ou ajuste
+        os que não representam uma parte real.
+      </p>
+      {draft.profile !== 'modular_monolith' && (
+        <p className="detail">
+          Na próxima aba, estes módulos serão agrupados em camadas.
+        </p>
+      )}
       {draft.modules.length === 0 ? (
-        <p className="detail">Nenhum módulo. Adicione um módulo manual ou volte à descoberta.</p>
+        <div className="builder-empty">
+          <p className="detail">Nenhum módulo no rascunho.</p>
+          <button type="button" onClick={() => setStep(0)}>
+            Ir para a descoberta
+          </button>
+        </div>
       ) : (
         <ul className="builder-list">
           {draft.modules.map((module) => (
@@ -413,7 +459,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
                   />
                 </label>
                 <label>
-                  Path
+                  Caminho dos arquivos (path)
                   <input
                     value={module.path}
                     onChange={(event) => mutate((currentDraft) =>
@@ -443,7 +489,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
                     }),
                   )}
                 />
-                Confirmar módulo
+                Confirmar que este módulo faz parte da arquitetura
               </label>
               {module.evidence.length > 0 && (
                 <ul className="detail">
@@ -467,15 +513,19 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
   const layersStep = () => {
     if (draft.profile === 'modular_monolith') {
-      return (
-        <p className="detail">
-          O perfil sem camadas não grava <code>architecture.layers</code>. Volte à etapa
-          Organização para usar camadas.
-        </p>
-      );
+      return null;
     }
     return (
       <>
+        <p className="detail">
+          Camadas agrupam módulos e definem quais grupos podem depender de quais. Exemplo:{' '}
+          <code>interface</code> pode usar <code>aplicação</code>, que pode usar{' '}
+          <code>núcleo</code>. Um módulo pode ficar em uma camada e uma dependência fora das
+          permissões vira um achado na auditoria.
+        </p>
+        {draft.modules.length === 0 && (
+          <p className="detail">Nenhum módulo para agrupar. Volte à aba Módulos.</p>
+        )}
         {draft.layers.length === 0 && <p className="detail">Nenhuma camada declarada.</p>}
         <ul className="builder-list">
           {draft.layers.map((layer) => (
@@ -490,22 +540,29 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
                 />
               </label>
               <fieldset>
-                <legend>Módulos da camada</legend>
-                {draft.modules.map((module) => (
-                  <label key={module.name} className="choice">
-                    <input
-                      type="checkbox"
-                      checked={layer.modules.includes(module.name)}
-                      onChange={() => mutate((currentDraft) =>
-                        toggleLayerModule(currentDraft, layer.name, module.name),
-                      )}
-                    />
-                    {module.name}
-                  </label>
-                ))}
+                <legend>Módulos nesta camada</legend>
+                <p className="detail">
+                  Marque os módulos que pertencem a <strong>{layer.name}</strong>.
+                </p>
+                {draft.modules.length === 0 ? (
+                  <p className="detail">Nenhum módulo disponível.</p>
+                ) : (
+                  draft.modules.map((module) => (
+                    <label key={module.name} className="choice">
+                      <input
+                        type="checkbox"
+                        checked={layer.modules.includes(module.name)}
+                        onChange={() => mutate((currentDraft) =>
+                          toggleLayerModule(currentDraft, layer.name, module.name),
+                        )}
+                      />
+                      {module.name}
+                    </label>
+                  ))
+                )}
               </fieldset>
               <label>
-                Camadas permitidas como destino (uma por linha)
+                Esta camada pode usar (uma camada por linha)
                 <textarea
                   rows={2}
                   value={patternText(layer.allowed_dependencies)}
@@ -516,6 +573,9 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
                   )}
                 />
               </label>
+              <p className="detail">
+                Use os nomes exatos das camadas. Deixar em branco não libera dependências.
+              </p>
             </li>
           ))}
         </ul>
@@ -529,14 +589,21 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
   const domainsStep = () => (
     <>
       <p className="detail">
-        Domínios são recortes opcionais: um módulo pertence a no máximo um domínio.
+        Domínios são áreas de negócio opcionais, como <code>vendas</code> ou{' '}
+        <code>catálogo</code>. Eles não substituem o núcleo técnico da aplicação: o núcleo é
+        representado por módulos e camadas. Use domínios somente se quiser separar áreas e
+        controlar dependências entre elas.
+      </p>
+      <p className="detail">
+        Um módulo pertence a no máximo um domínio. Se não precisar desse recorte, pode deixar a
+        lista vazia e seguir.
       </p>
       {draft.domains.length === 0 && <p className="detail">Nenhum domínio declarado.</p>}
       <ul className="builder-list">
         {draft.domains.map((domain) => (
           <li key={domain.name} className="builder-card">
             <label>
-              Nome
+              Nome do domínio
               <input
                 value={domain.name}
                 onChange={(event) => mutate((current) =>
@@ -545,7 +612,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
               />
             </label>
             <label>
-              Módulos (separados por vírgula)
+              Módulos do domínio (separados por vírgula)
               <input
                 value={domain.modules.join(', ')}
                 onChange={(event) => mutate((current) =>
@@ -556,7 +623,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
               />
             </label>
             <label>
-              Domínios permitidos como destino
+              Domínios que este pode usar (separados por vírgula)
               <input
                 value={domain.allowed_dependencies.join(', ')}
                 onChange={(event) => mutate((current) =>
@@ -986,9 +1053,6 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
       {saveOutcome === null && (
         <p className="hint">Nenhum arquivo foi alterado até a confirmação final.</p>
       )}
-      <button type="button" disabled={busy} onClick={review}>
-        {busy ? 'Validando…' : 'Validar rascunho'}
-      </button>
     </>
   );
 
@@ -1010,29 +1074,41 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
       <h2>Architecture Builder</h2>
       <p className="detail">Raiz: {root}</p>
       <ol className="wizard-steps">
-        {BUILDER_STEPS.map((item, index) => (
-          <li key={item.id} className={index === step ? 'atual' : undefined}>
+        {steps.map((item, index) => (
+          <li
+            key={item.id}
+            className={index === stepIndex ? 'atual' : undefined}
+            aria-current={index === stepIndex ? 'step' : undefined}
+          >
             {item.label}
           </li>
         ))}
       </ol>
       <h3>
-        Etapa {step + 1} de {BUILDER_STEPS.length} — {current.label}
+        Etapa {stepIndex + 1} de {steps.length} — {current.label}
       </h3>
       <p className="detail">{current.hint}</p>
       {stepContent[current.id]()}
-      <div className="actions">
-        <button type="button" disabled={step === 0} onClick={() => setStep(previousStep(step))}>
-          Voltar
-        </button>
-        <button
-          type="button"
-          disabled={step === BUILDER_STEPS.length - 1}
-          onClick={() => setStep(nextStep(step))}
-        >
-          Próxima
-        </button>
-        <button type="button" onClick={onClose}>
+      <div className="wizard-nav">
+        <div className="actions">
+          <button
+            type="button"
+            disabled={stepIndex === 0}
+            onClick={() => setStep(previousStep(stepIndex))}
+          >
+            Voltar
+          </button>
+          {stepIndex < steps.length - 1 ? (
+            <button type="button" onClick={() => setStep(nextStep(stepIndex))}>
+              Próxima
+            </button>
+          ) : (
+            <button type="button" disabled={busy} onClick={review}>
+              {busy ? 'Validando…' : 'Validar rascunho'}
+            </button>
+          )}
+        </div>
+        <button type="button" className="wizard-close" onClick={onClose}>
           Fechar
         </button>
       </div>

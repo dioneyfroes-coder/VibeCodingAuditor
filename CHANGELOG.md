@@ -2,7 +2,7 @@
 
 A numeração acompanha os quatro manifestos verificados por `node scripts/check-version.mjs`.
 
-A primeira versão publicada é a pré-release `0.6.0-rc.1`, disponível em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.1`. A pré-release `0.6.0-rc.2` foi publicada em 29/11/2026 em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.2`. A pré-release `0.6.0-rc.3` foi publicada em 07/12/2026 em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.3`. A candidata `0.6.0-rc.4` foi preparada localmente em 08/12/2026, com instalador assinado e desinstalador validado, mas **não foi publicada**.
+A primeira versão publicada é a pré-release `0.6.0-rc.1`, disponível em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.1`. A pré-release `0.6.0-rc.2` foi publicada em 29/11/2026 em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.2`. A pré-release `0.6.0-rc.3` foi publicada em 07/12/2026 em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.3`. A candidata `0.6.0-rc.4` foi preparada localmente em 08/12/2026 e reconstruída em 09/12/2026 com correções de experiência, mantendo o número e sem publicação.
 
 ## 0.6.0-rc.1 — 28/11/2026 (pré-release)
 
@@ -93,7 +93,7 @@ Suíte local completa verde antes do bump e repetida após o bump; detalhes em `
 
 Publicação: CI Windows #76 verde no commit `f14d759`, tag `v0.6.0-rc.3` enviada com confirmação explícita, workflow **Release Windows #5** concluído com sucesso e release publicada com assets validados (`setup.exe`, `.sig`, `latest.json`, `SHA256SUMS.txt`, ZIP da CLI, `.vsix`).
 
-## 0.6.0-rc.4 — 08/12/2026 (candidata não publicada)
+## 0.6.0-rc.4 — 08/12/2026, reconstruída em 09/12/2026 (candidata não publicada)
 
 Candidata preparada localmente para reunir as mudanças não publicadas desde a `0.6.0-rc.3` e gerar instalador/desinstalador atualizados. Quatro manifestos, `Cargo.lock` e os dois lockfiles npm passaram a `0.6.0-rc.4`; o endpoint fixo do atualizador aponta para `v0.6.0-rc.4`. Nenhuma regra de auditoria, `rule_id`, `auditor.toml` de projeto auditado, SQLite, `report_schema_version` ou contrato foi alterado. Nada foi tagueado ou publicado.
 
@@ -101,7 +101,7 @@ Candidata preparada localmente para reunir as mudanças não publicadas desde a 
 
 - Instalador NSIS compilado com `npm --prefix apps/desktop run tauri -- build`, usando MSVC `link.exe` do Visual Studio 2022 via `Launch-VsDevShell.ps1`.
 - CLI incluída em `resources/cli/` recompilada em `0.6.0-rc.4` (confirmado por `--version`).
-- Instalador assinado localmente com o certificado autoassinado `CN=Vibe Coding Auditor (autoassinado)` e carimbo de tempo RFC3161; `Authenticode Status = Valid`, thumbprint `DA8DAE5452137945074F86DF85846E7F11893960`, SHA256 `C52B1F348A11ACA2C1AF587B46990E34A4429C51D0C8243CEF906DC0E2E2588E`.
+- Instalador assinado localmente com o certificado autoassinado `CN=Vibe Coding Auditor (autoassinado)` e carimbo de tempo RFC3161; `Authenticode Status = Valid`, thumbprint `DA8DAE5452137945074F86DF85846E7F11893960`, SHA256 `B875CC1AE7843419649EA896783A93E2764997E79E81399BD99E74A9A2B40DDB`.
 - Desinstalador embutido validado por `scripts/check-uninstall-cleanup.ps1` = **12 PASS, código 0**: remove dados e contrato registrado com `/DELETEAPPDATA`, preserva dados sem confirmação e não apaga contrato de raiz não registrada.
 - `scripts/check-uninstall-cleanup.ps1` corrigido para restaurar o registro com `Start-Process reg.exe`, evitando que a mensagem de sucesso no stderr aborte o bloco `finally` com `$ErrorActionPreference = Stop`; o caminho padrão do instalador passou a `0.6.0-rc.4`.
 - Sem chave privada do atualizador neste ambiente, o build local foi feito sem `createUpdaterArtifacts`; `.sig` e `latest.json` continuam dependendo do CI. A verificação de atualização desta candidata local tende a falhar com `404` até existir uma release publicada. A assinatura local prova integridade, não confiança pública da cadeia.
@@ -109,8 +109,17 @@ Candidata preparada localmente para reunir as mudanças não publicadas desde a 
 ### Mudanças não publicadas incluídas
 
 - 9.7 (protocolo em 08/12/2026, `E9.7.1`): `docs/validation/etapa-9/9.7-piloto.md` passa a descrever consentimento, anonimização, roteiro de sessão, perguntas neutras, formulário de registro e critérios para declarar a validação humana. O piloto **não foi executado**: não há participantes ou métricas. Nenhuma regra, schema, contrato, versão ou release foi alterada.
-- 9.5 (concluída em 08/12/2026, complementos `E9.5.1`/`E9.5.2`): o check-up exibe “Pontos para revisão” quando uma dependência local declarada em manifesto (`workspace:`/`replace`) liga componentes com papéis frontend/backend prováveis e não ambíguos, e também quando uma importação resolvida cruza esses componentes. A declaração/importação é acoplamento observado, não violação nem achado. O check-up passa a resumir componentes nomeados (com caminho e ecossistema), pacotes declarados, tecnologias reconhecidas e responsabilidades sugeridas por diretório com caminho e confiança, explicitando que são indícios e não provam uso em execução, camadas ou arquitetura. `rule_id`, severidade, schema do relatório, contrato e SQLite permanecem iguais. Fixtures cobertas no núcleo incluem `checkup_boundary_cross`, `checkup_declared_boundary_cross`, `discovery_matrix_02_react_express_split` e `discovery_matrix_07_conventional_dirs`. Suíte: **411 passed, 0 failed**. Nenhuma tag ou release nova; a próxima candidata, se necessária, permanece `0.6.0-rc.4`.
+- 9.5 (concluída em 08/12/2026, complementos `E9.5.1`/`E9.5.2`): o check-up exibe “Pontos para revisão” quando uma dependência local declarada em manifesto (`workspace:`/`replace`) liga componentes com papéis frontend/backend prováveis e não ambíguos, e também quando uma importação resolvida cruza esses componentes. A declaração/importação é acoplamento observado, não violação nem achado. O check-up passa a resumir componentes nomeados (com caminho e ecossistema), pacotes declarados, tecnologias reconhecidas e responsabilidades sugeridas por diretório com caminho e confiança, explicitando que são indícios e não provam uso em execução, camadas ou arquitetura. `rule_id`, severidade, schema do relatório, contrato e SQLite permanecem iguais. Fixtures cobertas no núcleo incluem `checkup_boundary_cross`, `checkup_declared_boundary_cross`, `discovery_matrix_02_react_express_split` e `discovery_matrix_07_conventional_dirs`. Suíte: **411 passed, 0 failed**. Nenhuma tag ou release nova; a base da candidata local é `0.6.0-rc.4` e as correções posteriores foram incorporadas ao rebuild de 09/12/2026.
+
+### Correções de experiência do assistente (incluídas no instalador `rc.4` reconstruído)
+
+- A aba **Descoberta** passou a mostrar somente o que foi observado, com contagens e listas recolhíveis; a escolha do perfil saiu de lá e ficou apenas em **Organização**, eliminando a duplicação entre as duas abas.
+- A etapa **Camadas** é omitida quando o perfil é a estrutura básica, porque esse perfil não grava `architecture.layers`.
+- **Módulos**, **Camadas** e **Domínios** ganharam explicações em linguagem comum. Ficou explícito que módulo é uma parte do projeto, camada é um grupo de módulos com direções permitidas e domínio é um recorte opcional de negócio, não o núcleo técnico da aplicação.
+- A navegação do assistente ficou fixa no rodapé, com **Próxima** sempre visível e **Validar rascunho** no lugar dela na última etapa.
+- `textarea`, `input` e `select` passaram a compartilhar o mesmo estilo; caixas de seleção e de rádio deixaram de herdar largura e preenchimento de campo de texto.
+- Verificação: `npm --prefix apps/desktop test` = **68 passed, 0 failed**; `npm --prefix apps/desktop run build` = código `0`; `cargo test --workspace` = **411 passed, 0 failed**. Por decisão explícita do usuário, o instalador `0.6.0-rc.4` foi reconstruído em 09/12/2026 mantendo o número e substituindo o artefato local; a assinatura e a validação do desinstalador foram refeitas (**12 PASS**).
 
 ## 0.6.0 — planejada
 
-Release estável após nova decisão, validação manual e aceitação da candidata. A correção `0.6.0-rc.4` foi preparada localmente em 08/12/2026 e permanece não publicada; a estável continua dependendo de nova decisão, CI verde e tag.
+Release estável após nova decisão, validação manual e aceitação da candidata. A correção `0.6.0-rc.4` foi preparada localmente em 08/12/2026 e reconstruída em 09/12/2026 com correções de experiência, mantendo o número; permanece não publicada e a estável continua dependendo de nova decisão, CI verde e tag.

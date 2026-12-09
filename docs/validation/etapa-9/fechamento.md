@@ -97,13 +97,14 @@ Nenhuma tag, release ou publicação foi feita nesta rodada. As mudanças desde 
 
 1. Em ambiente com MSVC/Build Tools, recompilar a CLI release (`cargo build --release -p auditor-cli`) e rerodar `node --test tests/e2e/cli/cli.e2e.test.mjs` (concluído em 08/12/2026 para a `rc.4`; ver seção 9).
 2. Executar o piloto humano da 9.7 quando houver participantes, seguindo `docs/validation/etapa-9/9.7-piloto.md` (sem inventar métricas).
-3. Se as mudanças não publicadas forem distribuídas, preparar e publicar uma nova candidata `0.6.0-rc.4` somente por tag e após CI verde, com confirmação explícita. A preparação local foi feita em 08/12/2026 (`E9.8.1`); a publicação continua pendente.
+3. Se as mudanças não publicadas forem distribuídas, preparar e publicar uma nova candidata `0.6.0-rc.4` somente por tag e após CI verde, com confirmação explícita. A preparação local foi feita em 08/12/2026 (`E9.8.1`) e o instalador foi reconstruído com correções de experiência em 09/12/2026 (`E9.8.2`); a publicação continua pendente.
 
-## 9. Candidata `0.6.0-rc.4` e instalador local (08/12/2026)
+## 9. Candidata `0.6.0-rc.4` e instalador local (08/12/2026, reconstruído em 09/12/2026)
 
 - Decisão `E9.8.1`: quatro manifestos, `Cargo.lock`, os dois lockfiles npm e o endpoint do atualizador passaram a `0.6.0-rc.4`; nada foi publicado.
+- Decisão `E9.8.2`: correções de experiência do assistente; por decisão do usuário, o instalador `0.6.0-rc.4` foi reconstruído em 09/12/2026 com o mesmo número, substituindo o artefato local anterior.
 - CLI release e instalador NSIS recompilados com MSVC via `Launch-VsDevShell.ps1`; o binário incluído responde `0.6.0-rc.4`.
-- Instalador assinado localmente com o certificado autoassinado (`Authenticode Status = Valid`, thumbprint `DA8DAE5452137945074F86DF85846E7F11893960`, SHA256 `C52B1F348A11ACA2C1AF587B46990E34A4429C51D0C8243CEF906DC0E2E2588E`).
+- Instalador assinado localmente com o certificado autoassinado (`Authenticode Status = Valid`, thumbprint `DA8DAE5452137945074F86DF85846E7F11893960`, SHA256 `B875CC1AE7843419649EA896783A93E2764997E79E81399BD99E74A9A2B40DDB`).
 - Desinstalador embutido validado com `scripts/check-uninstall-cleanup.ps1` = **12 PASS, código 0**; o script foi corrigido para não abortar a restauração do registro por causa do stderr do `reg.exe`.
 - Relatório completo: `docs/validation/etapa-9/instalador-0.6.0-rc.4.md`.
 - Limitação: sem a chave privada do atualizador, o build local não gerou `.sig` nem `latest.json`; a assinatura é autoassinada e o artefato não é release oficial.

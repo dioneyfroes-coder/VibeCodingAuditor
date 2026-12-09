@@ -66,4 +66,4 @@ O guia completo está em [Como usar](docs/user/USER_GUIDE.md).
 
 ## Estado da versão publicada
 
-`0.6.0-rc.3` é a pré-release publicada em 07/12/2026. Ela reúne as mudanças das Etapas 8 e 9; a `0.6.0-rc.2` permanece publicada como release anterior. A candidata `0.6.0-rc.4` foi preparada localmente em 08/12/2026 com instalador assinado e desinstalador validado, mas não foi publicada. A versão estável `0.6.0` depende de nova decisão. Builds gerados localmente não são releases oficiais.
+`0.6.0-rc.3` é a pré-release publicada em 07/12/2026. Ela reúne as mudanças das Etapas 8 e 9; a `0.6.0-rc.2` permanece publicada como release anterior. A candidata `0.6.0-rc.4` foi preparada localmente em 08/12/2026 e reconstruída em 09/12/2026 com correções de experiência, mantendo o número, mas não foi publicada. A versão estável `0.6.0` depende de nova decisão. Builds gerados localmente não são releases oficiais.

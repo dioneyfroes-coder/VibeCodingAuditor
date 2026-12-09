@@ -306,17 +306,27 @@ export interface BuilderStep {
 
 /// Ordem fixa das etapas, usada apenas para apresentação e navegação.
 export const BUILDER_STEPS: BuilderStep[] = [
-  { id: 'descoberta', label: 'Descoberta', hint: 'Observações e candidatos' },
-  { id: 'escopo', label: 'Escopo', hint: 'Nome, inclusões e exclusões' },
-  { id: 'organizacao', label: 'Organização', hint: 'Perfil da arquitetura' },
-  { id: 'modulos', label: 'Módulos', hint: 'Nomes, paths e responsabilidades' },
-  { id: 'camadas', label: 'Camadas', hint: 'Agrupamento quando aplicável' },
-  { id: 'dominios', label: 'Domínios', hint: 'Recortes opcionais de módulos' },
-  { id: 'regras', label: 'Regras', hint: 'Dimensões e severidades declaradas' },
-  { id: 'excecoes', label: 'Exceções', hint: 'Dispensas com justificativa' },
-  { id: 'dependencias', label: 'Dependências', hint: 'Permitir ou rejeitar relações' },
-  { id: 'revisao', label: 'Revisão', hint: 'Prévia e efeitos das regras' },
+  { id: 'descoberta', label: 'Descoberta', hint: 'O que o programa observou no projeto' },
+  { id: 'escopo', label: 'Escopo', hint: 'Quais arquivos entram na análise' },
+  { id: 'organizacao', label: 'Organização', hint: 'Como o projeto será dividido' },
+  { id: 'modulos', label: 'Módulos', hint: 'As partes do projeto e o que cada uma faz' },
+  { id: 'camadas', label: 'Camadas', hint: 'Grupos de módulos e direções permitidas' },
+  { id: 'dominios', label: 'Domínios (opcional)', hint: 'Recortes de negócio, quando fizer sentido' },
+  { id: 'regras', label: 'Regras', hint: 'Restrições declaradas entre partes' },
+  { id: 'excecoes', label: 'Exceções', hint: 'Dispensas justificadas e visíveis' },
+  { id: 'dependencias', label: 'Dependências', hint: 'Decisões sobre relações observadas' },
+  { id: 'revisao', label: 'Revisão', hint: 'Prévia, efeitos e confirmação' },
 ];
+
+/// Etapas realmente aplicáveis ao perfil escolhido.
+///
+/// A estrutura básica não grava camadas, então a etapa correspondente é omitida
+/// em vez de exibir uma aba sem conteúdo. O estado do rascunho não muda aqui.
+export function stepsForProfile(profile: BuilderProfile): BuilderStep[] {
+  return profile === 'modular_monolith'
+    ? BUILDER_STEPS.filter((step) => step.id !== 'camadas')
+    : BUILDER_STEPS;
+}
 
 /// Escolha simples da primeira pergunta; nunca é gravada no contrato.
 export type BuilderChoiceId = 'basico' | 'camadas' | 'padrao' | 'nao_sei';

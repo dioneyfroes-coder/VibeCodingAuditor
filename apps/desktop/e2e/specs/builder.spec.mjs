@@ -22,7 +22,6 @@ const steps = [
   'Escopo',
   'Organização',
   'Módulos',
-  'Camadas',
   'Domínios',
   'Regras',
   'Exceções',
@@ -58,13 +57,13 @@ describe('Desktop Tauri — Architecture Builder', () => {
     await clickEnabled('Detectar projeto');
     await waitForText('.status-linha', 'descoberta');
     await clickEnabled('Definir arquitetura');
-    await waitForText('#painel-builder h3', 'Etapa 1 de 10 — Descoberta');
+    await waitForText('#painel-builder h3', `Etapa 1 de ${steps.length} — Descoberta`);
 
     for (let index = 1; index < steps.length; index += 1) {
       await clickEnabled('Próxima');
       await waitForText(
         '#painel-builder h3',
-        `Etapa ${index + 1} de 10 — ${steps[index]}`,
+        `Etapa ${index + 1} de ${steps.length} — ${steps[index]}`,
       );
     }
 

@@ -40,6 +40,7 @@ import {
   savedOutcomeLine,
   setProfile,
   setResolution,
+  stepsForProfile,
   toggleLayerModule,
   updateDraftDomain,
   updateDraftException,
@@ -150,6 +151,26 @@ test('as dez etapas mantêm ordem fixa e navegação limitada', () => {
   assert.equal(previousStep(0), 0);
   assert.equal(nextStep(BUILDER_STEPS.length - 1), BUILDER_STEPS.length - 1);
   assert.equal(previousStep(BUILDER_STEPS.length - 1), BUILDER_STEPS.length - 2);
+});
+
+test('a estrutura básica omite a etapa de camadas sem mudar a ordem das demais', () => {
+  const basic = stepsForProfile('modular_monolith');
+  assert.deepEqual(
+    basic.map((step) => step.id),
+    [
+      'descoberta',
+      'escopo',
+      'organizacao',
+      'modulos',
+      'dominios',
+      'regras',
+      'excecoes',
+      'dependencias',
+      'revisao',
+    ],
+  );
+  assert.equal(stepsForProfile('layered_monolith').length, BUILDER_STEPS.length);
+  assert.equal(stepsForProfile('clean_hexagonal').length, BUILDER_STEPS.length);
 });
 
 test('editar módulo preserva os demais e não altera o rascunho original', () => {

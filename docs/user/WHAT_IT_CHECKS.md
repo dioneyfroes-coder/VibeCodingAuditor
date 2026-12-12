@@ -32,6 +32,7 @@ Precedência no contrato v3: módulo → camada → domínio → regra personali
 | `checkup.cycle` | Ciclo com pelo menos dois arquivos no grafo de importações resolvidas | Componente e até oito arestas com arquivo, linha e declaração | Ligações externas, ambíguas, dinâmicas, geradas ou sem analisador |
 | `checkup.duplicated_block` | Quatro ou mais linhas consecutivas semelhantes após normalização em dois ou mais arquivos | Hash estável e até três localizações com linhas, mais contagem do restante | Renomeações, reordenação, semântica e conteúdo integral dos arquivos |
 | `checkup.concentration` | Arquivo com três ou mais origens ou destinos distintos no grafo resolvido | Arquivo, contagens e até cinco exemplos por lado | Funções, chamadas dinâmicas e conclusão de acoplamento indevido |
+| `checkup.unresolved_local_import` | Import local relativo literal (`./` ou `../`) que não resolveu para arquivo do inventário | Arquivo, linha, alvo, evidência e detalhe do analisador | Imports não-relativos, aliases, imports dinâmicos, resolução por bundler/runtime e linguagens sem analisador |
 
 Todos os itens são `needs_review`: o relatório diz quando não encontrou, quando precisa de revisão e quando não conseguiu verificar, sem transformar sinal em violação. A ausência de diretórios de teste ou de arquivos de lint/formatação reconhecidos na raiz aparece apenas como limitação; não é achado e não prova qualidade baixa.
 

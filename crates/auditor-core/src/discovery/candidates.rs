@@ -612,15 +612,41 @@ fn resolve_relative_target(source: &str, target: &str, files: &BTreeSet<&str>) -
         ".tsx",
         ".js",
         ".jsx",
+        ".mjs",
+        ".cjs",
+        ".mts",
+        ".cts",
         ".py",
         "/mod.rs",
         "/__init__.py",
+        "/index.ts",
+        "/index.tsx",
+        "/index.js",
+        "/index.jsx",
     ];
     let mut found: Vec<String> = suffixes
         .iter()
         .map(|suffix| format!("{base}{suffix}"))
         .filter(|candidate| files.contains(candidate.as_str()))
         .collect();
+    // ESM TS pattern: import "./foo.js" resolves to "./foo.ts(x)" in source.
+    if found.is_empty() {
+        for (from, tos) in [
+            (".js", [".ts", ".tsx", ".js"].as_slice()),
+            (".jsx", [".tsx", ".ts", ".jsx"].as_slice()),
+            (".mjs", [".mts", ".mjs"].as_slice()),
+            (".cjs", [".cts", ".cjs"].as_slice()),
+        ] {
+            if let Some(prefix) = base.strip_suffix(from) {
+                for to in tos {
+                    let candidate = format!("{prefix}{to}");
+                    if files.contains(candidate.as_str()) {
+                        found.push(candidate);
+                    }
+                }
+            }
+        }
+    }
     found.sort();
     found.dedup();
     found

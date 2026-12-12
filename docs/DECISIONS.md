@@ -1346,3 +1346,30 @@ Não foram criados `Cargo.toml`, `auditor.example.toml`, `.gitignore`, diretóri
 - **Compatibilidade:** aditivo; consumidores que ignoram checks desconhecidos continuam funcionando; schema v3 mantido.
 - **Verificação:** `cargo fmt --all -- --check`=0; `cargo test --workspace`=0 (351 core + 6 stage9 + 14 CLI unit + 13 CLI integração + 6 fixtures + 24 desktop = 414 passed, 0 failed); `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings`=0; `cargo build --release -p auditor-cli`=0; `node --test tests/e2e/cli/cli.e2e.test.mjs`=0 (15 passed); `npm --prefix apps/desktop test`=0 (68 passed); `npm --prefix apps/desktop run build`=0; `npm --prefix extensions/vscode test`=0 (30 passed); `node --test tests/version.test.mjs tests/updateManifest.test.mjs`=0 (8 passed).
 - **Limitação:** não cobre aliases não resolvidos, imports dinâmicos, resolução por bundler/runtime, nem linguagens sem analisador. Fora-da-raiz vira needs_review/limitação conservadora.
+
+### E10.4 — Resolução conservadora TS/JS para import ESM `.js` -> fonte TS (12/12/2026)
+
+- **Decisão:** mapear import relativo com extensão JS/JSX/MJS/CJS para arquivo TS/TSX/JS correspondente existente no inventário (análise TS/JS e descoberta). Adicionar sufixos `.mjs/.cjs/.mts/.cts`.
+- **Motivo:** reduzir falso positivo do `checkup.unresolved_local_import` no padrão ESM comum (`import './x.js'` com fonte `x.ts`).
+- **Alternativas rejeitadas:** executar bundler/tsc; inferir por heurística sem arquivo no inventário.
+- **Impacto:** menos `needs_review` falsos em projetos TS ESM; sem mudança de schema/contrato.
+- **Compatibilidade:** aditiva/conservadora.
+- **Verificação:** teste unitário `js_esm_extension_maps_to_typescript_source` + smoke CLI (antes needs_review, depois no_findings/resolved). Suítes completas verdes após a mudança.
+- **Limitação:** não cobre `paths` complexos não suportados, exports conditions, ou resolução runtime.
+
+### E10.5 — Linguagem acessível (12/12/2026)
+
+- **Decisão:** manter textos do novo check no catálogo determinístico do núcleo (observado/significado/por que importa/próximos passos/revisar antes de mudar/escopo). Não duplicar lógica/texto na UI.
+- **Impacto:** sem mudança de código adicional.
+- **Limitação:** checks antigos não foram reescritos nesta fase.
+
+### E10.6 — Integração núcleo/CLI/desktop/VS Code (12/12/2026)
+
+- **Decisão:** nenhuma regra nova em UI; desktop recebeu apenas label amigável; CLI/VS Code consomem o modelo genérico existente.
+- **Verificação:** desktop test/build, VS Code test, CLI E2E verdes.
+
+### E10.7 — Validação e desempenho (12/12/2026)
+
+- **Decisão:** validar com testes unitários + fixtures positivas/negativas + smoke TS ESM + suítes completas. Não executar piloto humano nem benchmark formal nesta rodada.
+- **Verificação:** cargo test --workspace=414 passed; clippy -D warnings ok; release build ok; CLI E2E 15; desktop 68; VS Code 30; version tests 8.
+- **Limitação:** piloto humano e medição formal de memória/desempenho em repo real ficam pendentes (pendência explícita).

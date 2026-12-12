@@ -26,17 +26,26 @@ pub(super) fn is_supported_extension(extension: Option<&str>) -> bool {
 }
 
 /// Sufixos tentados, em ordem, para um especificador relativo sem extensão.
+/// Sufixos tentados, em ordem, para um especificador relativo sem extensão.
 const RESOLUTION_SUFFIXES: &[&str] = &[
     "",
     ".ts",
     ".tsx",
     ".js",
     ".jsx",
+    ".mjs",
+    ".cjs",
+    ".mts",
+    ".cts",
     ".d.ts",
     "/index.ts",
     "/index.tsx",
     "/index.js",
     "/index.jsx",
+    "/index.mjs",
+    "/index.cjs",
+    "/index.mts",
+    "/index.cts",
     "/index.d.ts",
 ];
 
@@ -377,6 +386,52 @@ fn parse_specifiers(masked: &str, literals: &[Literal]) -> Vec<ParsedStatement> 
     found
 }
 
+/// Resolve um especificador relativo de forma conservadora.
+///
+/// Além dos sufixos diretos, tenta mapear `.js/.jsx/.mjs/.cjs` para
+/// `.ts/.tsx` (padrão comum em ESM/TypeScript com `allowImportingTsExtensions`
+/// desativado). Não consulta o disco fora do inventário.
+fn resolve_relative_specifier(
+    base: &str,
+    specifier: &str,
+    files: &HashSet<&str>,
+) -> Option<String> {
+    for suffix in RESOLUTION_SUFFIXES {
+        let candidate = format!("{base}{suffix}");
+        if files.contains(candidate.as_str()) {
+            return Some(candidate);
+        }
+    }
+
+    // TS ESM commonly imports "./foo.js" while source is "./foo.ts(x)".
+    let ext = Path::new(specifier)
+        .extension()
+        .and_then(|value| value.to_str())
+        .map(|value| value.to_ascii_lowercase());
+    let replacements: &[&str] = match ext.as_deref() {
+        Some("js" | "mjs" | "cjs") => &[".ts", ".tsx", ".js", ".jsx"],
+        Some("jsx") => &[".tsx", ".ts", ".jsx"],
+        _ => &[],
+    };
+    if replacements.is_empty() {
+        return None;
+    }
+    let (prefix, base_ext) = base.rsplit_once('.')?;
+    if !matches!(
+        base_ext.to_ascii_lowercase().as_str(),
+        "js" | "jsx" | "mjs" | "cjs"
+    ) {
+        return None;
+    }
+    for replacement in replacements {
+        let candidate = format!("{prefix}{replacement}");
+        if files.contains(candidate.as_str()) {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
 /// Normaliza `./` e `../` lexicalmente, sem acessar o disco.
 fn normalize_relative(path: &str, specifier: &str) -> Option<String> {
     let mut parts: Vec<String> = Path::new(path)
@@ -441,10 +496,7 @@ fn classify_specifier(
             return;
         };
 
-        let resolved = RESOLUTION_SUFFIXES
-            .iter()
-            .map(|suffix| format!("{base}{suffix}"))
-            .find(|candidate| files.contains(candidate.as_str()));
+        let resolved = resolve_relative_specifier(&base, specifier, files);
 
         let Some(resolved_path) = resolved else {
             analysis.limitations.push(format!(
@@ -917,6 +969,24 @@ mod tests {
             Some("src/app/local".to_owned())
         );
         assert_eq!(normalize_relative("src/app.ts", "../../fora"), None);
+    }
+
+    #[test]
+    fn js_esm_extension_maps_to_typescript_source() {
+        let files: HashSet<&str> = ["src/b.ts", "src/c.tsx"].into_iter().collect();
+        assert_eq!(
+            resolve_relative_specifier("src/b.js", "./b.js", &files),
+            Some("src/b.ts".to_owned())
+        );
+        assert_eq!(
+            resolve_relative_specifier("src/c.jsx", "./c.jsx", &files),
+            Some("src/c.tsx".to_owned())
+        );
+        let files_js: HashSet<&str> = ["src/d.js"].into_iter().collect();
+        assert_eq!(
+            resolve_relative_specifier("src/d.mjs", "./d.mjs", &files_js),
+            Some("src/d.js".to_owned())
+        );
     }
 
     #[test]

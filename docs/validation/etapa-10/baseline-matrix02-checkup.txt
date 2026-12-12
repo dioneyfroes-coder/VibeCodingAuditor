@@ -1,0 +1,46 @@
+Auditoria: discovery_matrix_02_react_express_split (schema v0)
+Formato do relatório: v3
+Modo: check-up rápido (sem usar contrato)
+Arquivos: 3 incluídos, 2 não incluídos
+Cobertura do código: 3 de 3 arquivo(s) analisados
+Módulos: 0 | Pacotes Cargo: 0 | Arestas: 2
+Achados: 0 (0 erros, 0 avisos, 0 informações, 0 revisões)
+
+Check-up rápido:
+  O que foi identificado:
+  - Componentes identificados: 2 — matrix-split-api em backend (npm), matrix-split-web em frontend (npm). 2 pacotes declarados em manifestos. Com base em manifestos e estrutura observada.
+  - Papéis prováveis observados: backend, frontend. Confirmação humana necessária.
+  - Tecnologias reconhecidas: express (framework), node (runtime), react (biblioteca), react-dom (framework), vite (ferramenta de build). Sinais vêm de manifestos, configurações e código já inventariado; não provam uso em execução.
+  - Responsabilidades sugeridas por diretório: backend em backend (média), apresentação em frontend (baixa). São indícios por nome e conteúdo; não comprovam camadas nem arquitetura.
+  - [não encontrou] Ciclos entre arquivos: 0 ligação(ões) interna(s) resolvida(s) em 3 arquivo(s) analisado(s); ligações dinâmicas e sem analisador não entram nesta verificação. — 0 achado(s)
+  - [não encontrou] Blocos repetidos: 0 bloco(s) repetido(s) em 3 arquivo(s) lido(s); cada bloco tem 4+ linhas com 12+ caracteres por linha após normalização. — 0 achado(s)
+  - [não encontrou] Concentração de ligações: 0 arquivo(s) com 3+ origens ou destinos distintos entre 0 ligação(ões) interna(s) resolvida(s); funções não são medidas. — 0 achado(s)
+  - limite: Blocos repetidos comparam texto normalizado: espaços, comentários, importações e linhas curtas ficam de fora; renomeações e semântica não são detectadas.
+  - limite: Ciclos do check-up usam somente importações estáticas resolvidas para arquivos incluídos; carregamento dinâmico e código gerado podem não aparecer.
+  - limite: Não foram encontrados arquivos de formatação reconhecidos na raiz (`rustfmt.toml`, `.editorconfig`, `.prettierrc*`, `biome.json`); isso não prova ausência de formatação automática.
+  - limite: Não foram encontrados arquivos de lint reconhecidos na raiz (`clippy.toml`, `eslint.config.*`, `.eslintrc*`, `biome.json`, `ruff.toml`); isso não prova ausência de lint.
+  - limite: Não foram encontrados diretórios `tests`, `test` ou `__tests__` na raiz; isso não prova ausência de testes.
+
+Motivos dos não incluídos: 2 (2 intencionais, 0 reduzem cobertura)
+  - fora do include: 2 (intencional); exemplos: backend/package.json, frontend/package.json
+
+Nenhum achado.
+
+Pacotes observados:
+  - express [externa declarada](backend/src/routes.ts:1)
+      origem: manifesto backend/package.json (runtime)
+      evidência: import express from 'express';
+  - vite [externa declarada](frontend/vite.config.ts:1)
+      origem: manifesto frontend/package.json (development)
+      evidência: import { defineConfig } from 'vite';
+
+Limitações:
+  - Blocos repetidos comparam texto normalizado: espaços, comentários, importações e linhas curtas ficam de fora; renomeações e semântica não são detectadas.
+  - Ciclos do check-up usam somente importações estáticas resolvidas para arquivos incluídos; carregamento dinâmico e código gerado podem não aparecer.
+  - Não foram encontrados arquivos de formatação reconhecidos na raiz (`rustfmt.toml`, `.editorconfig`, `.prettierrc*`, `biome.json`); isso não prova ausência de formatação automática.
+  - Não foram encontrados arquivos de lint reconhecidos na raiz (`clippy.toml`, `eslint.config.*`, `.eslintrc*`, `biome.json`, `ruff.toml`); isso não prova ausência de lint.
+  - Não foram encontrados diretórios `tests`, `test` ou `__tests__` na raiz; isso não prova ausência de testes.
+  - descoberta sem contrato inventaria somente extensões com analisador conhecido; outras linguagens exigem scan.include explícito no contrato
+  - pacotes npm são lidos de package.json sem instalação ou consulta a registry; o contador estrutural continua referindo-se apenas ao Cargo
+  - sem manifesto Cargo reconhecido: não há candidatos direct
+  - vite declarado como development; não sustenta papel de produção por si só

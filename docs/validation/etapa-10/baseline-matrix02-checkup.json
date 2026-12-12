@@ -1,0 +1,117 @@
+{
+  "project": "discovery_matrix_02_react_express_split",
+  "schema_version": 0,
+  "report_schema_version": 3,
+  "summary": {
+    "files_included": 3,
+    "files_skipped": 2,
+    "modules": 0,
+    "packages": 0,
+    "edges": 2,
+    "findings": 0,
+    "errors": 0,
+    "warnings": 0,
+    "infos": 0,
+    "needs_review": 0
+  },
+  "skip_summary": {
+    "total": 2,
+    "intentional": 2,
+    "coverage_gaps": 0,
+    "reasons": [
+      {
+        "reason": "not_included",
+        "label": "fora do include",
+        "count": 2,
+        "examples": [
+          "backend/package.json",
+          "frontend/package.json"
+        ],
+        "additional": 0,
+        "reduces_coverage": false
+      }
+    ]
+  },
+  "findings": [],
+  "exceptions_applied": [],
+  "limitations": [
+    "Blocos repetidos comparam texto normalizado: espaços, comentários, importações e linhas curtas ficam de fora; renomeações e semântica não são detectadas.",
+    "Ciclos do check-up usam somente importações estáticas resolvidas para arquivos incluídos; carregamento dinâmico e código gerado podem não aparecer.",
+    "Não foram encontrados arquivos de formatação reconhecidos na raiz (`rustfmt.toml`, `.editorconfig`, `.prettierrc*`, `biome.json`); isso não prova ausência de formatação automática.",
+    "Não foram encontrados arquivos de lint reconhecidos na raiz (`clippy.toml`, `eslint.config.*`, `.eslintrc*`, `biome.json`, `ruff.toml`); isso não prova ausência de lint.",
+    "Não foram encontrados diretórios `tests`, `test` ou `__tests__` na raiz; isso não prova ausência de testes.",
+    "descoberta sem contrato inventaria somente extensões com analisador conhecido; outras linguagens exigem scan.include explícito no contrato",
+    "pacotes npm são lidos de package.json sem instalação ou consulta a registry; o contador estrutural continua referindo-se apenas ao Cargo",
+    "sem manifesto Cargo reconhecido: não há candidatos direct",
+    "vite declarado como development; não sustenta papel de produção por si só"
+  ],
+  "coverage": {
+    "code_files_included": 3,
+    "code_files_analyzed": 3,
+    "code_files_not_analyzed": 0,
+    "unsupported_code_extensions": [],
+    "partial": false
+  },
+  "external_packages": [
+    {
+      "specifier": "express",
+      "base_name": "express",
+      "state": "declared",
+      "origin": "manifesto backend/package.json (runtime)",
+      "evidence": "import express from 'express';",
+      "path": "backend/src/routes.ts",
+      "line": 1
+    },
+    {
+      "specifier": "vite",
+      "base_name": "vite",
+      "state": "declared",
+      "origin": "manifesto frontend/package.json (development)",
+      "evidence": "import { defineConfig } from 'vite';",
+      "path": "frontend/vite.config.ts",
+      "line": 1
+    }
+  ],
+  "mode": "checkup",
+  "contract": {
+    "status": "missing"
+  },
+  "checkup": {
+    "checks": [
+      {
+        "id": "checkup.cycle",
+        "label": "Ciclos entre arquivos",
+        "status": "no_findings",
+        "detail": "0 ligação(ões) interna(s) resolvida(s) em 3 arquivo(s) analisado(s); ligações dinâmicas e sem analisador não entram nesta verificação.",
+        "finding_count": 0
+      },
+      {
+        "id": "checkup.duplicated_block",
+        "label": "Blocos repetidos",
+        "status": "no_findings",
+        "detail": "0 bloco(s) repetido(s) em 3 arquivo(s) lido(s); cada bloco tem 4+ linhas com 12+ caracteres por linha após normalização.",
+        "finding_count": 0
+      },
+      {
+        "id": "checkup.concentration",
+        "label": "Concentração de ligações",
+        "status": "no_findings",
+        "detail": "0 arquivo(s) com 3+ origens ou destinos distintos entre 0 ligação(ões) interna(s) resolvida(s); funções não são medidas.",
+        "finding_count": 0
+      }
+    ],
+    "limitations": [
+      "Blocos repetidos comparam texto normalizado: espaços, comentários, importações e linhas curtas ficam de fora; renomeações e semântica não são detectadas.",
+      "Ciclos do check-up usam somente importações estáticas resolvidas para arquivos incluídos; carregamento dinâmico e código gerado podem não aparecer.",
+      "Não foram encontrados arquivos de formatação reconhecidos na raiz (`rustfmt.toml`, `.editorconfig`, `.prettierrc*`, `biome.json`); isso não prova ausência de formatação automática.",
+      "Não foram encontrados arquivos de lint reconhecidos na raiz (`clippy.toml`, `eslint.config.*`, `.eslintrc*`, `biome.json`, `ruff.toml`); isso não prova ausência de lint.",
+      "Não foram encontrados diretórios `tests`, `test` ou `__tests__` na raiz; isso não prova ausência de testes."
+    ],
+    "observations": [
+      "Componentes identificados: 2 — matrix-split-api em backend (npm), matrix-split-web em frontend (npm). 2 pacotes declarados em manifestos. Com base em manifestos e estrutura observada.",
+      "Papéis prováveis observados: backend, frontend. Confirmação humana necessária.",
+      "Tecnologias reconhecidas: express (framework), node (runtime), react (biblioteca), react-dom (framework), vite (ferramenta de build). Sinais vêm de manifestos, configurações e código já inventariado; não provam uso em execução.",
+      "Responsabilidades sugeridas por diretório: backend em backend (média), apresentação em frontend (baixa). São indícios por nome e conteúdo; não comprovam camadas nem arquitetura."
+    ]
+  }
+}

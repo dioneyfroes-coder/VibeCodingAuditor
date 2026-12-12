@@ -1316,3 +1316,13 @@ Não foram criados `Cargo.toml`, `auditor.example.toml`, `.gitignore`, diretóri
 - **Compatibilidade:** preserva Etapa 10 histórica (D10.1/D10.2 e registros antigos) sem renomear/apagar. Contratos v1/v2/v3, 12 regras de conformidade, 3 checks de check-up e `report_schema_version` 2/3 permanecem inalterados.
 - **Verificação:** `cargo fmt --all -- --check`=0; `cargo test --workspace`=0 (**411 passed, 0 failed**); `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings`=0; `cargo build --release -p auditor-cli`=0; `node --test tests/e2e/cli/cli.e2e.test.mjs`=0 (**15 passed**); `npm --prefix apps/desktop test`=0 (**68 passed**); `npm --prefix apps/desktop run build`=0; `npm --prefix extensions/vscode test`=0 (**30 passed**); `node scripts/check-version.mjs`=0 (`0.6.0-rc.4`); `node --test tests/version.test.mjs tests/updateManifest.test.mjs`=0 (**8 passed**); `git diff --check`=0. Check-up próprio: 295 arquivos, 408 arestas, 129 achados (31,7s). Fixtures: contagens registradas em `docs/validation/etapa-10/baseline.md`.
 - **Limitação:** E2E desktop em janela real e extensão em host VS Code real não executados nesta rodada; `gh` não autenticado impediu confirmar releases remotas (evidência local/documental usada). Números de tempo são baseline local (Windows/OneDrive/debug CLI), não SLA. A fase 10.0 não aprova implementação das fases seguintes sem confirmação explícita do escopo.
+
+### E10.1 — Modelo interno de diagnóstico sem mudança pública (12/12/2026)
+
+- **Decisão:** manter o modelo atual (`Finding`, `CheckupCheck`, `CheckupSection`, `explanation_for`) como contrato interno da Etapa 10; não criar framework de plugins nem novos campos JSON. Novos checks entram como composição explícita em `evaluate_project()`, com ID `checkup.*`, status por cobertura/resultado, `needs_review` apenas com evidência suficiente e ordenação determinística (path/source, line, target, evidence). `CHECKUP_REPORT_SCHEMA_VERSION` permanece 3.
+- **Motivo:** os consumidores (CLI/desktop/VS Code) já tratam `checks[]` genericamente; adicionar checks é aditivo e evita refatoração ampla antes de haver valor comprovado.
+- **Alternativas rejeitadas:** framework genérico de regras; novo schema v4 sem necessidade; mover textos para UI.
+- **Impacto:** nenhum código de produção alterado nesta subfase; prepara 10.2/10.3.
+- **Compatibilidade:** IDs/JSON existentes preservados.
+- **Verificação:** baseline 10.0 (suíte completa verde) permanece válida; nenhum diff de código.
+- **Limitação:** qualquer campo novo só com decisão de compatibilidade e testes de leitura de relatório antigo.

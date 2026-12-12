@@ -327,9 +327,20 @@ fn classify_specifier(
 
     if found.is_empty() {
         if relative {
-            analysis.limitations.push(format!(
-                "{path}:{line} import relativo não resolvido no inventário: {specifier}"
-            ));
+            let detail = "import relativo não resolvido no inventário".to_owned();
+            analysis
+                .limitations
+                .push(format!("{path}:{line} {detail}: {specifier}"));
+            record_observed_dependency(
+                path,
+                specifier,
+                detail,
+                Some(line),
+                Some(evidence),
+                path,
+                analysis,
+                seen_edges,
+            );
         } else {
             analysis.reviews.push(ReviewItem {
                 path: path.to_owned(),

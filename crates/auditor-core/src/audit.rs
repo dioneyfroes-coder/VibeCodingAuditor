@@ -2033,7 +2033,7 @@ mod tests {
             .checkup
             .as_ref()
             .expect("check-up section must exist");
-        assert_eq!(section.checks.len(), 3);
+        assert_eq!(section.checks.len(), 4);
         assert_eq!(section.checks[0].id, crate::checkup::RULE_CHECKUP_CYCLE);
         assert_eq!(
             section.checks[1].id,

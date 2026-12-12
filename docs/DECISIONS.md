@@ -1326,3 +1326,23 @@ Não foram criados `Cargo.toml`, `auditor.example.toml`, `.gitignore`, diretóri
 - **Compatibilidade:** IDs/JSON existentes preservados.
 - **Verificação:** baseline 10.0 (suíte completa verde) permanece válida; nenhum diff de código.
 - **Limitação:** qualquer campo novo só com decisão de compatibilidade e testes de leitura de relatório antigo.
+
+### E10.2 — Grafo por componente preparado; boundary adiado (12/12/2026)
+
+- **Decisão:** não implementar `checkup.component_boundary` em 10.2. A topologia/componente já existe no núcleo (`ComponentTopology` + `resolved_path`); a agregação por componente fica como base preparada, mas o diagnóstico de fronteira só entra quando evidência/confiança forem suficientes para evitar falso positivo (papel inferido, shared/common, ambiguidade). Prioridade de 10.3 passou para `unresolved_local_import` por menor risco e valor imediato.
+- **Motivo:** fronteira frontend/backend por nome/papel inferido pode gerar ruído; o usuário priorizou `unresolved_local_import`.
+- **Alternativas rejeitadas:** emitir boundary por nome de pasta; tratar relação HTTP como import; marcar shared como violação.
+- **Impacto:** sem mudança de código de produção nesta decisão.
+- **Compatibilidade:** inalterada.
+- **Verificação:** baseline 10.0/10.1 válida.
+- **Limitação:** boundary componente-componente continua pendente (candidato para 10.3/10.4 se critérios forem atendidos).
+
+### E10.3 — Check-up `unresolved_local_import` (12/12/2026)
+
+- **Decisão:** adicionar `checkup.unresolved_local_import` (needs_review) para importações relativas literais (`./`/`../`) não resolvidas no inventário. Usa `ObservedDependency` unresolved + alvo relativo; deduplica por arquivo+linha+alvo. TS/JS/Python passam a registrar observação unresolved (além da limitação) quando o alvo relativo não é encontrado/está fora da raiz, permitindo evidência rastreável. Sem mudança de `report_schema_version` do check-up (v3, array `checks` aditivo).
+- **Motivo:** faltava um sinal acionável para import local quebrado; isso reduz falso negativo comum em projetos JS/TS/Python sem criar violação contratual.
+- **Alternativas rejeitadas:** transformar em erro/violação; incluir imports não-relativos/pacotes externos; inferir correção automática.
+- **Impacto:** check-up passa a ter 4 checks. Desktop/VS Code consomem o modelo genérico; foi adicionado label amigável no desktop (`reportView.ts`). Nenhuma regra de conformidade, contrato ou schema público quebrado.
+- **Compatibilidade:** aditivo; consumidores que ignoram checks desconhecidos continuam funcionando; schema v3 mantido.
+- **Verificação:** `cargo fmt --all -- --check`=0; `cargo test --workspace`=0 (351 core + 6 stage9 + 14 CLI unit + 13 CLI integração + 6 fixtures + 24 desktop = 414 passed, 0 failed); `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings`=0; `cargo build --release -p auditor-cli`=0; `node --test tests/e2e/cli/cli.e2e.test.mjs`=0 (15 passed); `npm --prefix apps/desktop test`=0 (68 passed); `npm --prefix apps/desktop run build`=0; `npm --prefix extensions/vscode test`=0 (30 passed); `node --test tests/version.test.mjs tests/updateManifest.test.mjs`=0 (8 passed).
+- **Limitação:** não cobre aliases não resolvidos, imports dinâmicos, resolução por bundler/runtime, nem linguagens sem analisador. Fora-da-raiz vira needs_review/limitação conservadora.

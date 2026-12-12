@@ -424,9 +424,20 @@ fn classify_specifier(
 ) {
     if specifier.starts_with('.') {
         let Some(base) = normalize_relative(path, specifier) else {
-            analysis.limitations.push(format!(
-                "{path}:{line} especificador relativo fora da raiz: {specifier}"
-            ));
+            let detail = "especificador relativo fora da raiz".to_owned();
+            analysis
+                .limitations
+                .push(format!("{path}:{line} {detail}: {specifier}"));
+            record_observed_dependency(
+                path,
+                specifier,
+                detail,
+                Some(line),
+                Some(evidence),
+                path,
+                analysis,
+                seen_edges,
+            );
             return;
         };
 
@@ -439,6 +450,16 @@ fn classify_specifier(
             analysis.limitations.push(format!(
                 "{path}:{line} import relativo não resolvido no inventário: {specifier}"
             ));
+            record_observed_dependency(
+                path,
+                specifier,
+                "caminho relativo não resolvido no inventário".to_owned(),
+                Some(line),
+                Some(evidence),
+                path,
+                analysis,
+                seen_edges,
+            );
             return;
         };
 

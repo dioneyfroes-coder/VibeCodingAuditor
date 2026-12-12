@@ -27,6 +27,13 @@ pub const RULE_CHECKUP_DUPLICATED_BLOCK: &str = "checkup.duplicated_block";
 /// Identificador estável da verificação de concentração no check-up.
 pub const RULE_CHECKUP_CONCENTRATION: &str = "checkup.concentration";
 
+/// Identificador est?vel da verifica??o de importa??es locais n?o resolvidas.
+///
+/// Diferente de `dep.unresolved` (contrato), este sinal n?o decide viola??o:
+/// ele destaca caminhos relativos literais que o analisador n?o conseguiu
+/// associar a um arquivo do invent?rio.
+pub const RULE_CHECKUP_UNRESOLVED_LOCAL_IMPORT: &str = "checkup.unresolved_local_import";
+
 /// Máximo de arestas mostradas na evidência de um componente.
 const CYCLE_EVIDENCE_LIMIT: usize = 8;
 
@@ -135,6 +142,7 @@ pub fn evaluate(
 }
 
 /// Avalia todas as verificações do check-up a partir do projeto descoberto.
+/// Avalia todas as verificações do check-up a partir do projeto descoberto.
 pub fn evaluate_project(
     root: &Path,
     inventory: &Inventory,
@@ -155,6 +163,11 @@ pub fn evaluate_project(
     findings.extend(concentrated);
     checks.push(concentration_check);
 
+    let (unresolved_local, unresolved_check) =
+        unresolved_local_import_check(observations, coverage);
+    findings.extend(unresolved_local);
+    checks.push(unresolved_check);
+
     limitations.extend(maintenance_limitations(root));
     limitations.sort();
     limitations.dedup();
@@ -168,7 +181,6 @@ pub fn evaluate_project(
         },
     )
 }
-
 /// Monta um achado de revisão para um componente com mais de um arquivo.
 fn cycle_finding(component: &[String], internal: &[GraphEdge<'_>]) -> Finding {
     let members: BTreeSet<&str> = component.iter().map(String::as_str).collect();
@@ -718,6 +730,111 @@ fn concentration_check(
 ///
 /// Nada aqui executa testes, lint ou formatação: a ausência de um nome
 /// conhecido é uma limitação da varredura, nunca uma violação do projeto.
+/// Verifica importações locais relativas que não foram resolvidas no inventário.
+///
+/// Sinal conservador: apenas alvos literais começando com `./` ou `../`.
+/// Não conclui erro de arquitetura; aponta revisão quando o arquivo alvo
+/// esperado não foi encontrado (ou o caminho saiu da raiz).
+fn unresolved_local_import_check(
+    observations: &[ObservedDependency],
+    coverage: &AnalysisCoverage,
+) -> (Vec<Finding>, CheckupCheck) {
+    let mut items: Vec<&ObservedDependency> = observations
+        .iter()
+        .filter(|observation| {
+            observation.resolution == ObservedResolution::Unresolved
+                && is_local_relative_target(&observation.target)
+        })
+        .collect();
+    items.sort_by(|left, right| {
+        (
+            left.source.as_str(),
+            left.line.unwrap_or(0),
+            left.target.as_str(),
+            left.evidence.as_deref().unwrap_or(""),
+        )
+            .cmp(&(
+                right.source.as_str(),
+                right.line.unwrap_or(0),
+                right.target.as_str(),
+                right.evidence.as_deref().unwrap_or(""),
+            ))
+    });
+
+    let mut seen: BTreeSet<(String, usize, String)> = BTreeSet::new();
+    let mut findings = Vec::new();
+    for observation in items {
+        let key = (
+            observation.source.clone(),
+            observation.line.unwrap_or(0),
+            observation.target.clone(),
+        );
+        if !seen.insert(key) {
+            continue;
+        }
+        findings.push(unresolved_local_import_finding(observation));
+    }
+
+    let detail = if coverage.code_files_analyzed == 0 {
+        "Nenhum arquivo de código foi analisado; não há importações para verificar.".to_owned()
+    } else {
+        format!(
+            "{} importação(ões) local(is) relativa(s) não resolvida(s) em {} arquivo(s) analisado(s); imports não relativos e resoluções dinâmicas ficam fora desta verificação.",
+            findings.len(),
+            coverage.code_files_analyzed
+        )
+    };
+
+    let check = CheckupCheck {
+        id: RULE_CHECKUP_UNRESOLVED_LOCAL_IMPORT.to_owned(),
+        label: "Importações locais não resolvidas".to_owned(),
+        status: status_for(findings.len(), coverage),
+        detail,
+        finding_count: findings.len(),
+    };
+    (findings, check)
+}
+
+fn is_local_relative_target(target: &str) -> bool {
+    target.starts_with("./") || target.starts_with("../") || target == "." || target == ".."
+}
+
+fn unresolved_local_import_finding(observation: &ObservedDependency) -> Finding {
+    let line = observation.line;
+    let evidence = match observation.evidence.as_deref() {
+        Some(value) if !value.is_empty() => Some(value.to_owned()),
+        _ => Some(format!("import local: {}", observation.target)),
+    };
+    let id = format!(
+        "{}:{}:{}:{}",
+        RULE_CHECKUP_UNRESOLVED_LOCAL_IMPORT,
+        observation.source,
+        line.unwrap_or(0),
+        stable_hash(&format!("{}|{}", observation.target, observation.detail))
+    );
+    Finding {
+        id,
+        rule_id: RULE_CHECKUP_UNRESOLVED_LOCAL_IMPORT.to_owned(),
+        severity: Severity::NeedsReview,
+        title: format!("Importação local não resolvida em {}", observation.source),
+        message: format!(
+            "A importação relativa `{}` não foi associada a um arquivo do inventário: {}.",
+            observation.target, observation.detail
+        ),
+        path: observation.source.clone(),
+        line_start: line,
+        line_end: line,
+        evidence,
+        expected: "Imports locais relativos devem apontar para arquivos existentes ou ser explicitamente justificados; quando não resolvem, é preciso revisar.".to_owned(),
+        suggestion: "Confirme se o arquivo alvo existe e se o caminho/ extensão estão corretos. Se o caso depende de alias, gerado ou runtime, registre a limitação em vez de tratar como erro de arquitetura.".to_owned(),
+        confidence: None,
+        explanation: Some(explanation_for(
+            RULE_CHECKUP_UNRESOLVED_LOCAL_IMPORT,
+            Severity::NeedsReview,
+        )),
+    }
+}
+
 fn maintenance_limitations(root: &Path) -> Vec<String> {
     let entries = match fs::read_dir(root) {
         Ok(entries) => entries,
@@ -1012,6 +1129,86 @@ mod tests {
             .expect("concentration check must exist");
         assert_eq!(concentrated.status, CheckupStatus::NoFindings);
         assert_eq!(concentrated.finding_count, 0);
+    }
+
+    #[test]
+    fn unresolved_local_import_positive_fixture_reports_one_review() {
+        let root = project_fixture("checkup_unresolved_local_import");
+        let inventory = inventory(&root, &["src/a.ts"]);
+        let observations = vec![ObservedDependency {
+            source: "src/a.ts".to_owned(),
+            target: "./missing".to_owned(),
+            resolution: ObservedResolution::Unresolved,
+            resolved_path: None,
+            detail: "caminho relativo não resolvido no inventário".to_owned(),
+            line: Some(1),
+            evidence: Some("import { missing } from './missing';".to_owned()),
+        }];
+        let (findings, section) = evaluate_project(&root, &inventory, &observations, &coverage(1));
+
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].rule_id, RULE_CHECKUP_UNRESOLVED_LOCAL_IMPORT);
+        assert_eq!(findings[0].severity, Severity::NeedsReview);
+        assert_eq!(findings[0].path, "src/a.ts");
+        assert_eq!(findings[0].line_start, Some(1));
+        assert!(
+            findings[0]
+                .evidence
+                .as_deref()
+                .unwrap_or("")
+                .contains("./missing")
+        );
+        let check = section
+            .checks
+            .iter()
+            .find(|c| c.id == RULE_CHECKUP_UNRESOLVED_LOCAL_IMPORT)
+            .expect("check");
+        assert_eq!(check.status, CheckupStatus::NeedsReview);
+        assert_eq!(check.finding_count, 1);
+    }
+
+    #[test]
+    fn unresolved_local_import_negative_fixture_is_verified_clean() {
+        let root = project_fixture("checkup_unresolved_local_import_no");
+        let inventory = inventory(&root, &["src/a.ts", "src/b.ts"]);
+        let observations = vec![relation("src/a.ts", "src/b.ts", 1)];
+        let (findings, section) = evaluate_project(&root, &inventory, &observations, &coverage(2));
+
+        assert!(findings.is_empty());
+        let check = section
+            .checks
+            .iter()
+            .find(|c| c.id == RULE_CHECKUP_UNRESOLVED_LOCAL_IMPORT)
+            .expect("check");
+        assert_eq!(check.status, CheckupStatus::NoFindings);
+        assert_eq!(check.finding_count, 0);
+    }
+
+    #[test]
+    fn unresolved_non_relative_target_is_not_reported_as_local_import() {
+        let root = project_fixture("checkup_unresolved_local_import_no");
+        let inventory = inventory(&root, &["src/a.ts", "src/b.ts"]);
+        let observations = vec![ObservedDependency {
+            source: "src/a.ts".to_owned(),
+            target: "axios".to_owned(),
+            resolution: ObservedResolution::Unresolved,
+            resolved_path: None,
+            detail: "pacote não resolvido".to_owned(),
+            line: Some(1),
+            evidence: Some("import axios from 'axios';".to_owned()),
+        }];
+        let (findings, section) = evaluate_project(&root, &inventory, &observations, &coverage(2));
+
+        assert!(
+            findings.is_empty(),
+            "non-relative unresolved must not trigger checkup.unresolved_local_import"
+        );
+        let check = section
+            .checks
+            .iter()
+            .find(|c| c.id == RULE_CHECKUP_UNRESOLVED_LOCAL_IMPORT)
+            .expect("check");
+        assert_eq!(check.status, CheckupStatus::NoFindings);
     }
 
     #[test]

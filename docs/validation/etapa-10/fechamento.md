@@ -1,7 +1,7 @@
 # Fechamento — Etapa 10 (nova fase) — parcial
 
 Data: 2026-12-12 (atualizado em 2026-12-13 com a 10.2.1)
-Status: **parcial (técnico concluído; piloto humano e release pendentes)**
+Status: **técnico concluído; piloto humano pendente; release adiada por decisão (`0.6.0-rc.4` mantida, sem bump/tag/publicação)**
 
 ## Baseline
 
@@ -33,12 +33,12 @@ Status: **parcial (técnico concluído; piloto humano e release pendentes)**
 
 ## Decisões
 
-`E10.0`, `E10.1`, `E10.2`, `E10.2.1`, `E10.3`, `E10.4`, `E10.5`, `E10.6`, `E10.7` em [DECISIONS.md](../../DECISIONS.md). Nenhuma decisão histórica foi removida ou renomeada.
+`E10.0`, `E10.1`, `E10.2`, `E10.2.1`, `E10.3`, `E10.4`, `E10.5`, `E10.6`, `E10.7`, `E10.8` em [DECISIONS.md](../../DECISIONS.md). Nenhuma decisão histórica foi removida ou renomeada.
 
 ## Não entregue / pendente
 
 - Piloto humano da Etapa 10 (pendente; requer execução humana).
-- Bump de versão / tag / release / publicação (somente com autorização explícita). Manifestos permanecem em `0.6.0-rc.4`.
+- Bump de versão / tag / release / publicação: não realizados nesta rodada por decisão explícita (`E10.8`). Manifestos permanecem em `0.6.0-rc.4`.
 - Sem medição formal de memória/desempenho além da baseline.
 
 ## Compatibilidade

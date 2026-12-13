@@ -1383,3 +1383,12 @@ Não foram criados `Cargo.toml`, `auditor.example.toml`, `.gitignore`, diretóri
 - **Decisão:** validar com testes unitários + fixtures positivas/negativas + smoke TS ESM + suítes completas. Não executar piloto humano nem benchmark formal nesta rodada.
 - **Verificação:** cargo test --workspace=414 passed; clippy -D warnings ok; release build ok; CLI E2E 15; desktop 68; VS Code 30; version tests 8.
 - **Limitação:** piloto humano e medição formal de memória/desempenho em repo real ficam pendentes (pendência explícita).
+
+### E10.8 — Fechamento sem bump (13/12/2026)
+
+- **Decisão:** concluir a documentação e o fechamento da Etapa 10 (nova fase) mantendo os quatro manifestos em `0.6.0-rc.4`. Por escolha explícita do usuário, não preparar nova candidata, não criar tag e não publicar release nesta rodada.
+- **Motivo:** a `0.6.0-rc.4` continua sendo a candidata local de referência; qualquer publicação depende de decisão posterior, CI verde e validação dos artefatos.
+- **Impacto:** `CHANGELOG.md`, `docs/user/USER_GUIDE.md`, `docs/user/WHAT_IT_CHECKS.md`, `docs/product/CAPABILITY_MATRIX.md`, `docs/ROADMAP.md` e `docs/validation/etapa-10/fechamento.md` refletem o estado real (cinco verificações de check-up). Nenhum código, contrato, schema ou versão mudou nesta decisão.
+- **Alternativas rejeitadas:** preparar `0.6.0-rc.5`; preparar `0.6.0` estável; publicar a `rc.4` imediatamente.
+- **Verificação:** `node scripts/check-version.mjs` = `0.6.0-rc.4`; suíte completa já verde na 10.2.1.
+- **Limitação:** piloto humano da Etapa 10 permanece pendente; release continua não publicada.

@@ -141,7 +141,7 @@ Mudanças posteriores à candidata `0.6.0-rc.4`, ainda sem bump, tag ou publica�
 
 ### Pendências
 
-- Piloto humano da Etapa 10 não executado; permanece pendente e explícito no fechamento.
+- Piloto humano da Etapa 10 executado e validado pelo responsável em 13/12/2026; feedback qualitativo em `docs/validation/etapa-10/piloto-humano.md` (estado de Permitir/Rejeitar, lista de dependências longa, local da validação, reprodução do caso `eslint` e ideia futura de reconhecer padrões de arquitetura).
 - Sem bump, tag ou release nesta rodada. Nenhum artefato local é release oficial.
 
 ## 0.6.0 — planejada

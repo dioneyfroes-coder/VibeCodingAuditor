@@ -1,7 +1,7 @@
 # Fechamento — Etapa 10 (nova fase) — parcial
 
-Data: 2026-12-12 (atualizado em 2026-12-13 com a 10.2.1)
-Status: **técnico concluído; piloto humano pendente; release adiada por decisão (`0.6.0-rc.4` mantida, sem bump/tag/publicação)**
+Data: 2026-12-12 (atualizado em 2026-12-13 com a 10.2.1 e o piloto humano)
+Status: **técnico concluído e piloto humano validado; release adiada por decisão (`0.6.0-rc.4` mantida, sem bump/tag/publicação)**
 
 ## Baseline
 
@@ -19,7 +19,7 @@ Status: **técnico concluído; piloto humano pendente; release adiada por decis�
 - 10.4: mapeamento conservador TS ESM `.js/.jsx/.mjs/.cjs` -> fonte TS/JS no inventário (`E10.4`).
 - 10.5: texto acionável no núcleo (`E10.5`).
 - 10.6: integração CLI/desktop/VS Code sem lógica de regra na UI (`E10.6`).
-- 10.7: validação técnica automatizada verde (`E10.7`).
+- 10.7: validação técnica automatizada verde e piloto humano validado pelo responsável em 2026-12-13 (`E10.7`/`E10.9`), com feedback em [piloto-humano.md](piloto-humano.md).
 - 10.8: documentação de produto/usuário, changelog e este fechamento atualizados com o estado real; sem bump, tag ou publicação.
 
 ## Verificação final
@@ -31,14 +31,21 @@ Status: **técnico concluído; piloto humano pendente; release adiada por decis�
 - CLI E2E: **15 passed**; desktop: **68 passed**; desktop build: OK; VS Code: **30 passed**; versão: **8 passed**.
 - Smoke: `checkup_component_boundary` gera 1 achado com evidência rastreável; `checkup_boundary_cross` (confiança média) gera 0 achados.
 
+## Piloto humano
+
+- Executado e validado pelo responsável em 2026-12-13 no app desktop instalado a partir da build local `0.6.0-rc.4`.
+- Registro completo em [piloto-humano.md](piloto-humano.md).
+- Pontos observados: sugestão futura de reconhecer padrões de programação/arquitetura (incluindo a ideia citada como “arquitetura octogonal”); Builder considerado mais fácil, mas rascunho rejeitado com mensagem citando `eslint` e local de validação pouco claro; lista de dependências longa; botões Permitir/Rejeitar sem feedback visual.
+- Nenhuma correção foi feita neste registro; os pontos ficam como candidatos para decisão posterior.
+
 ## Decisões
 
-`E10.0`, `E10.1`, `E10.2`, `E10.2.1`, `E10.3`, `E10.4`, `E10.5`, `E10.6`, `E10.7`, `E10.8` em [DECISIONS.md](../../DECISIONS.md). Nenhuma decisão histórica foi removida ou renomeada.
+`E10.0`, `E10.1`, `E10.2`, `E10.2.1`, `E10.3`, `E10.4`, `E10.5`, `E10.6`, `E10.7`, `E10.8`, `E10.9` em [DECISIONS.md](../../DECISIONS.md). Nenhuma decisão histórica foi removida ou renomeada.
 
 ## Não entregue / pendente
 
-- Piloto humano da Etapa 10 (pendente; requer execução humana).
 - Bump de versão / tag / release / publicação: não realizados nesta rodada por decisão explícita (`E10.8`). Manifestos permanecem em `0.6.0-rc.4`.
+- Feedback do piloto humano registrado como candidato, sem implementação nesta etapa: estado visual de Permitir/Rejeitar, lista de dependências longa, local da validação do rascunho, reprodução do caso `eslint` e reconhecimento futuro de padrões.
 - Sem medição formal de memória/desempenho além da baseline.
 
 ## Compatibilidade

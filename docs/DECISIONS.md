@@ -1392,3 +1392,13 @@ Não foram criados `Cargo.toml`, `auditor.example.toml`, `.gitignore`, diretóri
 - **Alternativas rejeitadas:** preparar `0.6.0-rc.5`; preparar `0.6.0` estável; publicar a `rc.4` imediatamente.
 - **Verificação:** `node scripts/check-version.mjs` = `0.6.0-rc.4`; suíte completa já verde na 10.2.1.
 - **Limitação:** piloto humano da Etapa 10 permanece pendente; release continua não publicada.
+
+### E10.9 — Piloto humano validado e feedback registrado (13/12/2026)
+
+- **Decisão:** registrar como concluída a execução humana da Etapa 10 (nova fase), validada pelo responsável no app desktop instalado a partir da build local `0.6.0-rc.4`. O feedback qualitativo fica em `docs/validation/etapa-10/piloto-humano.md`, sem alterar código nesta rodada.
+- **Feedback registrado:** sugestão futura de identificar padrões de programação/arquitetura (o responsável citou “arquitetura octogonal”); Architecture Builder considerado mais fácil, porém um rascunho foi rejeitado com mensagem citando `eslint` e o local de validação não ficou claro; lista de dependências longa com muitos itens; botões Permitir/Rejeitar sem efeito percebido.
+- **Análise:** não há regra específica de `eslint` no validador do Builder; a mensagem precisa ser reproduzida com o projeto original. A validação do rascunho ocorre apenas na etapa final (**Revisão**, botão **Validar rascunho**). Os botões Permitir/Rejeitar atualizam o rascunho, mas a lista não exibe o estado decidido, o que explica a percepção de ausência de efeito.
+- **Impacto:** nenhum código, contrato, schema, versão ou release alterado. Os pontos viram candidatos de evolução, sem compromisso de fase e sem reabrir o escopo da Etapa 10.
+- **Alternativas rejeitadas:** corrigir os pontos imediatamente sem reprodução; declarar reconhecimento de padrões como capacidade existente; transformar o feedback em promessa de release.
+- **Verificação:** execução humana no app instalado; suítes automatizadas e build já verdes em 13/12/2026.
+- **Limitação:** feedback de uma única pessoa, sem métricas ou gravação; reprodução do caso `eslint` e do fluxo dos botões não anexada.

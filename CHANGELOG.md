@@ -120,6 +120,30 @@ Candidata preparada localmente para reunir as mudanças não publicadas desde a 
 - `textarea`, `input` e `select` passaram a compartilhar o mesmo estilo; caixas de seleção e de rádio deixaram de herdar largura e preenchimento de campo de texto.
 - Verificação: `npm --prefix apps/desktop test` = **68 passed, 0 failed**; `npm --prefix apps/desktop run build` = código `0`; `cargo test --workspace` = **411 passed, 0 failed**. Por decisão explícita do usuário, o instalador `0.6.0-rc.4` foi reconstruído em 09/12/2026 mantendo o número e substituindo o artefato local; a assinatura e a validação do desinstalador foram refeitas (**12 PASS**).
 
+## Não publicado — Etapa 10 (nova fase)
+
+Mudanças posteriores à candidata `0.6.0-rc.4`, ainda sem bump, tag ou publicação. Os quatro manifestos permanecem em `0.6.0-rc.4`; a versão estável continua dependendo de decisão e CI. Não confundir com a Etapa 10 histórica (expansão de linguagens/recursos), encerrada em 25/11/2026.
+
+### Check-up
+
+- `checkup.unresolved_local_import` (`needs_review`): sinaliza importação relativa literal (`./`/`../`) que não resolveu para arquivo do inventário, com arquivo, linha, alvo e evidência. Não transforma o caso em violação.
+- `checkup.component_boundary` (`needs_review`): sinaliza importação estática resolvida entre componentes distintos com papel único e confiança alta nos dois lados, no sentido apresentação ↔ servidor. Componentes compartilhados (`shared`, `common`, contratos, tipos, libs) e relações HTTP ficam fora; confiança média/baixa continua apenas observação. Um achado agregado por par, com até cinco importações de evidência.
+- Resolução TS ESM: `.js/.jsx/.mjs/.cjs` passam a mapear para fonte TS/JS equivalente no inventário, reduzindo falso positivo de importação quebrada em projetos TypeScript com `"type": "module"`.
+- O check-up passa a ter cinco verificações. `report_schema_version` do check-up permanece 3 (array `checks` aditivo); as 12 regras de conformidade, contratos v1/v2/v3 e SQLite permanecem inalterados.
+- Textos de explicação/limitação são gerados no núcleo; CLI, desktop e extensão apenas consomem o modelo. O desktop recebeu rótulos amigáveis para as duas verificações novas, sem lógica de regra na interface.
+
+### Validação
+
+- `cargo test --workspace` = **422 passed, 0 failed**; `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings` e `cargo build --release -p auditor-cli` verdes.
+- CLI E2E = **15 passed**; desktop = **68 passed** + build; VS Code = **30 passed**; verificador de versão/testes = **8 passed**.
+- Fixtures novas: `checkup_unresolved_local_import` e `checkup_unresolved_local_import_no`; `checkup_component_boundary` (positiva), `checkup_component_boundary_shared` e `checkup_component_boundary_ambiguous` (negativas). `checkup_boundary_cross` continua sem achado por ter confiança média.
+- Baseline e registros por fase estão em `docs/validation/etapa-10/`.
+
+### Pendências
+
+- Piloto humano da Etapa 10 não executado; permanece pendente e explícito no fechamento.
+- Sem bump, tag ou release nesta rodada. Nenhum artefato local é release oficial.
+
 ## 0.6.0 — planejada
 
 Release estável após nova decisão, validação manual e aceitação da candidata. A correção `0.6.0-rc.4` foi preparada localmente em 08/12/2026 e reconstruída em 09/12/2026 com correções de experiência, mantendo o número; permanece não publicada e a estável continua dependendo de nova decisão, CI verde e tag.

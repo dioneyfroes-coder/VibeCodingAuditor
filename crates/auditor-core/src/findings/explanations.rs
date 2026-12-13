@@ -153,6 +153,19 @@ const EXPLANATIONS: &[RuleExplanation] = &[
         scope: "Considera apenas importações locais relativas literais em arquivos analisados (TS/JS/Python). Não cobre imports dinâmicos, aliases não resolvidos ou linguagens sem analisador.",
     },
     RuleExplanation {
+        rule_id: "checkup.component_boundary",
+        plain_title: "Duas partes do projeto se ligam diretamente apesar de papéis diferentes",
+        observed: "Um arquivo de um componente importa diretamente um arquivo interno de outro componente com papel distinto e confiança alta.",
+        meaning: "O check-up viu uma ligação direta de código entre apresentação e servidor; a descoberta não sabe se essa fronteira é intencional.",
+        why_it_matters: "Dependências diretas entre partes com responsabilidades diferentes podem aumentar o acoplamento e dificultar mudanças isoladas.",
+        next_steps: &[
+            "Confira a importação indicada e os componentes envolvidos na evidência.",
+            "Se a ligação for intencional, registre a decisão; se não, considere mover o trecho para um pacote compartilhado.",
+        ],
+        review_before_changing: "Isto é uma revisão, não violação: papéis vêm da descoberta determinística e a fronteira não foi declarada em contrato.",
+        scope: "Considera apenas importações estáticas resolvidas entre arquivos internos, com papel único e confiança alta nos dois componentes. Componentes compartilhados, papéis ambíguos e relações HTTP ficam fora.",
+    },
+    RuleExplanation {
         rule_id: "code.duplicated",
         plain_title: "A mesma linha aparece em mais de um arquivo",
         observed: "Uma linha idêntica com pelo menos 40 caracteres foi vista em arquivos diferentes.",
@@ -312,9 +325,11 @@ const EXPLANATIONS: &[RuleExplanation] = &[
 
 /// Identificadores das regras com explicação catalogada nesta versão.
 pub const EXPLAINED_RULE_IDS: &[&str] = &[
+    "checkup.component_boundary",
     "checkup.concentration",
     "checkup.cycle",
     "checkup.duplicated_block",
+    "checkup.unresolved_local_import",
     "code.duplicated",
     "dep.cycle",
     "dep.custom_not_allowed",
@@ -380,7 +395,8 @@ pub fn explain_findings(findings: &mut [super::Finding]) {
 mod tests {
     use super::*;
     use crate::checkup::{
-        RULE_CHECKUP_CONCENTRATION, RULE_CHECKUP_CYCLE, RULE_CHECKUP_DUPLICATED_BLOCK,
+        RULE_CHECKUP_COMPONENT_BOUNDARY, RULE_CHECKUP_CONCENTRATION, RULE_CHECKUP_CYCLE,
+        RULE_CHECKUP_DUPLICATED_BLOCK, RULE_CHECKUP_UNRESOLVED_LOCAL_IMPORT,
     };
     use crate::rules::{
         RULE_CODE_DUPLICATED, RULE_CUSTOM_NOT_ALLOWED, RULE_DEPENDENCY_CYCLE,
@@ -406,11 +422,13 @@ mod tests {
             RULE_MODULE_UNREFERENCED,
         ];
         assert_eq!(rules.len(), 12);
-        assert_eq!(EXPLAINED_RULE_IDS.len(), rules.len() + 3);
+        assert_eq!(EXPLAINED_RULE_IDS.len(), rules.len() + 5);
         for rule in rules.iter().copied().chain([
+            RULE_CHECKUP_COMPONENT_BOUNDARY,
             RULE_CHECKUP_CONCENTRATION,
             RULE_CHECKUP_CYCLE,
             RULE_CHECKUP_DUPLICATED_BLOCK,
+            RULE_CHECKUP_UNRESOLVED_LOCAL_IMPORT,
         ]) {
             assert!(
                 EXPLAINED_RULE_IDS.contains(&rule),

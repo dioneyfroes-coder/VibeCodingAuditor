@@ -25,7 +25,7 @@ Precedência no contrato v3: módulo → camada → domínio → regra personali
 
 ## Check-up rápido
 
-`checkup <pasta>` executa três verificações mesmo quando existe `auditor.toml`: o contrato não é usado.
+`checkup <pasta>` executa cinco verificações mesmo quando existe `auditor.toml`: o contrato não é usado.
 
 | Verificação | O que encontra | Evidência | O que fica fora |
 |---|---|---|---|
@@ -33,10 +33,11 @@ Precedência no contrato v3: módulo → camada → domínio → regra personali
 | `checkup.duplicated_block` | Quatro ou mais linhas consecutivas semelhantes após normalização em dois ou mais arquivos | Hash estável e até três localizações com linhas, mais contagem do restante | Renomeações, reordenação, semântica e conteúdo integral dos arquivos |
 | `checkup.concentration` | Arquivo com três ou mais origens ou destinos distintos no grafo resolvido | Arquivo, contagens e até cinco exemplos por lado | Funções, chamadas dinâmicas e conclusão de acoplamento indevido |
 | `checkup.unresolved_local_import` | Import local relativo literal (`./` ou `../`) que não resolveu para arquivo do inventário | Arquivo, linha, alvo, evidência e detalhe do analisador | Imports não-relativos, aliases, imports dinâmicos, resolução por bundler/runtime e linguagens sem analisador |
+| `checkup.component_boundary` | Import estático resolvido entre componentes distintos com papéis complementares (apresentação ↔ servidor/API) e confiança alta nos dois lados | Componentes, arquivo e linha de origem, arquivo resolvido e declaração; até cinco importações por relação | Papel `unknown`/ambíguo, confiança média ou baixa, componentes compartilhados (`shared`, `common`, contratos, tipos, libs), mesmo componente e relações HTTP |
 
 Todos os itens são `needs_review`: o relatório diz quando não encontrou, quando precisa de revisão e quando não conseguiu verificar, sem transformar sinal em violação. A ausência de diretórios de teste ou de arquivos de lint/formatação reconhecidos na raiz aparece apenas como limitação; não é achado e não prova qualidade baixa.
 
-Antes das verificações, o check-up também resume **o que foi identificado**: componentes nomeados com caminho/ecossistema, pacotes declarados, papéis prováveis, tecnologias reconhecidas em manifestos/configurações e responsabilidades sugeridas por diretório, com caminho e confiança qualitativa. O resumo é informativo: não prova uso em execução, não confirma camadas e não aprova arquitetura. Os únicos pontos de fronteira exibidos são importação resolvida e dependência local declarada entre componentes com papéis complementares não ambíguos, sempre como revisão.
+Antes das verificações, o check-up também resume **o que foi identificado**: componentes nomeados com caminho/ecossistema, pacotes declarados, papéis prováveis, tecnologias reconhecidas em manifestos/configurações e responsabilidades sugeridas por diretório, com caminho e confiança qualitativa. O resumo é informativo: não prova uso em execução, não confirma camadas e não aprova arquitetura. Pontos de fronteira também aparecem como importação resolvida, dependência local declarada ou revisão `checkup.component_boundary`, sempre sem confirmar violação.
 
 ## Sem contrato
 
@@ -84,6 +85,7 @@ O campo `skip_summary` separa exclusões intencionais de lacunas de cobertura. D
 - `module.unreferenced`: módulos sem arestas podem ser usados por caminho dinâmico; nunca descreva isso como código morto.
 - `code.duplicated`: apenas linhas exatamente iguais e longas; linhas repetidas de bootstrap podem aparecer sem indicar problema.
 - `module.concentration`: limite fixo de 3; pode sinalizar uma escolha legítima.
+- `checkup.component_boundary`: depende de papel sugerido com confiança alta; fronteira entre apresentação e servidor pode ser intencional, e imports via runtime/bundler não entram.
 - Ciclos: podem ser intencionais e não provam falha.
 - `dep.unresolved`, `file.unmapped` e `file.ambiguous_module`: indicam informação insuficiente, não ausência de problema.
 - Integrações entre processos são reconhecidas somente quando há literal e correspondência determinística; o resto vira revisão ou limitação.

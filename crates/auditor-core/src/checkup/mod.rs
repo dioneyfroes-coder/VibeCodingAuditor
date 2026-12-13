@@ -11,6 +11,9 @@ use std::path::Path;
 use crate::analysis::{AnalysisCoverage, is_source_file};
 use crate::discovery::Inventory;
 use crate::discovery::candidates::{ObservedDependency, ObservedResolution};
+use crate::discovery::components::{
+    ComponentConfidence, ComponentObservation, ComponentRole, ComponentTopology, component_for_path,
+};
 use crate::findings::{Finding, Severity, explanation_for};
 use crate::report::{CheckupCheck, CheckupSection, CheckupStatus};
 use crate::rules::stable_hash;
@@ -34,8 +37,17 @@ pub const RULE_CHECKUP_CONCENTRATION: &str = "checkup.concentration";
 /// associar a um arquivo do invent?rio.
 pub const RULE_CHECKUP_UNRESOLVED_LOCAL_IMPORT: &str = "checkup.unresolved_local_import";
 
+/// Identificador estável da verificação de fronteira entre componentes.
+///
+/// É um sinal de revisão: sem contrato aprovado, uma importação entre partes
+/// com papéis distintos não é violação declarada.
+pub const RULE_CHECKUP_COMPONENT_BOUNDARY: &str = "checkup.component_boundary";
+
 /// Máximo de arestas mostradas na evidência de um componente.
 const CYCLE_EVIDENCE_LIMIT: usize = 8;
+
+/// Máximo de importações mostradas por relação de fronteira agregada.
+const COMPONENT_BOUNDARY_EVIDENCE_LIMIT: usize = 5;
 
 /// Linhas consecutivas mínimas para um bloco repetido.
 const DUPLICATED_BLOCK_MIN_LINES: usize = 4;
@@ -148,6 +160,7 @@ pub fn evaluate_project(
     inventory: &Inventory,
     observations: &[ObservedDependency],
     coverage: &AnalysisCoverage,
+    topology: &ComponentTopology,
 ) -> (Vec<Finding>, CheckupSection) {
     let (mut findings, cycle) = evaluate(observations, coverage);
     let mut checks = cycle.checks;
@@ -167,6 +180,10 @@ pub fn evaluate_project(
         unresolved_local_import_check(observations, coverage);
     findings.extend(unresolved_local);
     checks.push(unresolved_check);
+
+    let (boundary, boundary_check) = component_boundary_check(topology, observations, coverage);
+    findings.extend(boundary);
+    checks.push(boundary_check);
 
     limitations.extend(maintenance_limitations(root));
     limitations.sort();
@@ -835,6 +852,252 @@ fn unresolved_local_import_finding(observation: &ObservedDependency) -> Finding 
     }
 }
 
+/// Lado de uma fronteira conservadora entre componentes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BoundarySide {
+    /// Interface, aplicação desktop ou outra apresentação.
+    Presentation,
+    /// Servidor, API ou outra implementação de serviço.
+    Server,
+}
+
+/// Aresta resolvida que cruza componentes com papéis complementares.
+struct BoundaryEdge<'a> {
+    source_component: &'a ComponentObservation,
+    target_component: &'a ComponentObservation,
+    observation: &'a ObservedDependency,
+}
+
+/// Verifica dependências diretas entre componentes com papéis distintos.
+///
+/// Sinal conservador: só considera importações estáticas resolvidas entre
+/// arquivos internos, com papel único e confiança alta nos dois componentes.
+/// Componentes compartilhados (`shared`, `common`, contratos, tipos, libs) e
+/// relações HTTP observadas ficam fora. O resultado é revisão, nunca violação.
+fn component_boundary_check(
+    topology: &ComponentTopology,
+    observations: &[ObservedDependency],
+    coverage: &AnalysisCoverage,
+) -> (Vec<Finding>, CheckupCheck) {
+    let mut edges: Vec<BoundaryEdge<'_>> = observations
+        .iter()
+        .filter(|observation| observation.resolution == ObservedResolution::Resolved)
+        .filter_map(|observation| {
+            let target = observation.resolved_path.as_deref()?;
+            let source_component = component_for_path(topology, &observation.source)?;
+            let target_component = component_for_path(topology, target)?;
+            if source_component.id == target_component.id {
+                return None;
+            }
+            if is_shared_like_component(source_component)
+                || is_shared_like_component(target_component)
+            {
+                return None;
+            }
+            let source_side = boundary_side(source_component)?;
+            let target_side = boundary_side(target_component)?;
+            if source_side == target_side {
+                return None;
+            }
+            Some(BoundaryEdge {
+                source_component,
+                target_component,
+                observation,
+            })
+        })
+        .collect();
+    edges.sort_by(|left, right| {
+        (
+            left.source_component.id.as_str(),
+            left.target_component.id.as_str(),
+            left.observation.source.as_str(),
+            left.observation.line.unwrap_or(0),
+            left.observation.target.as_str(),
+        )
+            .cmp(&(
+                right.source_component.id.as_str(),
+                right.target_component.id.as_str(),
+                right.observation.source.as_str(),
+                right.observation.line.unwrap_or(0),
+                right.observation.target.as_str(),
+            ))
+    });
+
+    let mut groups: BTreeMap<(&str, &str), Vec<&BoundaryEdge<'_>>> = BTreeMap::new();
+    for edge in &edges {
+        groups
+            .entry((
+                edge.source_component.id.as_str(),
+                edge.target_component.id.as_str(),
+            ))
+            .or_default()
+            .push(edge);
+    }
+
+    let findings: Vec<Finding> = groups
+        .into_iter()
+        .map(|((source_id, target_id), group)| {
+            component_boundary_finding(source_id, target_id, &group)
+        })
+        .collect();
+
+    let detail = if topology.components.is_empty() {
+        "Nenhum componente foi identificado; não há fronteira entre componentes para verificar."
+            .to_owned()
+    } else if coverage.code_files_analyzed == 0 {
+        "Nenhum arquivo de código foi analisado; não há importações para verificar entre componentes."
+            .to_owned()
+    } else {
+        format!(
+            "{} relação(ões) direta(s) entre componentes com papéis distintos e confiança alta em {} componente(s); componentes compartilhados e relações HTTP ficam fora.",
+            findings.len(),
+            topology.components.len()
+        )
+    };
+    let status = if topology.components.is_empty() {
+        CheckupStatus::NotVerified
+    } else {
+        status_for(findings.len(), coverage)
+    };
+    let check = CheckupCheck {
+        id: RULE_CHECKUP_COMPONENT_BOUNDARY.to_owned(),
+        label: "Fronteiras entre componentes".to_owned(),
+        status,
+        detail,
+        finding_count: findings.len(),
+    };
+    (findings, check)
+}
+
+/// Classifica um componente como apresentação ou servidor, se a evidência for forte.
+fn boundary_side(component: &ComponentObservation) -> Option<BoundarySide> {
+    if component.role_confidence != ComponentConfidence::Alta {
+        return None;
+    }
+    let roles: BTreeSet<ComponentRole> = component.roles.iter().copied().collect();
+    if roles.len() != 1 {
+        return None;
+    }
+    let role = *roles.iter().next()?;
+    match role {
+        ComponentRole::Frontend | ComponentRole::DesktopApp => Some(BoundarySide::Presentation),
+        ComponentRole::Backend | ComponentRole::Api => Some(BoundarySide::Server),
+        _ => None,
+    }
+}
+
+/// Componentes que representam código compartilhado explícito no mapa.
+fn is_shared_like_component(component: &ComponentObservation) -> bool {
+    if component.roles.contains(&ComponentRole::Shared) {
+        return true;
+    }
+    component
+        .paths
+        .iter()
+        .any(|path| path.split('/').any(is_shared_path_segment))
+}
+
+/// Segmentos de diretório tratados como código compartilhado.
+fn is_shared_path_segment(segment: &str) -> bool {
+    matches!(
+        segment.to_ascii_lowercase().as_str(),
+        "shared"
+            | "common"
+            | "commons"
+            | "contract"
+            | "contracts"
+            | "types"
+            | "lib"
+            | "libs"
+            | "sdk"
+    )
+}
+
+/// Nome curto de um componente para mensagens, sem alterar a identidade estável.
+fn component_label(component: &ComponentObservation) -> &str {
+    if component.name.is_empty() {
+        &component.id
+    } else {
+        &component.name
+    }
+}
+
+/// Evidência agregada e limitada de uma relação de fronteira.
+fn component_boundary_evidence(group: &[&BoundaryEdge<'_>]) -> String {
+    let shown = group.len().min(COMPONENT_BOUNDARY_EVIDENCE_LIMIT);
+    let mut parts: Vec<String> = group[..shown]
+        .iter()
+        .map(|edge| {
+            let origin = graph_location_label(&edge.observation.source, edge.observation.line);
+            let target = edge
+                .observation
+                .resolved_path
+                .as_deref()
+                .unwrap_or(edge.observation.target.as_str());
+            match edge.observation.evidence.as_deref() {
+                Some(evidence) if !evidence.is_empty() => {
+                    format!("{origin} -> {target} [{evidence}]")
+                }
+                _ => format!("{origin} -> {target}"),
+            }
+        })
+        .collect();
+    if group.len() > shown {
+        parts.push(format!(
+            "+{} importação(ões) adicional(is)",
+            group.len() - shown
+        ));
+    }
+    parts.join("; ")
+}
+
+/// Monta um achado de revisão para uma relação entre dois componentes.
+fn component_boundary_finding(
+    source_id: &str,
+    target_id: &str,
+    group: &[&BoundaryEdge<'_>],
+) -> Finding {
+    let first = group[0];
+    let source = first.source_component;
+    let target = first.target_component;
+    let direction = match (boundary_side(source), boundary_side(target)) {
+        (Some(BoundarySide::Presentation), Some(BoundarySide::Server)) => "apresentação → servidor",
+        (Some(BoundarySide::Server), Some(BoundarySide::Presentation)) => "servidor → apresentação",
+        _ => "papéis distintos",
+    };
+    Finding {
+        id: format!(
+            "{}:{}->{}",
+            RULE_CHECKUP_COMPONENT_BOUNDARY, source_id, target_id
+        ),
+        rule_id: RULE_CHECKUP_COMPONENT_BOUNDARY.to_owned(),
+        severity: Severity::NeedsReview,
+        title: format!(
+            "Possível dependência direta entre componentes: {} -> {}",
+            component_label(source),
+            component_label(target)
+        ),
+        message: format!(
+            "Arquivos de {} importam diretamente arquivos internos de {} ({direction}). Papéis e confiança vêm da descoberta determinística; isto pede revisão, não confirma violação.",
+            component_label(source),
+            component_label(target)
+        ),
+        path: first.observation.source.clone(),
+        line_start: first.observation.line,
+        line_end: first.observation.line,
+        evidence: Some(component_boundary_evidence(group)),
+        expected: "Dependências internas entre componentes com papéis distintos devem ser intencionais ou passar por um componente compartilhado identificado."
+            .to_owned(),
+        suggestion: "Confirme se a importação direta é pretendida. Se for, registre a decisão; se não, mova o trecho para um pacote compartilhado ou ajuste a fronteira."
+            .to_owned(),
+        confidence: None,
+        explanation: Some(explanation_for(
+            RULE_CHECKUP_COMPONENT_BOUNDARY,
+            Severity::NeedsReview,
+        )),
+    }
+}
+
 fn maintenance_limitations(root: &Path) -> Vec<String> {
     let entries = match fs::read_dir(root) {
         Ok(entries) => entries,
@@ -1037,7 +1300,13 @@ mod tests {
     fn duplicated_block_positive_fixture_has_one_traceable_review() {
         let root = project_fixture("checkup_duplicated_block");
         let inventory = inventory(&root, &["src/a.ts", "src/b.ts"]);
-        let (findings, section) = evaluate_project(&root, &inventory, &[], &coverage(2));
+        let (findings, section) = evaluate_project(
+            &root,
+            &inventory,
+            &[],
+            &coverage(2),
+            &ComponentTopology::default(),
+        );
 
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].rule_id, RULE_CHECKUP_DUPLICATED_BLOCK);
@@ -1066,7 +1335,13 @@ mod tests {
     fn duplicated_block_negative_fixture_says_it_was_verified() {
         let root = project_fixture("checkup_duplicated_block_no");
         let inventory = inventory(&root, &["src/a.ts", "src/b.ts"]);
-        let (findings, section) = evaluate_project(&root, &inventory, &[], &coverage(2));
+        let (findings, section) = evaluate_project(
+            &root,
+            &inventory,
+            &[],
+            &coverage(2),
+            &ComponentTopology::default(),
+        );
 
         assert!(findings.is_empty());
         let duplicated = section
@@ -1087,7 +1362,13 @@ mod tests {
             relation("src/b.ts", "src/hub.ts", 1),
             relation("src/c.ts", "src/hub.ts", 1),
         ];
-        let (findings, section) = evaluate_project(&root, &inventory, &observations, &coverage(4));
+        let (findings, section) = evaluate_project(
+            &root,
+            &inventory,
+            &observations,
+            &coverage(4),
+            &ComponentTopology::default(),
+        );
 
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].rule_id, RULE_CHECKUP_CONCENTRATION);
@@ -1119,7 +1400,13 @@ mod tests {
             relation("src/a.ts", "src/hub.ts", 1),
             relation("src/b.ts", "src/hub.ts", 1),
         ];
-        let (findings, section) = evaluate_project(&root, &inventory, &observations, &coverage(3));
+        let (findings, section) = evaluate_project(
+            &root,
+            &inventory,
+            &observations,
+            &coverage(3),
+            &ComponentTopology::default(),
+        );
 
         assert!(findings.is_empty());
         let concentrated = section
@@ -1144,7 +1431,13 @@ mod tests {
             line: Some(1),
             evidence: Some("import { missing } from './missing';".to_owned()),
         }];
-        let (findings, section) = evaluate_project(&root, &inventory, &observations, &coverage(1));
+        let (findings, section) = evaluate_project(
+            &root,
+            &inventory,
+            &observations,
+            &coverage(1),
+            &ComponentTopology::default(),
+        );
 
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].rule_id, RULE_CHECKUP_UNRESOLVED_LOCAL_IMPORT);
@@ -1172,7 +1465,13 @@ mod tests {
         let root = project_fixture("checkup_unresolved_local_import_no");
         let inventory = inventory(&root, &["src/a.ts", "src/b.ts"]);
         let observations = vec![relation("src/a.ts", "src/b.ts", 1)];
-        let (findings, section) = evaluate_project(&root, &inventory, &observations, &coverage(2));
+        let (findings, section) = evaluate_project(
+            &root,
+            &inventory,
+            &observations,
+            &coverage(2),
+            &ComponentTopology::default(),
+        );
 
         assert!(findings.is_empty());
         let check = section
@@ -1197,7 +1496,13 @@ mod tests {
             line: Some(1),
             evidence: Some("import axios from 'axios';".to_owned()),
         }];
-        let (findings, section) = evaluate_project(&root, &inventory, &observations, &coverage(2));
+        let (findings, section) = evaluate_project(
+            &root,
+            &inventory,
+            &observations,
+            &coverage(2),
+            &ComponentTopology::default(),
+        );
 
         assert!(
             findings.is_empty(),
@@ -1211,6 +1516,184 @@ mod tests {
         assert_eq!(check.status, CheckupStatus::NoFindings);
     }
 
+    /// Componente mínimo para testes determinísticos de fronteira.
+    fn component(
+        id: &str,
+        name: &str,
+        path: &str,
+        role: ComponentRole,
+        confidence: ComponentConfidence,
+    ) -> ComponentObservation {
+        ComponentObservation {
+            id: id.to_owned(),
+            name: name.to_owned(),
+            origin: crate::discovery::components::ComponentOrigin::DeclaredPackage,
+            paths: vec![path.to_owned()],
+            parent: None,
+            files: 1,
+            languages: Vec::new(),
+            ecosystems: Vec::new(),
+            ecosystem_signals: Vec::new(),
+            packages: Vec::new(),
+            roles: vec![role],
+            role_confidence: confidence,
+            role_confidence_detail: String::new(),
+            role_evidence: Vec::new(),
+            directory_responsibilities: Vec::new(),
+            evidence: Vec::new(),
+            limitations: Vec::new(),
+            specialized_label: None,
+        }
+    }
+
+    /// Fronteira com confiança alta vira uma revisão agregada rastreável.
+    #[test]
+    fn component_boundary_high_confidence_cross_role_reports_review() {
+        let root = project_fixture("checkup_cycle");
+        let inventory = inventory(&root, &[]);
+        let topology = ComponentTopology {
+            components: vec![
+                component(
+                    "manifest:frontend/package.json",
+                    "web",
+                    "frontend",
+                    ComponentRole::Frontend,
+                    ComponentConfidence::Alta,
+                ),
+                component(
+                    "manifest:backend/package.json",
+                    "api",
+                    "backend",
+                    ComponentRole::Backend,
+                    ComponentConfidence::Alta,
+                ),
+            ],
+            declared_packages: Vec::new(),
+            limitations: Vec::new(),
+        };
+        let observations = vec![relation("frontend/src/app.ts", "backend/src/db.ts", 1)];
+        let (findings, section) =
+            evaluate_project(&root, &inventory, &observations, &coverage(2), &topology);
+
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].rule_id, RULE_CHECKUP_COMPONENT_BOUNDARY);
+        assert_eq!(findings[0].severity, Severity::NeedsReview);
+        assert_eq!(findings[0].path, "frontend/src/app.ts");
+        let evidence = findings[0]
+            .evidence
+            .as_deref()
+            .expect("evidence must exist");
+        assert!(evidence.contains("frontend/src/app.ts:1 -> backend/src/db.ts"));
+        assert!(findings[0].explanation.is_some());
+
+        let boundary = section
+            .checks
+            .iter()
+            .find(|check| check.id == RULE_CHECKUP_COMPONENT_BOUNDARY)
+            .expect("boundary check must exist");
+        assert_eq!(boundary.status, CheckupStatus::NeedsReview);
+        assert_eq!(boundary.finding_count, 1);
+    }
+
+    /// Confiança média não basta para o sinal de fronteira.
+    #[test]
+    fn component_boundary_medium_confidence_is_not_reported() {
+        let root = project_fixture("checkup_cycle");
+        let inventory = inventory(&root, &[]);
+        let topology = ComponentTopology {
+            components: vec![
+                component(
+                    "manifest:frontend/package.json",
+                    "web",
+                    "frontend",
+                    ComponentRole::Frontend,
+                    ComponentConfidence::Media,
+                ),
+                component(
+                    "manifest:backend/package.json",
+                    "api",
+                    "backend",
+                    ComponentRole::Backend,
+                    ComponentConfidence::Media,
+                ),
+            ],
+            declared_packages: Vec::new(),
+            limitations: Vec::new(),
+        };
+        let observations = vec![relation("frontend/src/app.ts", "backend/src/db.ts", 1)];
+        let (findings, section) =
+            evaluate_project(&root, &inventory, &observations, &coverage(2), &topology);
+
+        assert!(
+            findings.is_empty(),
+            "medium confidence must not trigger checkup.component_boundary"
+        );
+        let boundary = section
+            .checks
+            .iter()
+            .find(|check| check.id == RULE_CHECKUP_COMPONENT_BOUNDARY)
+            .expect("boundary check must exist");
+        assert_eq!(boundary.status, CheckupStatus::NoFindings);
+    }
+
+    /// Componente compartilhado não entra no sinal de fronteira.
+    #[test]
+    fn component_boundary_shared_target_is_not_reported() {
+        let root = project_fixture("checkup_cycle");
+        let inventory = inventory(&root, &[]);
+        let topology = ComponentTopology {
+            components: vec![
+                component(
+                    "manifest:frontend/package.json",
+                    "web",
+                    "frontend",
+                    ComponentRole::Frontend,
+                    ComponentConfidence::Alta,
+                ),
+                component(
+                    "manifest:shared/package.json",
+                    "shared",
+                    "shared",
+                    ComponentRole::Shared,
+                    ComponentConfidence::Alta,
+                ),
+            ],
+            declared_packages: Vec::new(),
+            limitations: Vec::new(),
+        };
+        let observations = vec![relation("frontend/src/app.ts", "shared/src/api.ts", 1)];
+        let (findings, _) =
+            evaluate_project(&root, &inventory, &observations, &coverage(2), &topology);
+
+        assert!(
+            findings.is_empty(),
+            "shared component must not trigger checkup.component_boundary"
+        );
+    }
+
+    /// Topologia vazia não afirma ausência de fronteira.
+    #[test]
+    fn component_boundary_without_components_is_not_verified() {
+        let root = project_fixture("checkup_cycle");
+        let inventory = inventory(&root, &[]);
+        let observations = vec![relation("frontend/src/app.ts", "backend/src/db.ts", 1)];
+        let (findings, section) = evaluate_project(
+            &root,
+            &inventory,
+            &observations,
+            &coverage(2),
+            &ComponentTopology::default(),
+        );
+
+        assert!(findings.is_empty());
+        let boundary = section
+            .checks
+            .iter()
+            .find(|check| check.id == RULE_CHECKUP_COMPONENT_BOUNDARY)
+            .expect("boundary check must exist");
+        assert_eq!(boundary.status, CheckupStatus::NotVerified);
+    }
+
     #[test]
     fn maintenance_gaps_are_limitations_and_never_findings() {
         let root = project_fixture("checkup_cycle");
@@ -1219,7 +1702,13 @@ mod tests {
             relation("src/a.ts", "src/b.ts", 1),
             relation("src/b.ts", "src/a.ts", 1),
         ];
-        let (findings, section) = evaluate_project(&root, &inventory, &observations, &coverage(2));
+        let (findings, section) = evaluate_project(
+            &root,
+            &inventory,
+            &observations,
+            &coverage(2),
+            &ComponentTopology::default(),
+        );
 
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].rule_id, RULE_CHECKUP_CYCLE);

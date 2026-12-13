@@ -1337,6 +1337,16 @@ Não foram criados `Cargo.toml`, `auditor.example.toml`, `.gitignore`, diretóri
 - **Verificação:** baseline 10.0/10.1 válida.
 - **Limitação:** boundary componente-componente continua pendente (candidato para 10.3/10.4 se critérios forem atendidos).
 
+### E10.2.1 — `checkup.component_boundary` conservador (13/12/2026)
+
+- **Decisão:** implementar `checkup.component_boundary` (needs_review) com critério estrito: import estático resolvido entre arquivos internos de componentes distintos; cada componente com papel único e `role_confidence = alta`; papéis complementares apresentação (`frontend`/`desktop_app`) ↔ servidor (`backend`/`api`); exclui componentes compartilhados por papel `shared` ou por segmento de caminho (`shared`, `common`, `commons`, `contract`, `contracts`, `types`, `lib`, `libs`, `sdk`). Um achado agregado por par de componentes, com até cinco importações de evidência. Relações HTTP (`integrations`) ficam fora.
+- **Motivo:** a base de topologia de `E10.2` já estava pronta e a confiança alta exige manifesto declarado mais sinal independente convergente, reduzindo o falso positivo que motivou o adiamento. Confiança média/baixa continua apenas observação de fronteira, preservando `E9.5.1` (acoplamento fraco não vira achado).
+- **Alternativas rejeitadas:** emitir por nome de pasta, aceitar confiança média, tratar relação HTTP como import, considerar `shared/common` como violação e atravessar componente compartilhado como salto indireto.
+- **Impacto:** check-up passa a ter 5 verificações. Adição aditiva ao modelo existente (`CheckupCheck`); `report_schema_version` do check-up permanece 3. Desktop recebeu apenas label amigável.
+- **Compatibilidade:** sem quebra de contrato v1/v2/v3 nem das 12 regras de conformidade; sem dependências novas.
+- **Verificação:** fixtures `checkup_component_boundary` (positiva), `checkup_component_boundary_shared` e `checkup_component_boundary_ambiguous` (negativas); `checkup_boundary_cross` permanece em confiança média e sem achado. Suíte completa, clippy, release build, CLI E2E, desktop e VS Code verdes (detalhe em `docs/validation/etapa-10/10.2.1.md`).
+- **Limitação:** não cobre fronteira indireta via componente compartilhado, imports dinâmicos, aliases não resolvidos, resolução por bundler/runtime, chamadas HTTP ou papel ambíguo.
+
 ### E10.3 — Check-up `unresolved_local_import` (12/12/2026)
 
 - **Decisão:** adicionar `checkup.unresolved_local_import` (needs_review) para importações relativas literais (`./`/`../`) não resolvidas no inventário. Usa `ObservedDependency` unresolved + alvo relativo; deduplica por arquivo+linha+alvo. TS/JS/Python passam a registrar observação unresolved (além da limitação) quando o alvo relativo não é encontrado/está fora da raiz, permitindo evidência rastreável. Sem mudança de `report_schema_version` do check-up (v3, array `checks` aditivo).

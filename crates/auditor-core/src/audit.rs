@@ -334,6 +334,7 @@ pub fn checkup_project(root: &Path) -> Result<AuditReport, AuditError> {
         &inventory,
         &candidates.observed_dependencies,
         &analysis.coverage,
+        &candidates.component_topology,
     );
     section.observations = checkup_observations(&candidates);
     explain_findings(&mut findings);
@@ -1954,6 +1955,85 @@ mod tests {
         }));
     }
 
+    /// Fronteira direta com confiança alta vira revisão rastreável, sem violação.
+    #[test]
+    fn checkup_component_boundary_fixture_reports_one_direct_review() {
+        let root = project_fixture("checkup_component_boundary");
+        let report = checkup_project(&root).expect("check-up must succeed");
+
+        assert_eq!(report.mode, ExecutionMode::Checkup);
+        assert_eq!(report.findings.len(), 1);
+        assert_eq!(
+            report.findings[0].rule_id,
+            crate::checkup::RULE_CHECKUP_COMPONENT_BOUNDARY
+        );
+        assert_eq!(report.findings[0].severity, Severity::NeedsReview);
+        assert_eq!(report.findings[0].path, "frontend/src/app.ts");
+        assert_eq!(report.findings[0].line_start, Some(1));
+        assert!(
+            report.findings[0]
+                .evidence
+                .as_deref()
+                .unwrap_or("")
+                .contains("backend/src/db.ts")
+        );
+        let section = report
+            .checkup
+            .as_ref()
+            .expect("check-up section must exist");
+        let boundary = section
+            .checks
+            .iter()
+            .find(|check| check.id == crate::checkup::RULE_CHECKUP_COMPONENT_BOUNDARY)
+            .expect("boundary check must exist");
+        assert_eq!(boundary.status, crate::report::CheckupStatus::NeedsReview);
+        assert_eq!(boundary.finding_count, 1);
+    }
+
+    /// Importação via componente compartilhado não vira fronteira direta.
+    #[test]
+    fn checkup_component_boundary_shared_fixture_is_not_reported() {
+        let root = project_fixture("checkup_component_boundary_shared");
+        let report = checkup_project(&root).expect("check-up must succeed");
+
+        assert!(
+            report.findings.is_empty(),
+            "shared component must not trigger checkup.component_boundary"
+        );
+        let section = report
+            .checkup
+            .as_ref()
+            .expect("check-up section must exist");
+        let boundary = section
+            .checks
+            .iter()
+            .find(|check| check.id == crate::checkup::RULE_CHECKUP_COMPONENT_BOUNDARY)
+            .expect("boundary check must exist");
+        assert_eq!(boundary.status, crate::report::CheckupStatus::NoFindings);
+    }
+
+    /// Papéis apenas inferidos por pasta não bastam para o sinal de fronteira.
+    #[test]
+    fn checkup_component_boundary_ambiguous_fixture_is_not_reported() {
+        let root = project_fixture("checkup_component_boundary_ambiguous");
+        let report = checkup_project(&root).expect("check-up must succeed");
+
+        assert!(
+            report.findings.is_empty(),
+            "ambiguous or unknown roles must not trigger checkup.component_boundary"
+        );
+        let section = report
+            .checkup
+            .as_ref()
+            .expect("check-up section must exist");
+        let boundary = section
+            .checks
+            .iter()
+            .find(|check| check.id == crate::checkup::RULE_CHECKUP_COMPONENT_BOUNDARY)
+            .expect("boundary check must exist");
+        assert_eq!(boundary.status, crate::report::CheckupStatus::NoFindings);
+    }
+
     /// Componentes e tecnologias reconhecidos aparecem como resumo factual.
     #[test]
     fn checkup_reports_identified_components_and_technologies_as_observation() {
@@ -2033,7 +2113,7 @@ mod tests {
             .checkup
             .as_ref()
             .expect("check-up section must exist");
-        assert_eq!(section.checks.len(), 4);
+        assert_eq!(section.checks.len(), 5);
         assert_eq!(section.checks[0].id, crate::checkup::RULE_CHECKUP_CYCLE);
         assert_eq!(
             section.checks[1].id,
@@ -2042,6 +2122,14 @@ mod tests {
         assert_eq!(
             section.checks[2].id,
             crate::checkup::RULE_CHECKUP_CONCENTRATION
+        );
+        assert_eq!(
+            section.checks[3].id,
+            crate::checkup::RULE_CHECKUP_UNRESOLVED_LOCAL_IMPORT
+        );
+        assert_eq!(
+            section.checks[4].id,
+            crate::checkup::RULE_CHECKUP_COMPONENT_BOUNDARY
         );
         assert!(
             section

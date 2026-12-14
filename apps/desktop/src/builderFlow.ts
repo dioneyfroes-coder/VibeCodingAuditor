@@ -911,6 +911,42 @@ export function observedDecisionItems(current: ContractDraft): ObservedDecisionI
 }
 
 /// Registra permitir/rejeitar e, quando necessário, a origem da relação.
+
+export type DependencyDecisionState = 'pending' | 'allowed' | 'rejected';
+
+/// Estado atual da decisão para uma relação observada, calculado a partir do rascunho.
+export function dependencyDecisionState(
+  current: ContractDraft,
+  item: ObservedDecisionItem,
+  moduleName: string,
+): DependencyDecisionState {
+  if (!moduleName) {
+    return 'pending';
+  }
+  const module = current.modules.find((candidate) => candidate.name === moduleName);
+  if (!module) {
+    return 'pending';
+  }
+  if (module.allowed_dependencies.includes(item.target)) {
+    return 'allowed';
+  }
+  if (module.rejected_dependencies.includes(item.target)) {
+    return 'rejected';
+  }
+  return 'pending';
+}
+
+export function dependencyDecisionLabel(state: DependencyDecisionState): string {
+  if (state === 'allowed') {
+    return 'permitida';
+  }
+  if (state === 'rejected') {
+    return 'rejeitada';
+  }
+  return 'pendente';
+}
+
+/// Registra permitir/rejeitar e, quando necessário, a origem da relação.
 export function decideObservedDependency(
   current: ContractDraft,
   item: ObservedDecisionItem,

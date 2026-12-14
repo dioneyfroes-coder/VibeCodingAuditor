@@ -13,6 +13,8 @@ import {
   complianceLines,
   decideDependency,
   decideObservedDependency,
+  dependencyDecisionLabel,
+  dependencyDecisionState,
   detectedStatus,
   discoveryComponentLines,
   discoveryConnectionLines,
@@ -411,6 +413,46 @@ test('decidir relação ambígua registra origem e escolha juntas', () => {
   assert.deepEqual(decided.modules[1].allowed_dependencies, []);
   assert.equal(decided.resolved_ambiguities.length, 1);
   assert.equal(decided.resolved_ambiguities[0].choice, 'application');
+});
+
+
+test('estado da decisão observada reflete permitir/rejeitar no rascunho', () => {
+  const current = draft();
+  current.modules[0].allowed_dependencies = [];
+  current.modules[0].rejected_dependencies = [];
+  current.observed_dependencies = [
+    {
+      source: 'src/domain/mod.rs',
+      target: 'application',
+      resolution: 'resolved',
+      detail: 'import observado',
+      line: 1,
+      evidence: 'use crate::application;',
+    },
+  ];
+  current.pending_decisions = [
+    {
+      kind: {
+        decide_dependency: {
+          source: 'src/domain/mod.rs',
+          target: 'application',
+          module: 'domain',
+        },
+      },
+      detail: 'permitir ou rejeitar',
+    },
+  ];
+  const [item] = observedDecisionItems(current);
+  assert.equal(dependencyDecisionState(current, item, 'domain'), 'pending');
+  assert.equal(dependencyDecisionLabel('pending'), 'pendente');
+
+  const allowed = decideObservedDependency(current, item, 'domain', true);
+  assert.equal(dependencyDecisionState(allowed, item, 'domain'), 'allowed');
+  assert.equal(dependencyDecisionLabel('allowed'), 'permitida');
+
+  const rejected = decideObservedDependency(allowed, item, 'domain', false);
+  assert.equal(dependencyDecisionState(rejected, item, 'domain'), 'rejected');
+  assert.equal(dependencyDecisionLabel('rejected'), 'rejeitada');
 });
 
 test('decidir dependência permite ou rejeita sem manter as duas escolhas', () => {

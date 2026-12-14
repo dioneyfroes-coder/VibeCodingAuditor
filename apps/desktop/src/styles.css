@@ -200,6 +200,13 @@ summary:focus-visible {
   min-height: 40px;
 }
 
+.actions button.ativo,
+.actions button[aria-pressed='true'] {
+  border-color: var(--acento);
+  background: rgba(62, 160, 255, 0.14);
+  box-shadow: 0 0 0 1px rgba(62, 160, 255, 0.35);
+}
+
 button {
   padding: 10px 14px;
   border: 1px solid var(--borda);

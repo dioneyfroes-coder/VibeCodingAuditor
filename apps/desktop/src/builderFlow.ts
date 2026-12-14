@@ -975,6 +975,42 @@ export function detectedStatus(run: ProjectRunStatus): string {
   return `Modo: ${runModeLabel(run)}`;
 }
 
+export interface ValidationIssueLink {
+  step: BuilderStep['id'];
+  label: string;
+  text: string;
+}
+
+/// Localiza a etapa mais provável para um erro de validação do núcleo.
+export function validationIssueLink(message: string): ValidationIssueLink | null {
+  const moduleMatch = message.match(/m[oó]dulo ainda n[ãa]o confirmado:\s*(.+)$/i);
+  if (moduleMatch) {
+    return { step: 'modulos', label: `Abrir módulo ${moduleMatch[1]}`, text: message };
+  }
+  if (/depend[êe]ncia observada sem decis[ãa]o|rela[çc][ãa]o observada sem decis[ãa]o|origem da rela[çc][ãa]o/i.test(message)) {
+    return { step: 'dependencias', label: 'Abrir dependências', text: message };
+  }
+  if (/ambiguidade n[ãa]o resolvida|escolha .* n[ãa]o est[áa] entre as op[çc][õo]es/i.test(message)) {
+    return { step: 'dependencias', label: 'Abrir ambiguidades/dependências', text: message };
+  }
+  if (/camada|perfil .* camada|perfil em camadas/i.test(message)) {
+    return { step: 'camadas', label: 'Abrir camadas', text: message };
+  }
+  if (/dom[íi]nio/i.test(message)) {
+    return { step: 'dominios', label: 'Abrir domínios', text: message };
+  }
+  if (/exce[çc][ãa]o/i.test(message)) {
+    return { step: 'excecoes', label: 'Abrir exceções', text: message };
+  }
+  if (/regra/i.test(message)) {
+    return { step: 'regras', label: 'Abrir regras', text: message };
+  }
+  if (/m[oó]dulo|path|nome do projeto|raiz do projeto|include|exclude/i.test(message)) {
+    return { step: 'modulos', label: 'Abrir módulos/escopo', text: message };
+  }
+  return { step: 'revisao', label: 'Ver detalhes', text: message };
+}
+
 /// Resultado da validação feita pelo núcleo, sem interpretá-lo.
 export function validationMessage(result: ValidationResult): string {
   return result.valid

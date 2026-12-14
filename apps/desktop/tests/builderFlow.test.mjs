@@ -49,6 +49,7 @@ import {
   updateDraftLayer,
   updateDraftModule,
   updateDraftRule,
+  validationIssueLink,
   validationMessage,
   warningText,
 } from '../out/builderFlow.js';
@@ -471,6 +472,15 @@ test('resolver ambiguidade substitui escolha anterior com o mesmo par', () => {
 
   assert.equal(second.resolved_ambiguities.length, 1);
   assert.equal(second.resolved_ambiguities[0].choice, 'shared_b');
+});
+
+
+test('link de validação aponta para a etapa provável', () => {
+  assert.equal(validationIssueLink('módulo ainda não confirmado: domain').step, 'modulos');
+  assert.equal(validationIssueLink('dependência observada sem decisão: src/a -> b').step, 'dependencias');
+  assert.equal(validationIssueLink('ambiguidade não resolvida: origem da relação: x -> y').step, 'dependencias');
+  assert.equal(validationIssueLink('perfil em camadas exige ao menos uma camada').step, 'camadas');
+  assert.equal(validationIssueLink('nome do projeto não pode ser vazio').step, 'modulos');
 });
 
 test('estados de detecção e validação são explícitos', () => {

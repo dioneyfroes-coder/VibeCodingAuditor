@@ -82,6 +82,7 @@ import {
 
   updateDraftRule,
 
+  validationIssueLink,
   validationMessage,
 
   warningText,
@@ -1865,18 +1866,28 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
           </p>
 
-          {!validation.valid && (
-
-            <ul className="detail">
-
-              {validation.errors.map((message) => (
-
-                <li key={message}>{message}</li>
-
-              ))}
-
-            </ul>
-
+                    {!validation.valid && (
+            <>
+              <p className="detail">
+                O núcleo apontou o que falta. Use o botão ao lado para abrir a etapa provável.
+              </p>
+              <ul className="detail">
+                {validation.errors.map((message) => {
+                  const link = validationIssueLink(message);
+                  const stepIndexForLink = link ? steps.findIndex((item) => item.id === link.step) : -1;
+                  return (
+                    <li key={message}>
+                      <div>{message}</div>
+                      {link && stepIndexForLink >= 0 && stepIndexForLink !== stepIndex && (
+                        <button type="button" onClick={() => setStep(stepIndexForLink)}>
+                          {link.label}
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
 
         </>

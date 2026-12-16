@@ -380,6 +380,52 @@ struct VisitContext<'a> {
     seen_edges: &'a mut HashSet<String>,
 }
 
+/// Entrada imutável de um arquivo, compartilhada pelos analisadores de cada linguagem.
+pub(crate) struct FileAnalysisInput<'a> {
+    /// Contrato aprovado, quando a auditoria é de conformidade.
+    pub(crate) contract: Option<&'a Contract>,
+    /// Nomes dos módulos declarados no contrato.
+    pub(crate) contract_names: &'a HashSet<String>,
+    /// Inventário somente leitura do projeto analisado.
+    pub(crate) inventory: &'a Inventory,
+    /// Contexto determinístico de resolução de aliases e pacotes.
+    pub(crate) resolution: &'a ResolutionContext,
+    /// Caminho do arquivo relativo à raiz.
+    pub(crate) path: &'a str,
+    /// Conteúdo do arquivo já lido.
+    pub(crate) text: &'a str,
+    /// Módulo do contrato associado ao arquivo, quando houver.
+    pub(crate) module: Option<&'a Module>,
+}
+
+/// Estado de gravação das relações encontradas, com deduplicação por aresta.
+pub(crate) struct AnalysisRecorder<'a> {
+    /// Resultado da análise, acrescentado pelos analisadores.
+    pub(crate) analysis: &'a mut Analysis,
+    seen_edges: &'a mut HashSet<String>,
+}
+
+/// Evidência de origem de uma aresta, usada em revisões e classificações.
+#[derive(Clone, Copy)]
+pub(crate) struct EdgeLocation<'a> {
+    /// Arquivo de origem, relativo à raiz.
+    pub(crate) path: &'a str,
+    /// Linha da declaração, quando localizada.
+    pub(crate) line: Option<usize>,
+    /// Texto da declaração usado como evidência.
+    pub(crate) evidence: Option<&'a str>,
+}
+
+impl VisitContext<'_> {
+    /// Expõe o estado de gravação sem transferir a propriedade dos analisadores.
+    fn recorder(&mut self) -> AnalysisRecorder<'_> {
+        AnalysisRecorder {
+            analysis: &mut *self.analysis,
+            seen_edges: &mut *self.seen_edges,
+        }
+    }
+}
+
 /// Analisa os arquivos do inventário com as regras do contrato aprovado.
 pub fn analyze(
     root: &Path,
@@ -550,17 +596,20 @@ fn analyze_inner(
                 &text,
                 &BTreeSet::new(),
             );
-            typescript::analyze_text(
+            let input = FileAnalysisInput {
                 contract,
-                &contract_names,
+                contract_names: &contract_names,
                 inventory,
-                &resolution,
-                &file.path,
-                &text,
+                resolution: &resolution,
+                path: &file.path,
+                text: &text,
                 module,
-                &mut analysis,
-                &mut seen_edges,
-            );
+            };
+            let mut recorder = AnalysisRecorder {
+                analysis: &mut analysis,
+                seen_edges: &mut seen_edges,
+            };
+            typescript::analyze_text(input, &mut recorder);
         } else {
             collect_duplicate_lines(
                 &mut duplicate_candidates,
@@ -568,17 +617,20 @@ fn analyze_inner(
                 &text,
                 &BTreeSet::new(),
             );
-            python::analyze_text(
+            let input = FileAnalysisInput {
                 contract,
-                &contract_names,
+                contract_names: &contract_names,
                 inventory,
-                &resolution,
-                &file.path,
-                &text,
+                resolution: &resolution,
+                path: &file.path,
+                text: &text,
                 module,
-                &mut analysis,
-                &mut seen_edges,
-            );
+            };
+            let mut recorder = AnalysisRecorder {
+                analysis: &mut analysis,
+                seen_edges: &mut seen_edges,
+            };
+            python::analyze_text(input, &mut recorder);
         }
         coverage.code_files_analyzed += 1;
     }
@@ -807,70 +859,74 @@ pub(crate) fn module_for_file<'a>(
     }
 }
 
-/// Registra uma aresta já classificada, sem duplicatas nem revisões repetidas.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn record_dependency(
-    module: &Module,
-    target: &str,
-    kind: DependencyKind,
-    detail: String,
-    line: Option<usize>,
-    evidence: Option<&str>,
-    path: &str,
-    analysis: &mut Analysis,
-    seen_edges: &mut HashSet<String>,
-) {
-    if kind == DependencyKind::Unresolved {
-        analysis.reviews.push(ReviewItem {
+impl AnalysisRecorder<'_> {
+    /// Registra uma aresta já classificada, sem duplicatas nem revisões repetidas.
+    pub(crate) fn record_dependency(
+        &mut self,
+        module: &Module,
+        target: &str,
+        kind: DependencyKind,
+        detail: String,
+        location: EdgeLocation<'_>,
+    ) {
+        let EdgeLocation {
+            path,
+            line,
+            evidence,
+        } = location;
+        if kind == DependencyKind::Unresolved {
+            self.analysis.reviews.push(ReviewItem {
+                path: path.to_owned(),
+                line,
+                reason: ReviewReason::UnresolvedDependency,
+                detail: format!("{target}: {detail}"),
+            });
+        }
+
+        let edge_key = format!("{}\0{target}\0{kind:?}\0{path}\0{line:?}", module.name);
+        if !self.seen_edges.insert(edge_key) {
+            return;
+        }
+
+        self.analysis.edges.push(DependencyEdge {
+            from: module.name.clone(),
+            to: target.to_owned(),
+            kind,
             path: path.to_owned(),
             line,
-            reason: ReviewReason::UnresolvedDependency,
-            detail: format!("{target}: {detail}"),
+            evidence: evidence.map(str::to_owned),
+            detail,
         });
     }
 
-    let edge_key = format!("{}\0{target}\0{kind:?}\0{path}\0{line:?}", module.name);
-    if !seen_edges.insert(edge_key) {
-        return;
+    /// Registra uma relação vista no código sem julgá-la pelo contrato.
+    pub(crate) fn record_observed_dependency(
+        &mut self,
+        from: &str,
+        target: &str,
+        detail: String,
+        location: EdgeLocation<'_>,
+    ) {
+        let EdgeLocation {
+            path,
+            line,
+            evidence,
+        } = location;
+        let edge_key = format!("observed\0{from}\0{target}\0{path}\0{line:?}");
+        if !self.seen_edges.insert(edge_key) {
+            return;
+        }
+
+        self.analysis.edges.push(DependencyEdge {
+            from: from.to_owned(),
+            to: target.to_owned(),
+            kind: DependencyKind::Observed,
+            path: path.to_owned(),
+            line,
+            evidence: evidence.map(str::to_owned),
+            detail,
+        });
     }
-
-    analysis.edges.push(DependencyEdge {
-        from: module.name.clone(),
-        to: target.to_owned(),
-        kind,
-        path: path.to_owned(),
-        line,
-        evidence: evidence.map(str::to_owned),
-        detail,
-    });
-}
-
-/// Registra uma relação vista no código sem julgá-la pelo contrato.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn record_observed_dependency(
-    from: &str,
-    target: &str,
-    detail: String,
-    line: Option<usize>,
-    evidence: Option<&str>,
-    path: &str,
-    analysis: &mut Analysis,
-    seen_edges: &mut HashSet<String>,
-) {
-    let edge_key = format!("observed\0{from}\0{target}\0{path}\0{line:?}");
-    if !seen_edges.insert(edge_key) {
-        return;
-    }
-
-    analysis.edges.push(DependencyEdge {
-        from: from.to_owned(),
-        to: target.to_owned(),
-        kind: DependencyKind::Observed,
-        path: path.to_owned(),
-        line,
-        evidence: evidence.map(str::to_owned),
-        detail,
-    });
 }
 
 /// Registra uma relação com pacote externo, com origem e evidência, sem virar achado.
@@ -925,16 +981,15 @@ fn observe_use_path(
     } else {
         "destino observado no código; sem contrato para classificação"
     };
-    record_observed_dependency(
-        context.path,
-        &target,
-        detail.to_owned(),
+    let path = context.path;
+    let location = EdgeLocation {
+        path,
         line,
         evidence,
-        context.path,
-        &mut *context.analysis,
-        &mut *context.seen_edges,
-    );
+    };
+    context
+        .recorder()
+        .record_observed_dependency(path, &target, detail.to_owned(), location);
 }
 
 /// Registra um caminho qualificado como relação observada.
@@ -947,15 +1002,17 @@ fn observe_qualified_path(
     let Some(target) = observed_target_from_leaf(leaf) else {
         return;
     };
-    record_observed_dependency(
-        context.path,
-        &target,
-        "destino qualificado observado; sem contrato para classificação".to_owned(),
+    let path = context.path;
+    let location = EdgeLocation {
+        path,
         line,
         evidence,
-        context.path,
-        &mut *context.analysis,
-        &mut *context.seen_edges,
+    };
+    context.recorder().record_observed_dependency(
+        path,
+        &target,
+        "destino qualificado observado; sem contrato para classificação".to_owned(),
+        location,
     );
 }
 
@@ -1014,27 +1071,35 @@ fn classify_local_dependency(
             evidence,
             "dependência local do workspace associada ao módulo do contrato".to_owned(),
         ),
-        LocalDependencyTarget::Package(name) => record_observed_dependency(
-            context.path,
-            &name,
-            "pacote local observado; sem contrato para classificação".to_owned(),
-            line,
-            evidence,
-            context.path,
-            &mut *context.analysis,
-            &mut *context.seen_edges,
-        ),
-        LocalDependencyTarget::NeedsReview(detail) => record_dependency(
-            module,
-            target,
-            DependencyKind::Unresolved,
-            detail,
-            line,
-            evidence,
-            context.path,
-            &mut *context.analysis,
-            &mut *context.seen_edges,
-        ),
+        LocalDependencyTarget::Package(name) => {
+            let path = context.path;
+            let location = EdgeLocation {
+                path,
+                line,
+                evidence,
+            };
+            context.recorder().record_observed_dependency(
+                path,
+                &name,
+                "pacote local observado; sem contrato para classificação".to_owned(),
+                location,
+            );
+        }
+        LocalDependencyTarget::NeedsReview(detail) => {
+            let path = context.path;
+            let location = EdgeLocation {
+                path,
+                line,
+                evidence,
+            };
+            context.recorder().record_dependency(
+                module,
+                target,
+                DependencyKind::Unresolved,
+                detail,
+                location,
+            );
+        }
     }
     true
 }
@@ -1132,17 +1197,15 @@ fn record_classified_target(
         (DependencyKind::Unresolved, unresolved_detail)
     };
 
-    record_dependency(
-        module,
-        target,
-        kind,
-        detail,
+    let path = context.path;
+    let location = EdgeLocation {
+        path,
         line,
         evidence,
-        context.path,
-        &mut *context.analysis,
-        &mut *context.seen_edges,
-    );
+    };
+    context
+        .recorder()
+        .record_dependency(module, target, kind, detail, location);
 }
 
 /// Classifica `self::`/`super::` a partir do arquivo de origem e do contrato.

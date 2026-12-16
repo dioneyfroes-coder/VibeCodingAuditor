@@ -12,11 +12,11 @@ use std::collections::{BTreeSet, HashSet};
 use std::path::{Component, Path};
 
 use super::{
-    Analysis, DependencyKind, Module, ReviewItem, ReviewReason, find_word, record_dependency,
-    record_external_package, record_observed_dependency,
+    AnalysisRecorder, DependencyKind, EdgeLocation, FileAnalysisInput, Module, ReviewItem,
+    ReviewReason, find_word, record_external_package,
 };
 use crate::contract::Contract;
-use crate::discovery::{Inventory, matches_pattern};
+use crate::discovery::matches_pattern;
 use crate::resolution::ResolutionContext;
 
 /// Extensões com analisador disponível.
@@ -271,26 +271,44 @@ fn absolute_files(files: &HashSet<&str>, dotted: &str) -> Vec<String> {
     crate::resolution::resolve_python_module(dotted, &shared)
 }
 
-/// Classifica um especificador e registra arestas, revisões ou limitações.
-#[allow(clippy::too_many_arguments)]
-fn classify_specifier(
-    contract: &Contract,
-    contract_names: &HashSet<String>,
-    files: &HashSet<&str>,
-    context: &ResolutionContext,
-    module: &Module,
-    path: &str,
+/// Dados imutáveis usados ao classificar cada especificador Python.
+struct SpecifierContext<'a> {
+    contract: &'a Contract,
+    contract_names: &'a HashSet<String>,
+    files: &'a HashSet<&'a str>,
+    resolution: &'a ResolutionContext,
+    module: &'a Module,
+    path: &'a str,
+}
+
+/// Especificador encontrado em uma posição do arquivo.
+#[derive(Clone, Copy)]
+struct SpecifierSite<'a> {
     line: usize,
-    evidence: &str,
-    specifier: &str,
-    analysis: &mut Analysis,
-    seen_edges: &mut HashSet<String>,
+    evidence: &'a str,
+    specifier: &'a str,
+}
+
+/// Classifica um especificador e registra arestas, revisões ou limitações.
+fn classify_specifier(
+    inputs: &SpecifierContext<'_>,
+    site: SpecifierSite<'_>,
+    recorder: &mut AnalysisRecorder<'_>,
 ) {
+    let line = site.line;
+    let evidence = site.evidence;
+    let specifier = site.specifier;
+    let path = inputs.path;
+    let location = EdgeLocation {
+        path,
+        line: Some(line),
+        evidence: Some(evidence),
+    };
     let relative = specifier.starts_with('.');
     let dots = specifier.chars().take_while(|ch| *ch == '.').count();
 
     if relative && dots == specifier.len() {
-        analysis.limitations.push(format!(
+        recorder.analysis.limitations.push(format!(
             "{path}:{line} import relativo sem módulo nomeado não gera aresta"
         ));
         return;
@@ -298,51 +316,43 @@ fn classify_specifier(
 
     let found: Vec<String> = if relative {
         let Some(base) = resolve_relative(path, specifier) else {
-            analysis.limitations.push(format!(
+            recorder.analysis.limitations.push(format!(
                 "{path}:{line} import relativo fora da raiz: {specifier}"
             ));
             return;
         };
         candidate_files(&base)
             .into_iter()
-            .filter(|candidate| files.contains(candidate.as_str()))
+            .filter(|candidate| inputs.files.contains(candidate.as_str()))
             .collect()
     } else {
         let Some(first) = specifier.split('.').next() else {
             return;
         };
-        if !contract_names.contains(first) {
+        if !inputs.contract_names.contains(first) {
             record_external_package(
                 specifier,
-                context.classify_python(first),
+                inputs.resolution.classify_python(first),
                 evidence,
                 path,
                 line,
-                analysis,
+                &mut *recorder.analysis,
             );
             return;
         }
-        absolute_files(files, specifier)
+        absolute_files(inputs.files, specifier)
     };
 
     if found.is_empty() {
         if relative {
             let detail = "import relativo não resolvido no inventário".to_owned();
-            analysis
+            recorder
+                .analysis
                 .limitations
                 .push(format!("{path}:{line} {detail}: {specifier}"));
-            record_observed_dependency(
-                path,
-                specifier,
-                detail,
-                Some(line),
-                Some(evidence),
-                path,
-                analysis,
-                seen_edges,
-            );
+            recorder.record_observed_dependency(path, specifier, detail, location);
         } else {
-            analysis.reviews.push(ReviewItem {
+            recorder.analysis.reviews.push(ReviewItem {
                 path: path.to_owned(),
                 line: Some(line),
                 reason: ReviewReason::UnresolvedDependency,
@@ -355,7 +365,7 @@ fn classify_specifier(
     }
 
     if found.len() > 1 {
-        analysis.reviews.push(ReviewItem {
+        recorder.analysis.reviews.push(ReviewItem {
             path: path.to_owned(),
             line: Some(line),
             reason: ReviewReason::UnresolvedDependency,
@@ -365,7 +375,8 @@ fn classify_specifier(
     }
 
     let resolved_path = &found[0];
-    let targets: Vec<&Module> = contract
+    let targets: Vec<&Module> = inputs
+        .contract
         .architecture
         .modules
         .iter()
@@ -375,25 +386,21 @@ fn classify_specifier(
     if targets.len() > 1 {
         let mut candidates: Vec<&str> = targets.iter().map(|module| module.name.as_str()).collect();
         candidates.sort_unstable();
-        record_dependency(
-            module,
+        recorder.record_dependency(
+            inputs.module,
             specifier,
             DependencyKind::Unresolved,
             format!(
                 "destino Python ambíguo entre módulos do contrato (candidatos: {})",
                 candidates.join(", ")
             ),
-            Some(line),
-            Some(evidence),
-            path,
-            analysis,
-            seen_edges,
+            location,
         );
         return;
     }
 
     let Some(target_module) = targets.first().copied() else {
-        analysis.reviews.push(ReviewItem {
+        recorder.analysis.reviews.push(ReviewItem {
             path: path.to_owned(),
             line: Some(line),
             reason: ReviewReason::UnresolvedDependency,
@@ -405,11 +412,12 @@ fn classify_specifier(
     };
 
     let target = target_module.name.as_str();
-    if target == module.name {
+    if target == inputs.module.name {
         return;
     }
 
-    let (kind, detail) = if module
+    let (kind, detail) = if inputs
+        .module
         .allowed_dependencies
         .iter()
         .any(|allowed| allowed == target)
@@ -425,17 +433,7 @@ fn classify_specifier(
         )
     };
 
-    record_dependency(
-        module,
-        target,
-        kind,
-        detail,
-        Some(line),
-        Some(evidence),
-        path,
-        analysis,
-        seen_edges,
-    );
+    recorder.record_dependency(inputs.module, target, kind, detail, location);
 }
 
 /// Registra especificadores Python como relações observadas, com estado de pacote.
@@ -443,22 +441,21 @@ pub(super) fn observe_text(
     path: &str,
     text: &str,
     context: &ResolutionContext,
-    analysis: &mut Analysis,
-    seen_edges: &mut HashSet<String>,
+    recorder: &mut AnalysisRecorder<'_>,
 ) {
     let mut state = ScanState::default();
     for (index, raw_line) in text.lines().enumerate() {
         let masked = mask_line(raw_line, &mut state);
         for specifier in parse_specifiers(&masked) {
-            record_observed_dependency(
+            recorder.record_observed_dependency(
                 path,
                 &specifier,
                 "especificador Python observado; sem contrato para classificação".to_owned(),
-                Some(index + 1),
-                Some(raw_line.trim()),
-                path,
-                analysis,
-                seen_edges,
+                EdgeLocation {
+                    path,
+                    line: Some(index + 1),
+                    evidence: Some(raw_line.trim()),
+                },
             );
             if !specifier.starts_with('.') {
                 let first = specifier.split('.').next().unwrap_or(&specifier);
@@ -468,7 +465,7 @@ pub(super) fn observe_text(
                     raw_line.trim(),
                     path,
                     index + 1,
-                    analysis,
+                    &mut *recorder.analysis,
                 );
             }
         }
@@ -476,48 +473,42 @@ pub(super) fn observe_text(
 }
 
 /// Analisa um arquivo Python e acrescenta arestas, revisões e limitações.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn analyze_text(
-    contract: Option<&Contract>,
-    contract_names: &HashSet<String>,
-    inventory: &Inventory,
-    context: &ResolutionContext,
-    path: &str,
-    text: &str,
-    module: Option<&Module>,
-    analysis: &mut Analysis,
-    seen_edges: &mut HashSet<String>,
-) {
-    let Some(module) = module else {
-        if contract.is_none() {
-            observe_text(path, text, context, analysis, seen_edges);
+pub(super) fn analyze_text(input: FileAnalysisInput<'_>, recorder: &mut AnalysisRecorder<'_>) {
+    let Some(module) = input.module else {
+        if input.contract.is_none() {
+            observe_text(input.path, input.text, input.resolution, recorder);
         }
         return;
     };
-    let contract = contract.expect("mapped module requires a contract");
+    let contract = input.contract.expect("mapped module requires a contract");
 
-    let files: HashSet<&str> = inventory
+    let files: HashSet<&str> = input
+        .inventory
         .files
         .iter()
         .map(|file| file.path.as_str())
         .collect();
+    let specifiers = SpecifierContext {
+        contract,
+        contract_names: input.contract_names,
+        files: &files,
+        resolution: input.resolution,
+        module,
+        path: input.path,
+    };
     let mut state = ScanState::default();
 
-    for (index, raw_line) in text.lines().enumerate() {
+    for (index, raw_line) in input.text.lines().enumerate() {
         let masked = mask_line(raw_line, &mut state);
         for specifier in parse_specifiers(&masked) {
             classify_specifier(
-                contract,
-                contract_names,
-                &files,
-                context,
-                module,
-                path,
-                index + 1,
-                raw_line.trim(),
-                &specifier,
-                analysis,
-                seen_edges,
+                &specifiers,
+                SpecifierSite {
+                    line: index + 1,
+                    evidence: raw_line.trim(),
+                    specifier: &specifier,
+                },
+                recorder,
             );
         }
     }
@@ -526,7 +517,7 @@ pub(super) fn analyze_text(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::analysis::AnalysisCoverage;
+    use crate::analysis::{Analysis, AnalysisCoverage};
     use crate::contract::{Architecture, ArchitectureStyle, Project, Scan};
 
     #[test]
@@ -671,19 +662,26 @@ mod tests {
                 coverage: AnalysisCoverage::default(),
             };
             let mut seen_edges = HashSet::new();
+            let mut recorder = AnalysisRecorder {
+                analysis: &mut analysis,
+                seen_edges: &mut seen_edges,
+            };
 
             classify_specifier(
-                &contract,
-                &contract_names,
-                &files,
-                &ResolutionContext::default(),
-                &application,
-                "src/application/use_case.py",
-                1,
-                "from domain.entity import Entity",
-                "domain.entity",
-                &mut analysis,
-                &mut seen_edges,
+                &SpecifierContext {
+                    contract: &contract,
+                    contract_names: &contract_names,
+                    files: &files,
+                    resolution: &ResolutionContext::default(),
+                    module: &application,
+                    path: "src/application/use_case.py",
+                },
+                SpecifierSite {
+                    line: 1,
+                    evidence: "from domain.entity import Entity",
+                    specifier: "domain.entity",
+                },
+                &mut recorder,
             );
 
             assert_eq!(analysis.edges.len(), 1);

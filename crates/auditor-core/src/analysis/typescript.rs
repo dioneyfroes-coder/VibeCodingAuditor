@@ -13,11 +13,11 @@ use std::collections::{BTreeSet, HashSet};
 use std::path::{Component, Path};
 
 use super::{
-    Analysis, DependencyKind, Module, ReviewItem, ReviewReason, find_word, is_word_char,
-    record_dependency, record_external_package, record_observed_dependency,
+    AnalysisRecorder, DependencyKind, EdgeLocation, FileAnalysisInput, Module, ReviewItem,
+    ReviewReason, find_word, is_word_char, record_external_package,
 };
 use crate::contract::Contract;
-use crate::discovery::{Inventory, matches_pattern};
+use crate::discovery::matches_pattern;
 use crate::resolution::{AliasResolution, ResolutionContext};
 
 /// Extensões com analisador disponível.
@@ -461,225 +461,205 @@ fn normalize_relative(path: &str, specifier: &str) -> Option<String> {
     }
 }
 
-/// Classifica um especificador e registra a aresta, a revisão ou o pacote externo.
-#[allow(clippy::too_many_arguments)]
-fn classify_specifier(
-    contract: &Contract,
-    contract_names: &HashSet<String>,
-    files: &HashSet<&str>,
-    alias_files: &BTreeSet<&str>,
-    context: &ResolutionContext,
-    module: &Module,
-    path: &str,
+/// Dados imutáveis usados ao classificar cada especificador TypeScript.
+struct SpecifierContext<'a> {
+    contract: &'a Contract,
+    contract_names: &'a HashSet<String>,
+    files: &'a HashSet<&'a str>,
+    alias_files: &'a BTreeSet<&'a str>,
+    resolution: &'a ResolutionContext,
+    module: &'a Module,
+    path: &'a str,
+}
+
+/// Especificador encontrado em uma posição do arquivo.
+#[derive(Clone, Copy)]
+struct SpecifierSite<'a> {
     line: usize,
-    evidence: &str,
-    specifier: &str,
-    analysis: &mut Analysis,
-    seen_edges: &mut HashSet<String>,
+    evidence: &'a str,
+    specifier: &'a str,
+}
+
+impl SpecifierContext<'_> {
+    /// Associa um arquivo já resolvido a um módulo do contrato, sem escolher ambiguidades.
+    fn record_resolved_target(
+        &self,
+        site: SpecifierSite<'_>,
+        resolved_path: &str,
+        origin: &str,
+        recorder: &mut AnalysisRecorder<'_>,
+    ) {
+        let SpecifierSite {
+            line,
+            evidence,
+            specifier,
+        } = site;
+        let location = EdgeLocation {
+            path: self.path,
+            line: Some(line),
+            evidence: Some(evidence),
+        };
+
+        let targets: Vec<&Module> = self
+            .contract
+            .architecture
+            .modules
+            .iter()
+            .filter(|candidate| matches_pattern(&candidate.path, resolved_path))
+            .collect();
+
+        if targets.len() > 1 {
+            recorder.analysis.reviews.push(ReviewItem {
+                path: self.path.to_owned(),
+                line: Some(line),
+                reason: ReviewReason::UnresolvedDependency,
+                detail: format!("{specifier}: destino ambíguo ({resolved_path})"),
+            });
+            return;
+        }
+
+        let Some(target_module) = targets.first().copied() else {
+            recorder.analysis.reviews.push(ReviewItem {
+                path: self.path.to_owned(),
+                line: Some(line),
+                reason: ReviewReason::UnresolvedDependency,
+                detail: format!(
+                    "{specifier}: arquivo resolvido {resolved_path} não pertence a nenhum módulo do contrato"
+                ),
+            });
+            return;
+        };
+
+        let target = target_module.name.as_str();
+        if target == self.module.name {
+            return;
+        }
+
+        let (kind, detail) = if self
+            .module
+            .allowed_dependencies
+            .iter()
+            .any(|allowed| allowed == target)
+        {
+            (
+                DependencyKind::Allowed,
+                format!("{origin} resolvido e presente em allowed_dependencies"),
+            )
+        } else {
+            (
+                DependencyKind::Forbidden,
+                format!("{origin} resolvido no contrato, mas ausente de allowed_dependencies"),
+            )
+        };
+
+        recorder.record_dependency(self.module, target, kind, detail, location);
+    }
+}
+
+/// Classifica um especificador e registra a aresta, a revisão ou o pacote externo.
+fn classify_specifier(
+    inputs: &SpecifierContext<'_>,
+    site: SpecifierSite<'_>,
+    recorder: &mut AnalysisRecorder<'_>,
 ) {
+    let line = site.line;
+    let evidence = site.evidence;
+    let specifier = site.specifier;
+    let path = inputs.path;
+    let location = EdgeLocation {
+        path,
+        line: Some(line),
+        evidence: Some(evidence),
+    };
+
     if specifier.starts_with('.') {
         let Some(base) = normalize_relative(path, specifier) else {
             let detail = "especificador relativo fora da raiz".to_owned();
-            analysis
+            recorder
+                .analysis
                 .limitations
                 .push(format!("{path}:{line} {detail}: {specifier}"));
-            record_observed_dependency(
-                path,
-                specifier,
-                detail,
-                Some(line),
-                Some(evidence),
-                path,
-                analysis,
-                seen_edges,
-            );
+            recorder.record_observed_dependency(path, specifier, detail, location);
             return;
         };
 
-        let resolved = resolve_relative_specifier(&base, specifier, files);
+        let resolved = resolve_relative_specifier(&base, specifier, inputs.files);
 
         let Some(resolved_path) = resolved else {
-            analysis.limitations.push(format!(
+            recorder.analysis.limitations.push(format!(
                 "{path}:{line} import relativo não resolvido no inventário: {specifier}"
             ));
-            record_observed_dependency(
+            recorder.record_observed_dependency(
                 path,
                 specifier,
                 "caminho relativo não resolvido no inventário".to_owned(),
-                Some(line),
-                Some(evidence),
-                path,
-                analysis,
-                seen_edges,
+                location,
             );
             return;
         };
 
-        record_resolved_target(
-            contract,
-            module,
-            specifier,
-            &resolved_path,
-            path,
-            line,
-            evidence,
-            "destino relativo",
-            analysis,
-            seen_edges,
-        );
+        inputs.record_resolved_target(site, &resolved_path, "destino relativo", recorder);
         return;
     }
 
-    match context.resolve_alias(specifier, alias_files) {
+    match inputs
+        .resolution
+        .resolve_alias(specifier, inputs.alias_files)
+    {
         AliasResolution::Resolved(resolved_path) => {
-            record_resolved_target(
-                contract,
-                module,
-                specifier,
+            inputs.record_resolved_target(
+                site,
                 &resolved_path,
-                path,
-                line,
-                evidence,
                 &format!("alias tsconfig `{specifier}`"),
-                analysis,
-                seen_edges,
+                recorder,
             );
             return;
         }
         AliasResolution::Ambiguous(options) => {
-            record_dependency(
-                module,
+            recorder.record_dependency(
+                inputs.module,
                 specifier,
                 DependencyKind::Unresolved,
                 format!(
                     "alias `{specifier}` com destinos ambíguos ({})",
                     options.join(", ")
                 ),
-                Some(line),
-                Some(evidence),
-                path,
-                analysis,
-                seen_edges,
+                location,
             );
             return;
         }
         AliasResolution::Unresolved(detail) => {
-            record_dependency(
-                module,
+            recorder.record_dependency(
+                inputs.module,
                 specifier,
                 DependencyKind::Unresolved,
                 detail,
-                Some(line),
-                Some(evidence),
-                path,
-                analysis,
-                seen_edges,
+                location,
             );
             return;
         }
         AliasResolution::NoMatch => {}
     }
 
-    if contract_names.contains(specifier) {
-        record_dependency(
-            module,
+    if inputs.contract_names.contains(specifier) {
+        recorder.record_dependency(
+            inputs.module,
             specifier,
             DependencyKind::Unresolved,
             "especificador sem caminho relativo pode ser pacote externo ou alias; exige decisão humana"
                 .to_owned(),
-            Some(line),
-            Some(evidence),
-            path,
-            analysis,
-            seen_edges,
+            location,
         );
         return;
     }
 
     record_external_package(
         specifier,
-        context.classify_external(specifier),
+        inputs.resolution.classify_external(specifier),
         evidence,
         path,
         line,
-        analysis,
-    );
-}
-
-/// Associa um arquivo já resolvido a um módulo do contrato, sem escolher ambiguidades.
-#[allow(clippy::too_many_arguments)]
-fn record_resolved_target(
-    contract: &Contract,
-    module: &Module,
-    specifier: &str,
-    resolved_path: &str,
-    path: &str,
-    line: usize,
-    evidence: &str,
-    origin: &str,
-    analysis: &mut Analysis,
-    seen_edges: &mut HashSet<String>,
-) {
-    let targets: Vec<&Module> = contract
-        .architecture
-        .modules
-        .iter()
-        .filter(|candidate| matches_pattern(&candidate.path, resolved_path))
-        .collect();
-
-    if targets.len() > 1 {
-        analysis.reviews.push(ReviewItem {
-            path: path.to_owned(),
-            line: Some(line),
-            reason: ReviewReason::UnresolvedDependency,
-            detail: format!("{specifier}: destino ambíguo ({resolved_path})"),
-        });
-        return;
-    }
-
-    let Some(target_module) = targets.first().copied() else {
-        analysis.reviews.push(ReviewItem {
-            path: path.to_owned(),
-            line: Some(line),
-            reason: ReviewReason::UnresolvedDependency,
-            detail: format!(
-                "{specifier}: arquivo resolvido {resolved_path} não pertence a nenhum módulo do contrato"
-            ),
-        });
-        return;
-    };
-
-    let target = target_module.name.as_str();
-    if target == module.name {
-        return;
-    }
-
-    let (kind, detail) = if module
-        .allowed_dependencies
-        .iter()
-        .any(|allowed| allowed == target)
-    {
-        (
-            DependencyKind::Allowed,
-            format!("{origin} resolvido e presente em allowed_dependencies"),
-        )
-    } else {
-        (
-            DependencyKind::Forbidden,
-            format!("{origin} resolvido no contrato, mas ausente de allowed_dependencies"),
-        )
-    };
-
-    record_dependency(
-        module,
-        target,
-        kind,
-        detail,
-        Some(line),
-        Some(evidence),
-        path,
-        analysis,
-        seen_edges,
+        &mut *recorder.analysis,
     );
 }
 
@@ -701,8 +681,7 @@ pub(super) fn observe_text(
     text: &str,
     files: &BTreeSet<&str>,
     context: &ResolutionContext,
-    analysis: &mut Analysis,
-    seen_edges: &mut HashSet<String>,
+    recorder: &mut AnalysisRecorder<'_>,
 ) {
     let mut state = ScanState::default();
     let mut masked_document = String::new();
@@ -729,15 +708,15 @@ pub(super) fn observe_text(
 
         match statement.specifier {
             ParsedSpecifier::Static(specifier) => {
-                record_observed_dependency(
+                recorder.record_observed_dependency(
                     path,
                     &specifier,
                     "especificador observado; sem contrato para classificação".to_owned(),
-                    Some(line),
-                    Some(&evidence),
-                    path,
-                    analysis,
-                    seen_edges,
+                    EdgeLocation {
+                        path,
+                        line: Some(line),
+                        evidence: Some(&evidence),
+                    },
                 );
                 let is_alias = !specifier.starts_with('.')
                     && !matches!(
@@ -751,17 +730,17 @@ pub(super) fn observe_text(
                         &evidence,
                         path,
                         line,
-                        analysis,
+                        &mut *recorder.analysis,
                     );
                 }
             }
             ParsedSpecifier::DynamicLiteral(specifier) => {
-                analysis.limitations.push(format!(
+                recorder.analysis.limitations.push(format!(
                     "{path}:{line} especificador de template literal não é resolvido: {specifier}"
                 ));
             }
             ParsedSpecifier::DynamicExpression => {
-                analysis.limitations.push(format!(
+                recorder.analysis.limitations.push(format!(
                     "{path}:{line} importação dinâmica sem literal estático não é resolvida"
                 ));
             }
@@ -770,31 +749,38 @@ pub(super) fn observe_text(
 }
 
 /// Analisa um arquivo TypeScript/JavaScript e acrescenta arestas e revisões.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn analyze_text(
-    contract: Option<&Contract>,
-    contract_names: &HashSet<String>,
-    inventory: &Inventory,
-    context: &ResolutionContext,
-    path: &str,
-    text: &str,
-    module: Option<&Module>,
-    analysis: &mut Analysis,
-    seen_edges: &mut HashSet<String>,
-) {
-    let files: HashSet<&str> = inventory
+pub(super) fn analyze_text(input: FileAnalysisInput<'_>, recorder: &mut AnalysisRecorder<'_>) {
+    let files: HashSet<&str> = input
+        .inventory
         .files
         .iter()
         .map(|file| file.path.as_str())
         .collect();
     let alias_files: BTreeSet<&str> = files.iter().copied().collect();
-    let Some(module) = module else {
-        if contract.is_none() {
-            observe_text(path, text, &alias_files, context, analysis, seen_edges);
+    let Some(module) = input.module else {
+        if input.contract.is_none() {
+            observe_text(
+                input.path,
+                input.text,
+                &alias_files,
+                input.resolution,
+                recorder,
+            );
         }
         return;
     };
-    let contract = contract.expect("mapped module requires a contract");
+    let contract = input.contract.expect("mapped module requires a contract");
+    let path = input.path;
+
+    let specifiers = SpecifierContext {
+        contract,
+        contract_names: input.contract_names,
+        files: &files,
+        alias_files: &alias_files,
+        resolution: input.resolution,
+        module,
+        path,
+    };
 
     let mut state = ScanState::default();
     let mut masked_document = String::new();
@@ -802,7 +788,7 @@ pub(super) fn analyze_text(
     let mut line_starts = Vec::new();
     let mut source_lines = Vec::new();
 
-    for raw_line in text.lines() {
+    for raw_line in input.text.lines() {
         line_starts.push(masked_document.len());
         source_lines.push(raw_line.trim());
         let (masked, mut line_literals) = mask_line(raw_line, &mut state);
@@ -821,26 +807,21 @@ pub(super) fn analyze_text(
 
         match statement.specifier {
             ParsedSpecifier::Static(specifier) => classify_specifier(
-                contract,
-                contract_names,
-                &files,
-                &alias_files,
-                context,
-                module,
-                path,
-                line,
-                &evidence,
-                &specifier,
-                analysis,
-                seen_edges,
+                &specifiers,
+                SpecifierSite {
+                    line,
+                    evidence: &evidence,
+                    specifier: &specifier,
+                },
+                recorder,
             ),
             ParsedSpecifier::DynamicLiteral(specifier) => {
-                analysis.limitations.push(format!(
+                recorder.analysis.limitations.push(format!(
                     "{path}:{line} especificador de template literal não é resolvido: {specifier}"
                 ));
             }
             ParsedSpecifier::DynamicExpression => {
-                analysis.limitations.push(format!(
+                recorder.analysis.limitations.push(format!(
                     "{path}:{line} importação dinâmica sem literal estático não é resolvida"
                 ));
             }

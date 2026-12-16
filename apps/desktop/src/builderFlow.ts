@@ -702,7 +702,6 @@ export function updateDraftDomain(
 
 /// Remove um domínio e as referências a ele nas regras e exceções.
 export function removeDraftDomain(current: ContractDraft, name: string): ContractDraft {
-  const kept = (candidate: string) => candidate !== name;
   return {
     ...current,
     domains: current.domains.filter((domain) => domain.name !== name),

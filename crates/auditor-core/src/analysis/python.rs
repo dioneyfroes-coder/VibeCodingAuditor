@@ -314,7 +314,7 @@ fn classify_specifier(
         return;
     }
 
-    let found: Vec<String> = if relative {
+    let candidate_paths: Vec<String> = if relative {
         let Some(base) = resolve_relative(path, specifier) else {
             recorder.analysis.limitations.push(format!(
                 "{path}:{line} import relativo fora da raiz: {specifier}"
@@ -343,7 +343,7 @@ fn classify_specifier(
         absolute_files(inputs.files, specifier)
     };
 
-    if found.is_empty() {
+    if candidate_paths.is_empty() {
         if relative {
             let detail = "import relativo não resolvido no inventário".to_owned();
             recorder
@@ -364,18 +364,21 @@ fn classify_specifier(
         return;
     }
 
-    if found.len() > 1 {
+    if candidate_paths.len() > 1 {
         recorder.analysis.reviews.push(ReviewItem {
             path: path.to_owned(),
             line: Some(line),
             reason: ReviewReason::UnresolvedDependency,
-            detail: format!("{specifier}: destino ambíguo ({})", found.join(", ")),
+            detail: format!(
+                "{specifier}: destino ambíguo ({})",
+                candidate_paths.join(", ")
+            ),
         });
         return;
     }
 
-    let resolved_path = &found[0];
-    let targets: Vec<&Module> = inputs
+    let resolved_path = &candidate_paths[0];
+    let matching_modules: Vec<&Module> = inputs
         .contract
         .architecture
         .modules
@@ -383,8 +386,11 @@ fn classify_specifier(
         .filter(|candidate| matches_pattern(&candidate.path, resolved_path))
         .collect();
 
-    if targets.len() > 1 {
-        let mut candidates: Vec<&str> = targets.iter().map(|module| module.name.as_str()).collect();
+    if matching_modules.len() > 1 {
+        let mut candidates: Vec<&str> = matching_modules
+            .iter()
+            .map(|module| module.name.as_str())
+            .collect();
         candidates.sort_unstable();
         recorder.record_dependency(
             inputs.module,
@@ -399,7 +405,7 @@ fn classify_specifier(
         return;
     }
 
-    let Some(target_module) = targets.first().copied() else {
+    let Some(target_module) = matching_modules.first().copied() else {
         recorder.analysis.reviews.push(ReviewItem {
             path: path.to_owned(),
             line: Some(line),
@@ -661,10 +667,10 @@ mod tests {
                 duplicate_lines: Vec::new(),
                 coverage: AnalysisCoverage::default(),
             };
-            let mut seen_edges = HashSet::new();
+            let mut recorded_edge_keys = HashSet::new();
             let mut recorder = AnalysisRecorder {
                 analysis: &mut analysis,
-                seen_edges: &mut seen_edges,
+                recorded_edge_keys: &mut recorded_edge_keys,
             };
 
             classify_specifier(

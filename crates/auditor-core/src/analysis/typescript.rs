@@ -295,7 +295,7 @@ fn specifier_from_literal(literal: Literal) -> ParsedSpecifier {
 
 /// Extrai as declarações de importação/exportação de um documento mascarado.
 fn parse_specifiers(masked: &str, literals: &[Literal]) -> Vec<ParsedStatement> {
-    let mut found = Vec::new();
+    let mut statements = Vec::new();
 
     let mut cursor = 0;
     while let Some(index) = find_word(masked, "import", cursor) {
@@ -311,7 +311,7 @@ fn parse_specifiers(masked: &str, literals: &[Literal]) -> Vec<ParsedStatement> 
                 Some(literal) => specifier_from_literal(literal),
                 None => ParsedSpecifier::DynamicExpression,
             };
-            found.push(ParsedStatement {
+            statements.push(ParsedStatement {
                 offset: index,
                 end,
                 specifier,
@@ -321,7 +321,7 @@ fn parse_specifiers(masked: &str, literals: &[Literal]) -> Vec<ParsedStatement> 
         }
         if let Some(from) = find_word(&masked[..end], "from", cursor) {
             if let Some(literal) = literal_within(masked, literals, from + "from".len(), end) {
-                found.push(ParsedStatement {
+                statements.push(ParsedStatement {
                     offset: index,
                     end,
                     specifier: specifier_from_literal(literal),
@@ -329,7 +329,7 @@ fn parse_specifiers(masked: &str, literals: &[Literal]) -> Vec<ParsedStatement> 
             }
             cursor = (from + "from".len()).max(cursor + 1);
         } else if let Some(literal) = literal_within(masked, literals, cursor, end) {
-            found.push(ParsedStatement {
+            statements.push(ParsedStatement {
                 offset: index,
                 end,
                 specifier: specifier_from_literal(literal),
@@ -346,7 +346,7 @@ fn parse_specifiers(masked: &str, literals: &[Literal]) -> Vec<ParsedStatement> 
         let end = statement_end(masked, cursor);
         if let Some(from) = find_word(&masked[..end], "from", cursor) {
             if let Some(literal) = literal_within(masked, literals, from + "from".len(), end) {
-                found.push(ParsedStatement {
+                statements.push(ParsedStatement {
                     offset: index,
                     end,
                     specifier: specifier_from_literal(literal),
@@ -375,7 +375,7 @@ fn parse_specifiers(masked: &str, literals: &[Literal]) -> Vec<ParsedStatement> 
             Some(literal) => specifier_from_literal(literal),
             None => ParsedSpecifier::DynamicExpression,
         };
-        found.push(ParsedStatement {
+        statements.push(ParsedStatement {
             offset: index,
             end,
             specifier,
@@ -383,7 +383,7 @@ fn parse_specifiers(masked: &str, literals: &[Literal]) -> Vec<ParsedStatement> 
         cursor = end.max(cursor + 1);
     }
 
-    found
+    statements
 }
 
 /// Resolve um especificador relativo de forma conservadora.
@@ -500,7 +500,7 @@ impl SpecifierContext<'_> {
             evidence: Some(evidence),
         };
 
-        let targets: Vec<&Module> = self
+        let matching_modules: Vec<&Module> = self
             .contract
             .architecture
             .modules
@@ -508,7 +508,7 @@ impl SpecifierContext<'_> {
             .filter(|candidate| matches_pattern(&candidate.path, resolved_path))
             .collect();
 
-        if targets.len() > 1 {
+        if matching_modules.len() > 1 {
             recorder.analysis.reviews.push(ReviewItem {
                 path: self.path.to_owned(),
                 line: Some(line),
@@ -518,7 +518,7 @@ impl SpecifierContext<'_> {
             return;
         }
 
-        let Some(target_module) = targets.first().copied() else {
+        let Some(target_module) = matching_modules.first().copied() else {
             recorder.analysis.reviews.push(ReviewItem {
                 path: self.path.to_owned(),
                 line: Some(line),

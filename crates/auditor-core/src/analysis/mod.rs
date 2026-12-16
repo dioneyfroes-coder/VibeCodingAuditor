@@ -377,7 +377,7 @@ struct VisitContext<'a> {
     local_dependencies: &'a BTreeMap<String, LocalDependencyTarget>,
     inventory_paths: &'a BTreeSet<String>,
     analysis: &'a mut Analysis,
-    seen_edges: &'a mut HashSet<String>,
+    recorded_edge_keys: &'a mut HashSet<String>,
 }
 
 /// Entrada imutável de um arquivo, compartilhada pelos analisadores de cada linguagem.
@@ -402,7 +402,7 @@ pub(crate) struct FileAnalysisInput<'a> {
 pub(crate) struct AnalysisRecorder<'a> {
     /// Resultado da análise, acrescentado pelos analisadores.
     pub(crate) analysis: &'a mut Analysis,
-    seen_edges: &'a mut HashSet<String>,
+    recorded_edge_keys: &'a mut HashSet<String>,
 }
 
 /// Evidência de origem de uma aresta, usada em revisões e classificações.
@@ -421,7 +421,7 @@ impl VisitContext<'_> {
     fn recorder(&mut self) -> AnalysisRecorder<'_> {
         AnalysisRecorder {
             analysis: &mut *self.analysis,
-            seen_edges: &mut *self.seen_edges,
+            recorded_edge_keys: &mut *self.recorded_edge_keys,
         }
     }
 }
@@ -507,7 +507,7 @@ fn analyze_inner(
     analysis.limitations.sort();
     analysis.limitations.dedup();
 
-    let mut seen_edges = HashSet::new();
+    let mut recorded_edge_keys = HashSet::new();
     let mut duplicate_candidates: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut unsupported_counts: BTreeMap<String, usize> = BTreeMap::new();
     let mut coverage = AnalysisCoverage::default();
@@ -582,7 +582,7 @@ fn analyze_inner(
                 local_dependencies: &local_dependencies,
                 inventory_paths: &inventory_paths,
                 analysis: &mut analysis,
-                seen_edges: &mut seen_edges,
+                recorded_edge_keys: &mut recorded_edge_keys,
             };
             visit_items(&parsed.items, &mut context);
             QualifiedPathVisitor {
@@ -607,7 +607,7 @@ fn analyze_inner(
             };
             let mut recorder = AnalysisRecorder {
                 analysis: &mut analysis,
-                seen_edges: &mut seen_edges,
+                recorded_edge_keys: &mut recorded_edge_keys,
             };
             typescript::analyze_text(input, &mut recorder);
         } else {
@@ -628,7 +628,7 @@ fn analyze_inner(
             };
             let mut recorder = AnalysisRecorder {
                 analysis: &mut analysis,
-                seen_edges: &mut seen_edges,
+                recorded_edge_keys: &mut recorded_edge_keys,
             };
             python::analyze_text(input, &mut recorder);
         }
@@ -699,16 +699,16 @@ fn visit_items(items: &[Item], context: &mut VisitContext<'_>) {
                     &mut *context.analysis,
                 );
 
-                let mut use_path_leaves = Vec::new();
-                collect_use_path_leaves(&item_use.tree, &mut Vec::new(), &mut use_path_leaves);
+                let mut use_path_segments = Vec::new();
+                collect_use_path_segments(&item_use.tree, &mut Vec::new(), &mut use_path_segments);
 
                 if context.contract_module.is_some() {
-                    for leaf in use_path_leaves {
-                        classify_use(context, &leaf, line, evidence);
+                    for path_segments in use_path_segments {
+                        classify_use(context, &path_segments, line, evidence);
                     }
                 } else if context.contract.is_none() {
-                    for leaf in &use_path_leaves {
-                        observe_use_path(context, leaf, line, evidence);
+                    for path_segments in &use_path_segments {
+                        observe_use_path(context, path_segments, line, evidence);
                     }
                 }
             }
@@ -770,7 +770,7 @@ impl<'ast> Visit<'ast> for QualifiedPathVisitor<'ast, '_> {
         let Some(segment) = path.segments.first() else {
             return;
         };
-        let leaf: Vec<String> = path
+        let path_segments: Vec<String> = path
             .segments
             .iter()
             .map(|segment| segment.ident.to_string())
@@ -779,7 +779,7 @@ impl<'ast> Visit<'ast> for QualifiedPathVisitor<'ast, '_> {
         // primeira parte é `crate`/`self`/`super`, um módulo do contrato ou uma
         // dependência local declarada. Nomes de tipos (`Vec::new`) e apelidos
         // de biblioteca padrão (`fs::read`) não são dependências de módulo.
-        let first = leaf
+        let first = path_segments
             .first()
             .expect("multi-segment path has a first segment");
         let is_root = first == "crate"
@@ -799,9 +799,9 @@ impl<'ast> Visit<'ast> for QualifiedPathVisitor<'ast, '_> {
             &mut *self.context.analysis,
         );
         if self.context.contract_module.is_some() {
-            classify_use(self.context, &leaf, line, evidence);
+            classify_use(self.context, &path_segments, line, evidence);
         } else if self.context.contract.is_none() {
-            observe_qualified_path(self.context, &leaf, line, evidence);
+            observe_qualified_path(self.context, &path_segments, line, evidence);
         }
         visit::visit_path(self, path);
     }
@@ -884,7 +884,7 @@ impl AnalysisRecorder<'_> {
         }
 
         let edge_key = format!("{}\0{target}\0{kind:?}\0{path}\0{line:?}", module.name);
-        if !self.seen_edges.insert(edge_key) {
+        if !self.recorded_edge_keys.insert(edge_key) {
             return;
         }
 
@@ -913,7 +913,7 @@ impl AnalysisRecorder<'_> {
             evidence,
         } = location;
         let edge_key = format!("observed\0{from}\0{target}\0{path}\0{line:?}");
-        if !self.seen_edges.insert(edge_key) {
+        if !self.recorded_edge_keys.insert(edge_key) {
             return;
         }
 
@@ -953,13 +953,13 @@ pub(crate) fn record_external_package(
 }
 
 /// Extrai o primeiro destino nomeado de uma folha de caminho Rust.
-fn observed_target_from_leaf(leaf: &[String]) -> Option<String> {
-    let first = leaf.first()?;
+fn observed_target_from_segments(path_segments: &[String]) -> Option<String> {
+    let first = path_segments.first()?;
     if IGNORED_ROOTS.contains(&first.as_str()) {
         return None;
     }
     let target = if matches!(first.as_str(), "crate" | "self" | "super") {
-        leaf.get(1)?.clone()
+        path_segments.get(1)?.clone()
     } else {
         first.clone()
     };
@@ -969,11 +969,11 @@ fn observed_target_from_leaf(leaf: &[String]) -> Option<String> {
 /// Registra um `use` como relação observada quando não há módulo do contrato.
 fn observe_use_path(
     context: &mut VisitContext<'_>,
-    leaf: &[String],
+    path_segments: &[String],
     line: Option<usize>,
     evidence: Option<&str>,
 ) {
-    let Some(target) = observed_target_from_leaf(leaf) else {
+    let Some(target) = observed_target_from_segments(path_segments) else {
         return;
     };
     let detail = if context.declared_dependencies.contains(&target) {
@@ -995,11 +995,11 @@ fn observe_use_path(
 /// Registra um caminho qualificado como relação observada.
 fn observe_qualified_path(
     context: &mut VisitContext<'_>,
-    leaf: &[String],
+    path_segments: &[String],
     line: Option<usize>,
     evidence: Option<&str>,
 ) {
-    let Some(target) = observed_target_from_leaf(leaf) else {
+    let Some(target) = observed_target_from_segments(path_segments) else {
         return;
     };
     let path = context.path;
@@ -1107,26 +1107,26 @@ fn classify_local_dependency(
 /// Classifica uma folha de caminho de `use` e registra a aresta correspondente.
 fn classify_use(
     context: &mut VisitContext<'_>,
-    leaf: &[String],
+    path_segments: &[String],
     line: Option<usize>,
     evidence: Option<&str>,
 ) {
     let Some(module) = context.contract_module else {
         return;
     };
-    let Some(first) = leaf.first() else {
+    let Some(first) = path_segments.first() else {
         return;
     };
 
     let target = if first == "crate" {
-        if leaf.len() < 2 {
+        if path_segments.len() < 2 {
             return;
         }
-        if leaf[1] == "self" || leaf[1] == "super" {
-            classify_relative(context, &leaf[1..], line, evidence, module);
+        if path_segments[1] == "self" || path_segments[1] == "super" {
+            classify_relative(context, &path_segments[1..], line, evidence, module);
             return;
         }
-        match resolve_crate_target(context, &leaf[1..], module) {
+        match resolve_crate_target(context, &path_segments[1..], module) {
             CrateTarget::Internal => return,
             CrateTarget::Module(name) => {
                 record_classified_target(
@@ -1143,10 +1143,10 @@ fn classify_use(
                 record_classified_target(context, module, &target, line, evidence, detail);
                 return;
             }
-            CrateTarget::NotFound => leaf[1].clone(),
+            CrateTarget::NotFound => path_segments[1].clone(),
         }
     } else if first == "self" || first == "super" {
-        classify_relative(context, leaf, line, evidence, module);
+        classify_relative(context, path_segments, line, evidence, module);
         return;
     } else {
         first.clone()
@@ -1211,14 +1211,14 @@ fn record_classified_target(
 /// Classifica `self::`/`super::` a partir do arquivo de origem e do contrato.
 fn classify_relative(
     context: &mut VisitContext<'_>,
-    leaf: &[String],
+    path_segments: &[String],
     line: Option<usize>,
     evidence: Option<&str>,
     module: &Module,
 ) {
     let mut prefix = 0;
     let mut super_count = 0;
-    while let Some(segment) = leaf.get(prefix) {
+    while let Some(segment) = path_segments.get(prefix) {
         if segment == "super" {
             super_count += 1;
             prefix += 1;
@@ -1228,7 +1228,7 @@ fn classify_relative(
             break;
         }
     }
-    let Some(segment) = leaf.get(prefix) else {
+    let Some(segment) = path_segments.get(prefix) else {
         return;
     };
 
@@ -1309,8 +1309,8 @@ fn resolve_crate_target(
         for candidate in &candidates {
             if context.inventory_paths.contains(candidate) {
                 matched = true;
-                for found in modules_for_path(context.contract, candidate) {
-                    modules.insert(found.name.clone());
+                for matched_module in modules_for_path(context.contract, candidate) {
+                    modules.insert(matched_module.name.clone());
                 }
             }
         }
@@ -1436,31 +1436,31 @@ fn resolve_relative_target(
 }
 
 /// Coleta os caminhos completos das folhas de um `use`, incluindo grupos e renomes.
-fn collect_use_path_leaves(
+fn collect_use_path_segments(
     tree: &UseTree,
     prefix: &mut Vec<String>,
-    leaves: &mut Vec<Vec<String>>,
+    segments: &mut Vec<Vec<String>>,
 ) {
     match tree {
         UseTree::Path(path) => {
             prefix.push(path.ident.to_string());
-            collect_use_path_leaves(&path.tree, prefix, leaves);
+            collect_use_path_segments(&path.tree, prefix, segments);
             prefix.pop();
         }
         UseTree::Name(name) => {
             prefix.push(name.ident.to_string());
-            leaves.push(prefix.clone());
+            segments.push(prefix.clone());
             prefix.pop();
         }
         UseTree::Rename(rename) => {
             prefix.push(rename.ident.to_string());
-            leaves.push(prefix.clone());
+            segments.push(prefix.clone());
             prefix.pop();
         }
-        UseTree::Glob(_) => leaves.push(prefix.clone()),
+        UseTree::Glob(_) => segments.push(prefix.clone()),
         UseTree::Group(group) => {
             for tree in &group.items {
-                collect_use_path_leaves(tree, prefix, leaves);
+                collect_use_path_segments(tree, prefix, segments);
             }
         }
     }
@@ -1593,11 +1593,11 @@ fn collect_manifest_dependencies(
             local_dependencies,
         );
     }
-    if let Some(targets) = document.get("target").and_then(toml::Value::as_table) {
-        for target in targets.values() {
+    if let Some(target_table) = document.get("target").and_then(toml::Value::as_table) {
+        for target_config in target_table.values() {
             for section in ["dependencies", "dev-dependencies", "build-dependencies"] {
                 collect_dependency_table(
-                    target.get(section),
+                    target_config.get(section),
                     workspace_dependencies,
                     names,
                     manifest_dir,
@@ -2274,15 +2274,15 @@ mod tests {
         let Item::Use(item_use) = &parsed.items[0] else {
             panic!("first item must be a use declaration");
         };
-        let mut leaves = Vec::new();
+        let mut segments = Vec::new();
 
-        collect_use_path_leaves(&item_use.tree, &mut Vec::new(), &mut leaves);
+        collect_use_path_segments(&item_use.tree, &mut Vec::new(), &mut segments);
 
         let expected = vec![
             vec!["crate".to_owned(), "domain".to_owned(), "Entity".to_owned()],
             vec!["crate".to_owned(), "infrastructure".to_owned()],
         ];
-        assert_eq!(leaves, expected);
+        assert_eq!(segments, expected);
     }
 
     #[test]

@@ -25,6 +25,13 @@ Estado consolidado das Etapas 0–10 e dos trabalhos posteriores. Decisões e es
 
 Etapa 2 (confiabilidade do motor): concluída em 26/11/2026 — itens 2.1 a 2.8 verificados localmente no Windows e cobertos pelo workflow de CI, cuja primeira execução remota (`CI Windows` #1, commit `7a07286`) terminou com sucesso.
 
+## Limpeza pós-Etapa 10 — Concluída em 16/12/2026
+
+- [x] Decisões `C10.1`–`C10.3`: remover código morto e reforçar o TypeScript contra variáveis/imports ociosos; agrupar argumentos dos analisadores do núcleo e eliminar os sete `allow` de `too_many_arguments`; renomear identificadores internos pouco explícitos. Commits `f9354cd`, `9a10873` e `d0bc345`, publicados em `main`.
+- [x] Nenhuma regra, `rule_id`, contrato, schema, SQLite, texto de relatório, CLI, desktop, extensão ou versão alterado. Quatro manifestos permanecem em `0.6.0-rc.4`; sem bump, tag, release, publicação ou instalador novo.
+- [x] Verificação final: `cargo fmt --all -- --check` = `0`; `cargo test --workspace` = `0` (**422 passed, 0 failed**); `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings` = `0`; CLI E2E = `0` (**15**); desktop = `0` (**70**) e build = `0`; extensão = `0` (**30**); versão = `0` (`0.6.0-rc.4`); testes de versão = `0` (**8**); `git diff --check` = `0`. Relatório em `docs/validation/pos-etapa-10/limpeza.md`.
+- [ ] Limitação: exports TypeScript sem uso externo identificado no levantamento foram mantidos por serem DTOs/superfície pública em potencial; a mensagem com `eslint` do piloto segue sem reprodução; o instalador local de 14/12 é anterior a estas refatorações e não foi reinstalado nem republicado. A exclusão pré-existente de `PLANO_ETAPA_8_AUDITORIA_UTIL_E_EXPERIENCIA_ACESSIVEL.md` permanece fora dos commits.
+
 ## Critérios da Etapa 0
 
 - [x] Verificar `git`, `rustc`, `cargo`, `rustup`, `node` e `npm`

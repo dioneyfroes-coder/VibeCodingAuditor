@@ -1402,3 +1402,32 @@ Não foram criados `Cargo.toml`, `auditor.example.toml`, `.gitignore`, diretóri
 - **Alternativas rejeitadas:** corrigir os pontos imediatamente sem reprodução; declarar reconhecimento de padrões como capacidade existente; transformar o feedback em promessa de release.
 - **Verificação:** execução humana no app instalado; suítes automatizadas e build já verdes em 13/12/2026.
 - **Limitação:** feedback de uma única pessoa, sem métricas ou gravação; reprodução do caso `eslint` e do fluxo dos botões não anexada.
+
+## Limpeza e refatoração pós-Etapa 10
+
+### C10.1 — Código morto removido e compilação TypeScript reforçada (16/12/2026)
+
+- **Decisão:** remover o helper `kept` não usado em `apps/desktop/src/builderFlow.ts` e ativar `noUnusedLocals`/`noUnusedParameters` nos `tsconfig` do desktop e da extensão.
+- **Motivo:** o diagnóstico de variável ociosa já existia; impedir que novos imports/variáveis sem uso voltem a passar silenciosamente.
+- **Alternativas rejeitadas:** manter o helper com `void kept`; desativar a checagem para evitar ajustes; aplicar a verificação somente no desktop.
+- **Impacto:** nenhuma regra de auditoria, comportamento de UI, contrato, schema, SQLite ou versão alterado.
+- **Verificação:** `npm --prefix apps/desktop test` = 0 (70), `npm --prefix apps/desktop run build` = 0, `npm --prefix extensions/vscode test` = 0 (30).
+- **Limitação:** o levantamento posterior não confirmou outro código comprovadamente morto; exports TypeScript sem consumo externo ao próprio arquivo foram mantidos por serem DTOs/superfície pública em potencial.
+
+### C10.2 — Assinaturas grandes do núcleo agrupadas (16/12/2026)
+
+- **Decisão:** substituir listas longas de parâmetros dos analisadores por `FileAnalysisInput`, `AnalysisRecorder`, `EdgeLocation` e contextos imutáveis por linguagem, eliminando os sete `#[allow(clippy::too_many_arguments)]`.
+- **Motivo:** os mesmos dados sempre viajavam juntos; agrupá-los reduz ruído sem criar abstração preventiva nem mover regra para fora do núcleo.
+- **Alternativas rejeitadas:** manter os `allow`s; quebrar as funções em módulos separados; mudar a assinatura das APIs públicas de `analyze`/`analyze_observations`.
+- **Impacto:** somente estrutura interna de `crates/auditor-core/src/analysis`. Nenhum `rule_id`, status, texto, JSON, contrato, schema ou resultado de auditoria mudou.
+- **Verificação:** `cargo fmt --all -- --check` = 0; `cargo test --workspace` = 0 (422); `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings` = 0; `node --test tests/e2e/cli/cli.e2e.test.mjs` = 0 (15).
+- **Limitação:** os testes cobrem o comportamento externo; não provam que nenhuma chamada futura reintroduzirá listas longas além do lint do Clippy.
+
+### C10.3 — Nomes explícitos na análise (16/12/2026)
+
+- **Decisão:** renomear identificadores internos vagos em `analysis`: segmentos de caminho (`leaf`/`leaves` → `path_segments`/`segments`), chaves de deduplicação (`seen_edges` → `recorded_edge_keys`), listas de destinos (`targets` → `matching_modules`), candidatos de arquivo (`found` → `candidate_paths`) e tabela Cargo `target` (`targets` → `target_table`).
+- **Motivo:** os nomes antigos descreviam forma ou estado de forma imprecisa; os novos descrevem o papel na classificação.
+- **Alternativas rejeitadas:** renomear identificadores públicos/serializados; reescrever funções longas sem necessidade; aplicar renomeação ampla fora do módulo de análise.
+- **Impacto:** mudança somente de nomes locais e de funções privadas. Nenhuma chave JSON, coluna, mensagem, regra ou assinatura pública alterada.
+- **Verificação:** suíte completa pós-refatoração: `cargo test --workspace` = 0 (422); `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings` = 0; Node/npm 15 + 70 + 30 + 8; versão `0.6.0-rc.4`. Detalhes em `docs/validation/pos-etapa-10/limpeza.md`.
+- **Limitação:** o caso `eslint` do piloto segue sem reprodução; não foi transformado em correção. Nenhum bump, tag, release, instalador novo ou publicação foi feito nesta limpeza.

@@ -14,7 +14,10 @@ import {
   decideDependency,
   decideObservedDependency,
   dependencyDecisionLabel,
+  dependencyDecisionCounts,
   dependencyDecisionState,
+  filterObservedDependencyItems,
+  groupObservedDependencyItems,
   detectedStatus,
   discoveryComponentLines,
   discoveryConnectionLines,
@@ -756,4 +759,61 @@ test('resultado gravado informa identidade, modo e contrato aprovado', () => {
   assert.match(line, /abc123/);
   assert.match(line, /conformidade/);
   assert.match(line, /v2/);
+});
+
+
+test('conta, filtra e agrupa dependências observadas por estado', () => {
+  const current = draft();
+  current.modules[0].allowed_dependencies = [];
+  current.modules[0].rejected_dependencies = [];
+  current.modules[1].allowed_dependencies = [];
+  current.modules[1].rejected_dependencies = [];
+  current.observed_dependencies = [
+    { source: 'src/domain/mod.rs', target: 'application', resolution: 'resolved', detail: 'a->b', line: 1, evidence: 'use a' },
+    { source: 'src/domain/mod.rs', target: 'shared', resolution: 'resolved', detail: 'a->s', line: 2, evidence: 'use s' },
+    { source: 'src/application/mod.rs', target: 'domain', resolution: 'resolved', detail: 'b->a', line: 3, evidence: 'use d' },
+  ];
+  current.pending_decisions = [
+    { kind: { decide_dependency: { source: 'src/domain/mod.rs', target: 'application', module: 'domain' } }, detail: 'd' },
+    { kind: { decide_dependency: { source: 'src/domain/mod.rs', target: 'shared', module: 'domain' } }, detail: 'd' },
+    { kind: { decide_dependency: { source: 'src/application/mod.rs', target: 'domain', module: 'application' } }, detail: 'd' },
+  ];
+  const items = observedDecisionItems(current);
+  const allowed = decideObservedDependency(current, items[0], 'domain', true);
+  const rejected = decideObservedDependency(allowed, items[1], 'domain', false);
+
+  const counts = dependencyDecisionCounts(rejected, items);
+  assert.deepEqual(counts, { total: 3, pending: 1, allowed: 1, rejected: 1 });
+
+  const pendingOnly = filterObservedDependencyItems(rejected, items, '', 'pending');
+  assert.equal(pendingOnly.length, 1);
+  assert.equal(pendingOnly[0].target, 'domain');
+
+  const byText = filterObservedDependencyItems(rejected, items, 'shared', 'all');
+  assert.equal(byText.length, 1);
+
+  const groups = groupObservedDependencyItems(rejected, items);
+  assert.equal(groups.length, 2);
+  // grupo com pendência vem primeiro
+  assert.equal(groups[0].label, 'Módulo de origem: application');
+  assert.deepEqual(groups[0].counts, { total: 1, pending: 1, allowed: 0, rejected: 0 });
+  assert.equal(groups[1].label, 'Módulo de origem: domain');
+  assert.deepEqual(groups[1].counts, { total: 2, pending: 0, allowed: 1, rejected: 1 });
+});
+
+test('validationIssueLink prefere metadados estruturados quando presentes', () => {
+  assert.deepEqual(
+    validationIssueLink('mensagem antiga', {
+      code: 'builder.dependency_decision_missing',
+      message: 'dependência observada sem decisão: src/a -> b',
+      step: 'dependencias',
+      field: 'module.allowed_dependencies',
+      subject: 'src/a -> b',
+    }),
+    {
+      step: 'dependencias',
+      label: 'Abrir dependências',
+      text: 'dependência observada sem decisão: src/a -> b',
+    },
+  );
 });

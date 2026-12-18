@@ -23,6 +23,9 @@ import {
   complianceLines,
 
   decideObservedDependency,
+  dependencyDecisionCounts,
+  filterObservedDependencyItems,
+  groupObservedDependencyItems,
 
   detectedStatus,
 
@@ -106,7 +109,7 @@ import {
   type SaveOutcome,
 
   type ValidationResult,
-
+  type DependencyDecisionFilter,
 } from './builderFlow.js';
 
 import { builderStatus, type ActionStatus } from './status.js';
@@ -183,6 +186,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
   const [error, setError] = useState<string | null>(null);
   const [dependencyFilter, setDependencyFilter] = useState('');
+  const [dependencyDecisionFilter, setDependencyDecisionFilter] = useState<DependencyDecisionFilter>('all');
 
 
 
@@ -1636,52 +1640,62 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
   const dependenciesStep = () => {
     const items = observedDecisionItems(draft);
-    const query = dependencyFilter.trim().toLowerCase();
-    const filtered = query
-      ? items.filter((item) => {
-          const haystack = [item.source, item.target, item.detail, item.moduleName ?? '', item.selected ?? '']
-            .join(' ')
-            .toLowerCase();
-          return haystack.includes(query);
-        })
-      : items;
-    const decidedCount = items.filter(
-      (item) => dependencyDecisionState(draft, item, item.selected ?? item.moduleName ?? '') !== 'pending',
-    ).length;
+    const filtered = filterObservedDependencyItems(draft, items, dependencyFilter, dependencyDecisionFilter);
+    const counts = dependencyDecisionCounts(draft, items);
+    const groups = groupObservedDependencyItems(draft, filtered);
 
     return (
       <>
         <p className="hint">{warningText()}</p>
         <p className="detail">
-          A validação do rascunho acontece na etapa <strong>Revisão</strong> (botão "Validar rascunho").
+          A validação do rascunho acontece na etapa <strong>Revisão</strong> (botão "Validar rascunho"). Quando você clica em <strong>Permitir</strong> ou <strong>Rejeitar</strong>, a decisão é gravada no rascunho e o estado abaixo muda.
         </p>
         {items.length === 0 && (
           <p className="detail">Nenhuma relação observada; dependências podem ser digitadas nos módulos.</p>
         )}
         {items.length > 0 && (
-          <div className="builder-grid">
-            <label>
-              Filtrar relações
-              <input
-                value={dependencyFilter}
-                onChange={(event) => setDependencyFilter(event.target.value)}
-                placeholder="módulo, arquivo ou alvo"
-              />
-            </label>
-            <p className="detail" aria-live="polite">
-              {decidedCount} de {items.length} com decisão registrada
-              {query ? ` · ${filtered.length} exibida(s)` : ''}.
-            </p>
-          </div>
+          <>
+            <ul className="builder-summary" aria-label="Resumo das decisões de dependência">
+              <li><strong>{counts.total}</strong> observadas</li>
+              <li><strong>{counts.pending}</strong> pendentes</li>
+              <li><strong>{counts.allowed}</strong> permitidas</li>
+              <li><strong>{counts.rejected}</strong> rejeitadas</li>
+            </ul>
+            <div className="builder-grid">
+              <label>
+                Filtrar relações
+                <input
+                  value={dependencyFilter}
+                  onChange={(event) => setDependencyFilter(event.target.value)}
+                  placeholder="módulo, arquivo, dependência, detalhe ou estado"
+                />
+              </label>
+              <label>
+                Mostrar
+                <select value={dependencyDecisionFilter} onChange={(event) => setDependencyDecisionFilter(event.target.value as DependencyDecisionFilter)}>
+                  <option value="all">Todas</option>
+                  <option value="pending">Pendentes</option>
+                  <option value="allowed">Permitidas</option>
+                  <option value="rejected">Rejeitadas</option>
+                </select>
+              </label>
+              <p className="detail">
+                {counts.total - counts.pending} de {counts.total} com decisão registrada.
+                {(dependencyFilter.trim() || dependencyDecisionFilter !== 'all') ? ` Exibindo ${filtered.length}.` : ''}
+              </p>
+            </div>
+          </>
         )}
-        {items.length > 0 && decidedCount < items.length && (
-          <p className="detail">
-            Ainda há relações pendentes. Depois de decidir, avance até <strong>Revisão</strong> e clique em{' '}
-            <strong>Validar rascunho</strong>.
-          </p>
+        {items.length > 0 && filtered.length === 0 && (
+          <p className="detail">Nenhuma relação corresponde ao filtro atual.</p>
         )}
-        <ul className="builder-list">
-          {filtered.map((item) => {
+        {groups.map((group) => (
+          <details key={group.key} className="builder-details" open={group.counts.pending > 0}>
+            <summary>
+              {group.label} — {group.counts.pending} pendente(s), {group.counts.allowed} permitida(s), {group.counts.rejected} rejeitada(s)
+            </summary>
+            <ul className="builder-list">
+              {group.items.map((item) => {
             const key = keyFor(item.source, item.target);
             const selected = item.selected ?? item.moduleName ?? '';
             const state = dependencyDecisionState(draft, item, selected);
@@ -1747,8 +1761,9 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
               </li>
             );
           })}
-        </ul>
-        {query && filtered.length === 0 && <p className="detail">Nenhuma relação corresponde ao filtro.</p>}
+            </ul>
+          </details>
+        ))}
         <h3>Ambiguidades</h3>
         {draft.discovered_ambiguities.length === 0 ? (
           <p className="detail">Nenhuma ambiguidade registrada na descoberta.</p>
@@ -1792,62 +1807,118 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
     );
   };
 
-  const comparison = () => {
-    if (!saveOutcome) {
-      return null;
-    }
-    const observations = observationLines(report, 8);
-    const compliance = complianceLines(saveOutcome, 8);
-    const waivers = exceptionLines(saveOutcome, 8);
-    return (
-      <section className="comparison" aria-label="Compara├º├úo entre descoberta e conformidade">
-        <h3>Depois da grava├º├úo</h3>
-        <p className="status-success">{savedOutcomeLine(saveOutcome)}</p>
-        <div className="comparison-columns">
-          <div>
-            <h4>Observa├º├Áes da descoberta</h4>
-            <p className="detail">Fatos observados, sem classifica├º├úo de viola├º├úo.</p>
-            {observations.length === 0 ? (
-              <p className="detail">Nenhuma observa├º├úo registrada.</p>
-            ) : (
-              <ul className="detail">
-                {observations.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <div>
-            <h4>Viola├º├Áes e revis├Áes da conformidade</h4>
-            <p className="detail">Achados do contrato aprovado pelo usu├írio.</p>
-            {compliance.length === 0 ? (
-              <p className="detail">Nenhum achado de conformidade.</p>
-            ) : (
-              <ul className="detail">
-                {compliance.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <div>
-            <h4>Exce├º├Áes aplicadas</h4>
-            <p className="detail">Dispensas ficam vis├¡veis; nenhum achado ├® ocultado em sil├¬ncio.</p>
-            {waivers.length === 0 ? (
-              <p className="detail">Nenhuma exce├º├úo aplicada.</p>
-            ) : (
-              <ul className="detail">
-                {waivers.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      </section>
-    );
-  };
-
+  const comparison = () => {
+
+    if (!saveOutcome) {
+
+      return null;
+
+    }
+
+    const observations = observationLines(report, 8);
+
+    const compliance = complianceLines(saveOutcome, 8);
+
+    const waivers = exceptionLines(saveOutcome, 8);
+
+    return (
+
+      <section className="comparison" aria-label="Compara├º├úo entre descoberta e conformidade">
+
+        <h3>Depois da grava├º├úo</h3>
+
+        <p className="status-success">{savedOutcomeLine(saveOutcome)}</p>
+
+        <div className="comparison-columns">
+
+          <div>
+
+            <h4>Observa├º├Áes da descoberta</h4>
+
+            <p className="detail">Fatos observados, sem classifica├º├úo de viola├º├úo.</p>
+
+            {observations.length === 0 ? (
+
+              <p className="detail">Nenhuma observa├º├úo registrada.</p>
+
+            ) : (
+
+              <ul className="detail">
+
+                {observations.map((line) => (
+
+                  <li key={line}>{line}</li>
+
+                ))}
+
+              </ul>
+
+            )}
+
+          </div>
+
+          <div>
+
+            <h4>Viola├º├Áes e revis├Áes da conformidade</h4>
+
+            <p className="detail">Achados do contrato aprovado pelo usu├írio.</p>
+
+            {compliance.length === 0 ? (
+
+              <p className="detail">Nenhum achado de conformidade.</p>
+
+            ) : (
+
+              <ul className="detail">
+
+                {compliance.map((line) => (
+
+                  <li key={line}>{line}</li>
+
+                ))}
+
+              </ul>
+
+            )}
+
+          </div>
+
+          <div>
+
+            <h4>Exce├º├Áes aplicadas</h4>
+
+            <p className="detail">Dispensas ficam vis├¡veis; nenhum achado ├® ocultado em sil├¬ncio.</p>
+
+            {waivers.length === 0 ? (
+
+              <p className="detail">Nenhuma exce├º├úo aplicada.</p>
+
+            ) : (
+
+              <ul className="detail">
+
+                {waivers.map((line) => (
+
+                  <li key={line}>{line}</li>
+
+                ))}
+
+              </ul>
+
+            )}
+
+          </div>
+
+        </div>
+
+      </section>
+
+    );
+
+  };
+
+
+
   const reviewStep = () => (
 
     <>
@@ -1871,13 +1942,15 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
               <p className="detail">
                 O núcleo apontou o que falta. Use o botão ao lado para abrir a etapa provável.
               </p>
-              <ul className="detail">
-                {validation.errors.map((message) => {
-                  const link = validationIssueLink(message);
+                            <ul className="detail">
+                {(validation.issues && validation.issues.length > 0 ? validation.issues : validation.errors.map((message) => ({ message }))).map((issue, index) => {
+                  const message = issue.message;
+                  const link = validationIssueLink(message, 'code' in issue ? (issue as any) : undefined);
                   const stepIndexForLink = link ? steps.findIndex((item) => item.id === link.step) : -1;
                   return (
-                    <li key={message}>
+                    <li key={`${message}-${index}`}>
                       <div>{message}</div>
+                      {'code' in issue && (issue as any).code && <div className="detail">Código: <code>{String((issue as any).code)}</code></div>}
                       {link && stepIndexForLink >= 0 && stepIndexForLink !== stepIndex && (
                         <button type="button" onClick={() => setStep(stepIndexForLink)}>
                           {link.label}

@@ -399,6 +399,37 @@ pub fn validate_draft(draft: &ContractDraft) -> Result<Contract, ContractError> 
     parse_contract(&text)
 }
 
+/// Etapa do Builder mais provável para um erro de validação.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ValidationIssueStep {
+    Descoberta,
+    Escopo,
+    Organizacao,
+    Modulos,
+    Camadas,
+    Dominios,
+    Regras,
+    Excecoes,
+    Dependencias,
+    Revisao,
+}
+
+/// Erro estruturado para a interface localizar e explicar o problema.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ValidationIssue {
+    /// Código estável para consumo da interface.
+    pub code: String,
+    /// Mensagem legível, compatível com a validação atual.
+    pub message: String,
+    /// Etapa do Builder onde o problema pode ser corrigido.
+    pub step: ValidationIssueStep,
+    /// Campo/entidade relacionada, quando conhecido.
+    pub field: Option<String>,
+    /// Assunto/módulo/alvo relacionado, quando conhecido.
+    pub subject: Option<String>,
+}
+
 /// Resultado de validação sem transformar erros de escolha em falha operacional.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ValidationResult {
@@ -408,6 +439,107 @@ pub struct ValidationResult {
     pub errors: Vec<String>,
     /// Identidade do contrato válido, ausente quando há erros.
     pub identity: Option<String>,
+    /// Erros estruturados aditivos; clientes antigos podem ignorar.
+    #[serde(default)]
+    pub issues: Vec<ValidationIssue>,
+}
+
+fn classify_validation_issue(message: &str) -> ValidationIssue {
+    let lower = message.to_lowercase();
+    let (code, step, field, subject) = if lower.starts_with("módulo ainda não confirmado:")
+        || lower.starts_with("modulo ainda nao confirmado:")
+    {
+        let subject = message.split(':').nth(1).map(|v| v.trim().to_owned());
+        (
+            "builder.module_not_confirmed",
+            ValidationIssueStep::Modulos,
+            Some("module.needs_confirmation".to_owned()),
+            subject,
+        )
+    } else if lower.contains("dependência observada sem decisão")
+        || lower.contains("dependencia observada sem decisao")
+        || lower.contains("relação observada sem decisão")
+        || lower.contains("relacao observada sem decisao")
+    {
+        (
+            "builder.dependency_decision_missing",
+            ValidationIssueStep::Dependencias,
+            Some("module.allowed_dependencies".to_owned()),
+            Some(message.to_owned()),
+        )
+    } else if lower.starts_with("ambiguidade não resolvida:")
+        || lower.starts_with("ambiguidade nao resolvida:")
+    {
+        let subject = message.split(':').nth(1).map(|v| v.trim().to_owned());
+        (
+            "builder.ambiguity_unresolved",
+            ValidationIssueStep::Dependencias,
+            Some("resolved_ambiguities".to_owned()),
+            subject,
+        )
+    } else if lower.contains("origem da relação") || lower.contains("origem da relacao") {
+        (
+            "builder.dependency_origin_unresolved",
+            ValidationIssueStep::Dependencias,
+            Some("resolved_ambiguities".to_owned()),
+            Some(message.to_owned()),
+        )
+    } else if lower.contains("camada") {
+        (
+            "builder.layer_invalid",
+            ValidationIssueStep::Camadas,
+            Some("layers".to_owned()),
+            None,
+        )
+    } else if lower.contains("domínio") || lower.contains("dominio") {
+        (
+            "builder.domain_invalid",
+            ValidationIssueStep::Dominios,
+            Some("domains".to_owned()),
+            None,
+        )
+    } else if lower.contains("exceção") || lower.contains("excecao") {
+        (
+            "builder.exception_invalid",
+            ValidationIssueStep::Excecoes,
+            Some("exceptions".to_owned()),
+            None,
+        )
+    } else if lower.contains("regra") {
+        (
+            "builder.rule_invalid",
+            ValidationIssueStep::Regras,
+            Some("rules".to_owned()),
+            None,
+        )
+    } else if lower.contains("nome do projeto")
+        || lower.contains("include")
+        || lower.contains("exclude")
+        || lower.contains("path")
+        || lower.contains("módulo")
+        || lower.contains("modulo")
+    {
+        (
+            "builder.module_or_scope_invalid",
+            ValidationIssueStep::Modulos,
+            None,
+            None,
+        )
+    } else {
+        (
+            "builder.validation_error",
+            ValidationIssueStep::Revisao,
+            None,
+            None,
+        )
+    };
+    ValidationIssue {
+        code: code.to_owned(),
+        message: message.to_owned(),
+        step,
+        field,
+        subject,
+    }
 }
 
 /// Valida o rascunho mantendo erros de escolha como estado da interface.
@@ -417,11 +549,13 @@ pub fn validate_draft_result(draft: &ContractDraft) -> Result<ValidationResult, 
             valid: true,
             errors: Vec::new(),
             identity: Some(crate::contract::contract_identity(&contract)),
+            issues: Vec::new(),
         }),
         Err(ContractError::Validation(message)) => Ok(ValidationResult {
             valid: false,
-            errors: vec![message],
+            errors: vec![message.clone()],
             identity: None,
+            issues: vec![classify_validation_issue(&message)],
         }),
         Err(error) => Err(error),
     }
@@ -1660,6 +1794,10 @@ allowed_dependencies = []
         assert!(!result.valid);
         assert!(result.identity.is_none());
         assert!(result.errors[0].contains("módulo ainda não confirmado"));
+        assert_eq!(result.issues.len(), 1);
+        assert_eq!(result.issues[0].code, "builder.module_not_confirmed");
+        assert_eq!(result.issues[0].step, ValidationIssueStep::Modulos);
+        assert_eq!(result.issues[0].subject.as_deref(), Some("domain"));
 
         draft.modules[0].needs_confirmation = false;
         let accepted = validate_draft_result(&draft).expect("validation must be a state");
@@ -1671,6 +1809,7 @@ allowed_dependencies = []
                 &validate_draft(&draft).expect("draft must be valid")
             ))
         );
+        assert!(accepted.issues.is_empty());
     }
 
     #[test]

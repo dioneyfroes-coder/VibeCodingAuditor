@@ -121,10 +121,20 @@ export interface ContractDraft {
   pending_decisions: PendingDecision[];
 }
 
+export interface ValidationIssue {
+  code: string;
+  message: string;
+  step: BuilderStep['id'];
+  field?: string | null;
+  subject?: string | null;
+}
+
 export interface ValidationResult {
   valid: boolean;
   errors: string[];
   identity: string | null;
+  /** Metadados aditivos para navegação; clientes antigos podem ignorar. */
+  issues?: ValidationIssue[];
 }
 
 export interface DraftEffects {
@@ -913,6 +923,92 @@ export function observedDecisionItems(current: ContractDraft): ObservedDecisionI
 
 export type DependencyDecisionState = 'pending' | 'allowed' | 'rejected';
 
+/// Filtro de estado para a lista de dependências observadas.
+export type DependencyDecisionFilter = 'all' | 'pending' | 'allowed' | 'rejected';
+
+/// Conta decisões por estado para um conjunto de itens.
+export function dependencyDecisionCounts(
+  current: ContractDraft,
+  items: ObservedDecisionItem[],
+): { total: number; pending: number; allowed: number; rejected: number } {
+  let pending = 0;
+  let allowed = 0;
+  let rejected = 0;
+  for (const item of items) {
+    const state = dependencyDecisionState(current, item, item.selected ?? item.moduleName ?? '');
+    if (state === 'allowed') allowed += 1;
+    else if (state === 'rejected') rejected += 1;
+    else pending += 1;
+  }
+  return { total: items.length, pending, allowed, rejected };
+}
+
+/// Filtra relações por texto e por estado da decisão.
+export function filterObservedDependencyItems(
+  current: ContractDraft,
+  items: ObservedDecisionItem[],
+  query: string,
+  state: DependencyDecisionFilter,
+): ObservedDecisionItem[] {
+  const q = query.trim().toLowerCase();
+  return items.filter((item) => {
+    const selected = item.selected ?? item.moduleName ?? '';
+    const decision = dependencyDecisionState(current, item, selected);
+    if (state !== 'all' && decision !== state) return false;
+    if (!q) return true;
+    const haystack = [
+      item.source,
+      item.target,
+      item.detail,
+      item.moduleName ?? '',
+      item.selected ?? '',
+      item.resolution,
+      dependencyDecisionLabel(decision),
+    ]
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(q);
+  });
+}
+
+export interface ObservedDependencyGroup {
+  key: string;
+  label: string;
+  items: ObservedDecisionItem[];
+  counts: { total: number; pending: number; allowed: number; rejected: number };
+}
+
+/// Agrupa relações por módulo de origem (ou ambiguidade) para reduzir rolagem.
+export function groupObservedDependencyItems(
+  current: ContractDraft,
+  items: ObservedDecisionItem[],
+): ObservedDependencyGroup[] {
+  const groups = new Map<string, ObservedDependencyGroup>();
+  for (const item of items) {
+    const key = item.moduleName ?? item.ambiguitySubject ?? `source:${item.source}`;
+    const label = item.moduleName
+      ? `Módulo de origem: ${item.moduleName}`
+      : item.ambiguitySubject
+        ? `Origem ambígua: ${item.ambiguitySubject}`
+        : `Origem: ${item.source}`;
+    const group = groups.get(key) ?? {
+      key,
+      label,
+      items: [],
+      counts: { total: 0, pending: 0, allowed: 0, rejected: 0 },
+    };
+    group.items.push(item);
+    const state = dependencyDecisionState(current, item, item.selected ?? item.moduleName ?? '');
+    group.counts.total += 1;
+    group.counts[state] += 1;
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((a, b) => {
+    if (a.counts.pending !== b.counts.pending) return b.counts.pending - a.counts.pending;
+    return a.label.localeCompare(b.label, 'pt-BR');
+  });
+}
+
 /// Estado atual da decisão para uma relação observada, calculado a partir do rascunho.
 export function dependencyDecisionState(
   current: ContractDraft,
@@ -980,8 +1076,23 @@ export interface ValidationIssueLink {
   text: string;
 }
 
-/// Localiza a etapa mais provável para um erro de validação do núcleo.
-export function validationIssueLink(message: string): ValidationIssueLink | null {
+function labelForIssue(issue: Pick<ValidationIssue, 'step' | 'code' | 'subject' | 'message'>): string {
+  if (issue.code === 'builder.module_not_confirmed' && issue.subject) return `Abrir módulo ${issue.subject}`;
+  if (issue.step === 'dependencias') return issue.code === 'builder.ambiguity_unresolved' ? 'Abrir ambiguidades/dependências' : 'Abrir dependências';
+  if (issue.step === 'camadas') return 'Abrir camadas';
+  if (issue.step === 'dominios') return 'Abrir domínios';
+  if (issue.step === 'excecoes') return 'Abrir exceções';
+  if (issue.step === 'regras') return 'Abrir regras';
+  if (issue.step === 'modulos') return 'Abrir módulos/escopo';
+  return 'Ver detalhes';
+}
+
+/// Localiza a etapa mais provável para um erro de validação.
+/// Prefere metadados estruturados do núcleo e usa regex apenas como fallback.
+export function validationIssueLink(message: string, issue?: ValidationIssue): ValidationIssueLink | null {
+  if (issue) {
+    return { step: issue.step, label: labelForIssue(issue), text: issue.message || message };
+  }
   const moduleMatch = message.match(/m[oó]dulo ainda n[ãa]o confirmado:\s*(.+)$/i);
   if (moduleMatch) {
     return { step: 'modulos', label: `Abrir módulo ${moduleMatch[1]}`, text: message };

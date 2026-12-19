@@ -8,6 +8,7 @@ import { ask } from '@tauri-apps/plugin-dialog';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { useCallback, useEffect, useState } from 'react';
 
+import { logFrontendEvent } from './diagnostics.js';
 import AiContextPanel from './AiContextPanel.js';
 import { contextTargetLabel, copyText } from './aiContextView.js';
 import BuilderWizard from './BuilderWizard.js';
@@ -82,14 +83,26 @@ export default function App() {
   const [aiContextBusy, setAiContextBusy] = useState(false);
 
   useEffect(() => {
+    logFrontendEvent('app.mounted');
+    const boot = document.getElementById('boot-status');
+    if (boot) {
+      boot.remove();
+    }
+  }, []);
+
+  useEffect(() => {
     let ativo = true;
+    logFrontendEvent('app.database_load_start');
     invoke<string>('default_database')
       .then((path) => {
         if (ativo) {
           setDatabase(path);
+          logFrontendEvent('app.database_load_ok', { path });
         }
       })
-      .catch(() => {
+      .catch((error) => {
+        const message = error instanceof Error ? error.message : String(error);
+        logFrontendEvent('app.database_load_error', { message });
         if (ativo) {
           setDatabase('data/auditor.db');
         }

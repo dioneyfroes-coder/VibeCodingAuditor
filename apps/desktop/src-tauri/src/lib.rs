@@ -5,8 +5,10 @@
 //! produzidos pelo núcleo.
 
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use auditor_core::ai_context;
 use auditor_core::analysis::{self, Analysis};
@@ -33,6 +35,71 @@ const REGISTERED_PROJECTS: &str = "registered-projects.txt";
 /// Caminho do manifesto dentro do diretório de dados fornecido por Tauri.
 fn registration_file(app_data_dir: &Path) -> PathBuf {
     app_data_dir.join(REGISTERED_PROJECTS)
+}
+
+static LOG_FILE: OnceLock<PathBuf> = OnceLock::new();
+
+fn now_ms() -> u128 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0)
+}
+
+fn init_diagnostics(app_data_dir: &Path) -> PathBuf {
+    let log_path = app_data_dir.join("desktop-startup.log");
+    let _ = fs::create_dir_all(app_data_dir);
+    let _ = LOG_FILE.set(log_path.clone());
+    log_event(
+        "desktop.start",
+        &format!(
+            "pid={} version={}",
+            std::process::id(),
+            env!("CARGO_PKG_VERSION")
+        ),
+    );
+    log_event("desktop.app_data_dir", &app_data_dir.to_string_lossy());
+    log_path
+}
+
+fn log_event(kind: &str, message: &str) {
+    let Some(path) = LOG_FILE.get() else {
+        return;
+    };
+    if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(
+            file,
+            "[{}] {} {}",
+            now_ms(),
+            kind,
+            message.replace('\n', "\\n")
+        );
+    }
+}
+
+fn install_panic_hook() {
+    std::panic::set_hook(Box::new(|info| {
+        let payload = if let Some(s) = info.payload().downcast_ref::<&str>() {
+            (*s).to_owned()
+        } else if let Some(s) = info.payload().downcast_ref::<String>() {
+            s.clone()
+        } else {
+            "panic sem mensagem".to_owned()
+        };
+        let location = info
+            .location()
+            .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
+            .unwrap_or_else(|| "local desconhecido".to_owned());
+        log_event("desktop.panic", &format!("{location} - {payload}"));
+    }));
+}
+
+/// Recebe eventos de diagnóstico do frontend (JS) e grava no log local.
+#[tauri::command]
+fn log_frontend_event(event: String, payload: String) -> Result<(), String> {
+    let trimmed: String = payload.chars().take(4000).collect();
+    log_event("frontend", &format!("{event} {trimmed}"));
+    Ok(())
 }
 
 /// Registra uma raiz sem resolver links simbólicos e sem duplicar linhas.
@@ -278,9 +345,32 @@ async fn select_project_folder(
 
 /// Inicia a aplicação com apenas os comandos explícitos acima disponíveis.
 pub fn run() {
+    install_panic_hook();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .setup(|app| {
+            let app_data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+            let log_path = init_diagnostics(&app_data_dir);
+            log_event("desktop.setup", "setup iniciado");
+            if app.get_webview_window("main").is_some() {
+                log_event("desktop.window", "janela principal encontrada");
+            } else {
+                log_event("desktop.window", "janela principal NAO encontrada");
+            }
+            log_event("desktop.log_file", &log_path.to_string_lossy());
+            Ok(())
+        })
+        .on_page_load(|window, payload| {
+            let event = match payload.event() {
+                tauri::webview::PageLoadEvent::Started => "started",
+                tauri::webview::PageLoadEvent::Finished => "finished",
+            };
+            log_event(
+                "desktop.page_load",
+                &format!("label={} {event} url={}", window.label(), payload.url()),
+            );
+        })
         .invoke_handler(tauri::generate_handler![
             default_database,
             audit_project,
@@ -300,10 +390,17 @@ pub fn run() {
             history_list,
             history_record,
             register_project,
-            select_project_folder
+            select_project_folder,
+            log_frontend_event
         ])
-        .run(tauri::generate_context!())
-        .expect("falha ao iniciar a aplicação desktop");
+        .build(tauri::generate_context!())
+        .expect("falha ao iniciar a aplicação desktop")
+        .run(|_app, event| match &event {
+            tauri::RunEvent::ExitRequested { .. } => log_event("desktop.exit_requested", ""),
+            tauri::RunEvent::Exit => log_event("desktop.exit", ""),
+            tauri::RunEvent::Ready => log_event("desktop.ready", ""),
+            _ => {}
+        });
 }
 
 #[cfg(test)]

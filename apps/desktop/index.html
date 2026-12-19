@@ -6,7 +6,13 @@
     <meta name="color-scheme" content="dark" />
     <title>Vibe Coding Auditor</title>
   </head>
-  <body style="background:#0f1724;color:#e6edf7;">
+  <body style="background:#0f1724;color:#e6edf7;margin:0;">
+    <div id="boot-status" style="font:14px/1.4 ui-sans-serif,system-ui,Segoe UI,Arial,sans-serif;padding:16px;color:#c9d7e6;background:#0f1724;min-height:100vh;box-sizing:border-box;">
+      <strong style="display:block;font-size:16px;color:#e6edf7;margin-bottom:8px;">Vibe Coding Auditor</strong>
+      <div id="boot-status-text">Iniciando interface...</div>
+      <div id="boot-status-detail" style="margin-top:8px;color:#9fb0c3;white-space:pre-wrap;"></div>
+      <noscript style="display:block;margin-top:12px;color:#ffb4b4;">JavaScript desativado. A interface não pode iniciar.</noscript>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

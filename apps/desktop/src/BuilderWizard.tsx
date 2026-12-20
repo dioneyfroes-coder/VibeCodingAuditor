@@ -124,7 +124,7 @@ interface BuilderWizardProps {
 
   onClose: () => void;
 
-  /// Atualiza o estado externo depois de uma grava├º├úo aprovada.
+  /// Atualiza o estado externo depois de uma gravação aprovada.
 
   onSaved?: () => Promise<void> | void;
 
@@ -132,7 +132,7 @@ interface BuilderWizardProps {
 
 
 
-/// Linhas de texto viram padr├Áes; linhas vazias n├úo s├úo enviadas ao n├║cleo.
+/// Linhas de texto viram padrões; linhas vazias não são enviadas ao núcleo.
 
 function patternLines(value: string): string[] {
 
@@ -156,7 +156,7 @@ function patternText(patterns: string[]): string {
 
 
 
-/// Assistente somente leitura at├® a confirma├º├úo final da Etapa 4.6.
+/// Assistente somente leitura até a confirmação final da Etapa 4.6.
 
 export default function BuilderWizard({ root, onStatus, onClose, onSaved }: BuilderWizardProps) {
 
@@ -260,7 +260,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
 
 
-  /// Toda edi├º├úo invalida a pr├®via e qualquer confirma├º├úo anterior.
+  /// Toda edição invalida a prévia e qualquer confirmação anterior.
 
   const mutate = (change: (current: ContractDraft) => ContractDraft) => {
 
@@ -284,7 +284,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
 
 
-  /// O preset de camadas vem do n├║cleo; a interface n├úo repete dire├º├Áes permitidas.
+  /// O preset de camadas vem do núcleo; a interface não repete direções permitidas.
 
   const chooseProfile = async (profile: ContractDraft['profile']) => {
 
@@ -304,7 +304,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
 
 
-  /// Primeira pergunta: escolhe um perfil j├í suportado pelo n├║cleo, sem gravar nada.
+  /// Primeira pergunta: escolhe um perfil já suportado pelo núcleo, sem gravar nada.
 
   const chooseSimple = (id: BuilderChoiceId) => {
 
@@ -380,7 +380,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
 
 
-  /// Grava├º├úo acontece somente depois da segunda confirma├º├úo expl├¡cita.
+  /// Gravação acontece somente depois da segunda confirmação explícita.
 
   const confirmSave = async () => {
 
@@ -420,7 +420,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
         builderStatus(
 
-          `${savedOutcomeLine(outcome)} ┬À ${outcome.replaced ? 'contrato substitu├¡do' : 'contrato criado'}`,
+          `${savedOutcomeLine(outcome)} · ${outcome.replaced ? 'contrato substituído' : 'contrato criado'}`,
 
           'success',
 
@@ -474,7 +474,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
         <p className="detail">Raiz: {root}</p>
 
-        <p className="detail">Carregando descoberta e rascunhoÔÇª</p>
+        <p className="detail">Carregando descoberta e rascunho…</p>
 
       </section>
 
@@ -546,9 +546,9 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
         <p className="detail">
 
-          Esta aba mostra apenas o que o programa encontrou. Nada aqui vira regra ou aprova├º├úo
+          Esta aba mostra apenas o que o programa encontrou. Nada aqui vira regra ou aprovação
 
-          automaticamente; as decis├Áes ficam nas pr├│ximas etapas.
+          automaticamente; as decisões ficam nas próximas etapas.
 
         </p>
 
@@ -556,13 +556,13 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
           <li>
 
-            <strong>{moduleCount}</strong> m├│dulo(s) candidato(s)
+            <strong>{moduleCount}</strong> módulo(s) candidato(s)
 
           </li>
 
           <li>
 
-            <strong>{dependencyCount}</strong> rela├º├úo(├Áes) observada(s)
+            <strong>{dependencyCount}</strong> relação(ões) observada(s)
 
           </li>
 
@@ -574,7 +574,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
           <li>
 
-            <strong>{attentionCount}</strong> ponto(s) de aten├º├úo
+            <strong>{attentionCount}</strong> ponto(s) de atenção
 
           </li>
 
@@ -582,7 +582,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
         <details className="builder-details">
 
-          <summary>M├│dulos candidatos ({moduleCount})</summary>
+          <summary>Módulos candidatos ({moduleCount})</summary>
 
           {moduleCount > 0 ? (
 
@@ -612,7 +612,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
           ) : (
 
-            <p className="detail">Nenhum m├│dulo candidato; ├® poss├¡vel configurar manualmente.</p>
+            <p className="detail">Nenhum módulo candidato; é possível configurar manualmente.</p>
 
           )}
 
@@ -620,7 +620,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
         <details className="builder-details">
 
-          <summary>Rela├º├Áes observadas ({dependencyCount})</summary>
+          <summary>Relações observadas ({dependencyCount})</summary>
 
           {dependencyCount > 0 ? (
 
@@ -630,7 +630,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
                 <li key={keyFor(dependency.source, dependency.target)}>
 
-                  <code>{dependency.source}</code> ÔåÆ <code>{dependency.target}</code> [
+                  <code>{dependency.source}</code> → <code>{dependency.target}</code> [
 
                   {dependency.resolution}]
 
@@ -638,7 +638,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
                   {dependency.evidence && (
 
-                    <div className="detail">evid├¬ncia: {evidenceLine(dependency.evidence)}</div>
+                    <div className="detail">evidência: {evidenceLine(dependency.evidence)}</div>
 
                   )}
 
@@ -650,7 +650,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
           ) : (
 
-            <p className="detail">Nenhuma rela├º├úo observada nos analisadores dispon├¡veis.</p>
+            <p className="detail">Nenhuma relação observada nos analisadores disponíveis.</p>
 
           )}
 
@@ -668,7 +668,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
                 <li key={language.extension}>
 
-                  {language.extension}: {language.files} arquivo(s) ┬À{' '}
+                  {language.extension}: {language.files} arquivo(s) ·{' '}
 
                   {language.analyzer ?? 'sem analisador'}
 
@@ -688,7 +688,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
         <details className="builder-details">
 
-          <summary>Ambiguidades e limita├º├Áes ({attentionCount})</summary>
+          <summary>Ambiguidades e limitações ({attentionCount})</summary>
 
           <ul className="detail">
 
@@ -716,7 +716,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
           <p className="detail">
 
-            {draft.pending_decisions.length} decis├úo(├Áes) pendente(s) registrada(s) no rascunho.
+            {draft.pending_decisions.length} decisão(ões) pendente(s) registrada(s) no rascunho.
 
           </p>
 
@@ -756,7 +756,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
       <label>
 
-        Inclus├Áes (um padr├úo por linha)
+        Inclusões (um padrão por linha)
 
         <textarea
 
@@ -778,7 +778,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
       <label>
 
-        Exclus├Áes (um padr├úo por linha)
+        Exclusões (um padrão por linha)
 
         <textarea
 
@@ -798,7 +798,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
       </label>
 
-      <p className="detail">O contrato gerado ser├í v3, mesmo ao revisar um contrato v1 ou v2.</p>
+      <p className="detail">O contrato gerado será v3, mesmo ao revisar um contrato v1 ou v2.</p>
 
     </>
 
@@ -812,9 +812,9 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
       <p className="detail">
 
-        Escolha como o projeto ser├í dividido. A op├º├úo define a proposta inicial de camadas; nada
+        Escolha como o projeto será dividido. A opção define a proposta inicial de camadas; nada
 
-        ├® gravado at├® a confirma├º├úo final.
+        é gravado até a confirmação final.
 
       </p>
 
@@ -822,25 +822,25 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
       <section className="builder-explain">
 
-        <h4>M├│dulo e camada: qual ├® a diferen├ºa?</h4>
+        <h4>Módulo e camada: qual é a diferença?</h4>
 
         <p>
 
-          <strong>M├│dulo</strong> ├® uma parte do projeto, como uma pasta ou pacote com uma
+          <strong>Módulo</strong> é uma parte do projeto, como uma pasta ou pacote com uma
 
-          responsabilidade pr├│pria. <strong>Camada</strong> ├® um grupo de m├│dulos que obedece ├á
+          responsabilidade própria. <strong>Camada</strong> é um grupo de módulos que obedece à
 
-          mesma dire├º├úo de depend├¬ncia.
+          mesma direção de dependência.
 
         </p>
 
         <p>
 
-          Um exemplo comum ├® <code>interface</code> ÔåÆ <code>aplica├º├úo</code> ÔåÆ{' '}
+          Um exemplo comum é <code>interface</code> → <code>aplicação</code> →{' '}
 
-          <code>n├║cleo</code>: a interface pode usar a aplica├º├úo, que pode usar o n├║cleo, mas o
+          <code>núcleo</code>: a interface pode usar a aplicação, que pode usar o núcleo, mas o
 
-          n├║cleo n├úo deve depender da interface.
+          núcleo não deve depender da interface.
 
         </p>
 
@@ -850,7 +850,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
         Estilo atual: <code>{draft.style}</code>. Perfis em camadas gravam{' '}
 
-        <code>architecture.layers</code>; a estrutura b├ísica n├úo cria camadas obrigat├│rias.
+        <code>architecture.layers</code>; a estrutura básica não cria camadas obrigatórias.
 
       </p>
 
@@ -866,11 +866,11 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
       <p className="detail">
 
-        M├│dulos s├úo as partes do projeto. Cada um tem um nome, um caminho de arquivos e uma
+        Módulos são as partes do projeto. Cada um tem um nome, um caminho de arquivos e uma
 
-        responsabilidade em texto livre. Confirme os m├│dulos sugeridos pela descoberta ou ajuste
+        responsabilidade em texto livre. Confirme os módulos sugeridos pela descoberta ou ajuste
 
-        os que n├úo representam uma parte real.
+        os que não representam uma parte real.
 
       </p>
 
@@ -878,7 +878,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
         <p className="detail">
 
-          Na pr├│xima aba, estes m├│dulos ser├úo agrupados em camadas.
+          Na próxima aba, estes módulos serão agrupados em camadas.
 
         </p>
 
@@ -888,7 +888,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
         <div className="builder-empty">
 
-          <p className="detail">Nenhum m├│dulo no rascunho.</p>
+          <p className="detail">Nenhum módulo no rascunho.</p>
 
           <button type="button" onClick={() => setStep(0)}>
 
@@ -988,7 +988,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
                 />
 
-                Confirmar que este m├│dulo faz parte da arquitetura
+                Confirmar que este módulo faz parte da arquitetura
 
               </label>
 
@@ -998,7 +998,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
                   {module.evidence.map((evidence) => (
 
-                    <li key={evidence}>evid├¬ncia: {evidenceLine(evidence)}</li>
+                    <li key={evidence}>evidência: {evidenceLine(evidence)}</li>
 
                   ))}
 
@@ -1022,7 +1022,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
       <button type="button" onClick={() => mutate(addDraftModule)}>
 
-        Adicionar m├│dulo
+        Adicionar módulo
 
       </button>
 
@@ -1046,19 +1046,19 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
         <p className="detail">
 
-          Camadas agrupam m├│dulos e definem quais grupos podem depender de quais. Exemplo:{' '}
+          Camadas agrupam módulos e definem quais grupos podem depender de quais. Exemplo:{' '}
 
-          <code>interface</code> pode usar <code>aplica├º├úo</code>, que pode usar{' '}
+          <code>interface</code> pode usar <code>aplicação</code>, que pode usar{' '}
 
-          <code>n├║cleo</code>. Um m├│dulo pode ficar em uma camada e uma depend├¬ncia fora das
+          <code>núcleo</code>. Um módulo pode ficar em uma camada e uma dependência fora das
 
-          permiss├Áes vira um achado na auditoria.
+          permissões vira um achado na auditoria.
 
         </p>
 
         {draft.modules.length === 0 && (
 
-          <p className="detail">Nenhum m├│dulo para agrupar. Volte ├á aba M├│dulos.</p>
+          <p className="detail">Nenhum módulo para agrupar. Volte à aba Módulos.</p>
 
         )}
 
@@ -1090,17 +1090,17 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
               <fieldset>
 
-                <legend>M├│dulos nesta camada</legend>
+                <legend>Módulos nesta camada</legend>
 
                 <p className="detail">
 
-                  Marque os m├│dulos que pertencem a <strong>{layer.name}</strong>.
+                  Marque os módulos que pertencem a <strong>{layer.name}</strong>.
 
                 </p>
 
                 {draft.modules.length === 0 ? (
 
-                  <p className="detail">Nenhum m├│dulo dispon├¡vel.</p>
+                  <p className="detail">Nenhum módulo disponível.</p>
 
                 ) : (
 
@@ -1158,7 +1158,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
               <p className="detail">
 
-                Use os nomes exatos das camadas. Deixar em branco n├úo libera depend├¬ncias.
+                Use os nomes exatos das camadas. Deixar em branco não libera dependências.
 
               </p>
 
@@ -1188,25 +1188,25 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
       <p className="detail">
 
-        Dom├¡nios s├úo ├íreas de neg├│cio opcionais, como <code>vendas</code> ou{' '}
+        Domínios são áreas de negócio opcionais, como <code>vendas</code> ou{' '}
 
-        <code>cat├ílogo</code>. Eles n├úo substituem o n├║cleo t├®cnico da aplica├º├úo: o n├║cleo ├®
+        <code>catálogo</code>. Eles não substituem o núcleo técnico da aplicação: o núcleo é
 
-        representado por m├│dulos e camadas. Use dom├¡nios somente se quiser separar ├íreas e
+        representado por módulos e camadas. Use domínios somente se quiser separar áreas e
 
-        controlar depend├¬ncias entre elas.
+        controlar dependências entre elas.
 
       </p>
 
       <p className="detail">
 
-        Um m├│dulo pertence a no m├íximo um dom├¡nio. Se n├úo precisar desse recorte, pode deixar a
+        Um módulo pertence a no máximo um domínio. Se não precisar desse recorte, pode deixar a
 
         lista vazia e seguir.
 
       </p>
 
-      {draft.domains.length === 0 && <p className="detail">Nenhum dom├¡nio declarado.</p>}
+      {draft.domains.length === 0 && <p className="detail">Nenhum domínio declarado.</p>}
 
       <ul className="builder-list">
 
@@ -1216,7 +1216,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
             <label>
 
-              Nome do dom├¡nio
+              Nome do domínio
 
               <input
 
@@ -1234,7 +1234,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
             <label>
 
-              M├│dulos do dom├¡nio (separados por v├¡rgula)
+              Módulos do domínio (separados por vírgula)
 
               <input
 
@@ -1256,7 +1256,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
             <label>
 
-              Dom├¡nios que este pode usar (separados por v├¡rgula)
+              Domínios que este pode usar (separados por vírgula)
 
               <input
 
@@ -1290,7 +1290,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
       <button type="button" onClick={() => mutate(addDraftDomain)}>
 
-        Adicionar dom├¡nio
+        Adicionar domínio
 
       </button>
 
@@ -1306,9 +1306,9 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
       <p className="detail">
 
-        Regras s├úo declarativas: apenas escopo, origem, destino e severidade. Nenhum texto livre
+        Regras são declarativas: apenas escopo, origem, destino e severidade. Nenhum texto livre
 
-        ├® executado.
+        é executado.
 
       </p>
 
@@ -1360,11 +1360,11 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
                 >
 
-                  <option value="module">m├│dulo</option>
+                  <option value="module">módulo</option>
 
                   <option value="layer">camada</option>
 
-                  <option value="domain">dom├¡nio</option>
+                  <option value="domain">domínio</option>
 
                 </select>
 
@@ -1428,7 +1428,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
                   <option value="error">erro</option>
 
-                  <option value="needs_review">precisa de revis├úo</option>
+                  <option value="needs_review">precisa de revisão</option>
 
                 </select>
 
@@ -1484,13 +1484,13 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
       <p className="detail">
 
-        Cada exce├º├úo precisa de justificativa. Ela suprime o achado, mas permanece vis├¡vel no
+        Cada exceção precisa de justificativa. Ela suprime o achado, mas permanece visível no
 
-        relat├│rio e no hist├│rico; <code>expires_on</code> ├® s├│ data de revis├úo humana.
+        relatório e no histórico; <code>expires_on</code> é só data de revisão humana.
 
       </p>
 
-      {draft.exceptions.length === 0 && <p className="detail">Nenhuma exce├º├úo declarada.</p>}
+      {draft.exceptions.length === 0 && <p className="detail">Nenhuma exceção declarada.</p>}
 
       <ul className="builder-list">
 
@@ -1574,7 +1574,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
               <label>
 
-                Revis├úo em (opcional)
+                Revisão em (opcional)
 
                 <input
 
@@ -1628,7 +1628,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
       <button type="button" onClick={() => mutate(addDraftException)}>
 
-        Adicionar exce├º├úo
+        Adicionar exceção
 
       </button>
 
@@ -1823,9 +1823,9 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
     return (
 
-      <section className="comparison" aria-label="Compara├º├úo entre descoberta e conformidade">
+      <section className="comparison" aria-label="Comparação entre descoberta e conformidade">
 
-        <h3>Depois da grava├º├úo</h3>
+        <h3>Depois da gravação</h3>
 
         <p className="status-success">{savedOutcomeLine(saveOutcome)}</p>
 
@@ -1833,13 +1833,13 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
           <div>
 
-            <h4>Observa├º├Áes da descoberta</h4>
+            <h4>Observações da descoberta</h4>
 
-            <p className="detail">Fatos observados, sem classifica├º├úo de viola├º├úo.</p>
+            <p className="detail">Fatos observados, sem classificação de violação.</p>
 
             {observations.length === 0 ? (
 
-              <p className="detail">Nenhuma observa├º├úo registrada.</p>
+              <p className="detail">Nenhuma observação registrada.</p>
 
             ) : (
 
@@ -1859,9 +1859,9 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
           <div>
 
-            <h4>Viola├º├Áes e revis├Áes da conformidade</h4>
+            <h4>Violações e revisões da conformidade</h4>
 
-            <p className="detail">Achados do contrato aprovado pelo usu├írio.</p>
+            <p className="detail">Achados do contrato aprovado pelo usuário.</p>
 
             {compliance.length === 0 ? (
 
@@ -1885,13 +1885,13 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
           <div>
 
-            <h4>Exce├º├Áes aplicadas</h4>
+            <h4>Exceções aplicadas</h4>
 
-            <p className="detail">Dispensas ficam vis├¡veis; nenhum achado ├® ocultado em sil├¬ncio.</p>
+            <p className="detail">Dispensas ficam visíveis; nenhum achado é ocultado em silêncio.</p>
 
             {waivers.length === 0 ? (
 
-              <p className="detail">Nenhuma exce├º├úo aplicada.</p>
+              <p className="detail">Nenhuma exceção aplicada.</p>
 
             ) : (
 
@@ -1925,7 +1925,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
       {validation === null ? (
 
-        <p className="detail">Valide o rascunho para ver a pr├®via e os efeitos das regras.</p>
+        <p className="detail">Valide o rascunho para ver a prévia e os efeitos das regras.</p>
 
       ) : (
 
@@ -1989,11 +1989,11 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
       )}
 
-      <h3>Pr├®via do contrato</h3>
+      <h3>Prévia do contrato</h3>
 
       {preview === null ? (
 
-        <p className="detail">Pr├®via indispon├¡vel enquanto houver decis├Áes pendentes.</p>
+        <p className="detail">Prévia indisponível enquanto houver decisões pendentes.</p>
 
       ) : (
 
@@ -2005,11 +2005,11 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
         <>
 
-          <h3>Diferen├ºas em auditor.toml</h3>
+          <h3>Diferenças em auditor.toml</h3>
 
           <p className="detail">
 
-            {diffSummary(diff)} ┬À {diff.exists ? 'substitui├º├úo' : 'cria├º├úo'}
+            {diffSummary(diff)} · {diff.exists ? 'substituição' : 'criação'}
 
           </p>
 
@@ -2033,7 +2033,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
           ) : (
 
-            <p className="detail">O contrato atual j├í corresponde ao rascunho aprovado.</p>
+            <p className="detail">O contrato atual já corresponde ao rascunho aprovado.</p>
 
           )}
 
@@ -2055,7 +2055,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
             <p className="hint">
 
-              O n├║cleo revalidar├í o rascunho, reabrir├í o arquivo gravado e executar├í a conformidade.
+              O núcleo revalidará o rascunho, reabrirá o arquivo gravado e executará a conformidade.
 
             </p>
 
@@ -2063,7 +2063,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
               <button type="button" disabled={busy} onClick={confirmSave}>
 
-                {busy ? 'GravandoÔÇª' : 'Confirmar grava├º├úo'}
+                {busy ? 'Gravando…' : 'Confirmar gravação'}
 
               </button>
 
@@ -2095,7 +2095,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
       {saveOutcome === null && (
 
-        <p className="hint">Nenhum arquivo foi alterado at├® a confirma├º├úo final.</p>
+        <p className="hint">Nenhum arquivo foi alterado até a confirmação final.</p>
 
       )}
 
@@ -2163,7 +2163,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
       <h3>
 
-        Etapa {stepIndex + 1} de {steps.length} ÔÇö {current.label}
+        Etapa {stepIndex + 1} de {steps.length} — {current.label}
 
       </h3>
 
@@ -2193,7 +2193,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
             <button type="button" onClick={() => setStep(nextStep(stepIndex))}>
 
-              Pr├│xima
+              Próxima
 
             </button>
 
@@ -2201,7 +2201,7 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
 
             <button type="button" disabled={busy} onClick={review}>
 
-              {busy ? 'ValidandoÔÇª' : 'Validar rascunho'}
+              {busy ? 'Validando…' : 'Validar rascunho'}
 
             </button>
 

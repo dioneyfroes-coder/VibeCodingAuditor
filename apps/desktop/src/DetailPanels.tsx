@@ -12,7 +12,7 @@ import {
   type DiscoveryReport,
 } from './builderFlow.js';
 import { historyChangeLines } from './checkupView.js';
-import type { Analysis, DependencyKind, RunSummary } from './model.js';
+import type { Analysis, DependencyEdge, DependencyKind, RunSummary } from './model.js';
 import { coverageLabel, dependencyListLabel, historyRunLine } from './reportView.js';
 
 const EDGE_COLORS: Record<DependencyKind, string> = {
@@ -178,10 +178,33 @@ export function DiscoveryPanel({
 }
 
 export function GraphPanel({ analysis }: { analysis: Analysis }) {
+  /// Origens e destinos entram no mapa: uma aresta vinda de arquivo não pode
+  /// começar em um índice inexistente e parecer uma bolha isolada.
   const graphNodes = Array.from(
-    new Set([...analysis.modules, ...analysis.edges.map((edge) => edge.to)]),
+    new Set([
+      ...analysis.modules,
+      ...analysis.edges.flatMap((edge) => [edge.from, edge.to]),
+    ]),
   ).sort();
   const nodeIndexOf = (name: string) => graphNodes.indexOf(name);
+  const connectedNodes = new Set(
+    analysis.edges.flatMap((edge) => [edge.from, edge.to]),
+  );
+  const isolatedNodes = graphNodes.filter((node) => !connectedNodes.has(node));
+  /// Várias evidências da mesma relação viram uma única linha; a lista completa
+  /// continua disponível abaixo do mapa.
+  const drawnEdges = Array.from(
+    new Map<string, DependencyEdge>(
+      analysis.edges.map((edge) => [
+        `${edge.from}\u0000${edge.to}\u0000${edge.kind}`,
+        edge,
+      ]),
+    ).values(),
+  );
+  const shortLabel = (node: string) => {
+    const parts = node.split(/[\\/]/);
+    return parts[parts.length - 1];
+  };
 
   return (
     <div id="painel-grafo">
@@ -221,12 +244,12 @@ export function GraphPanel({ analysis }: { analysis: Analysis }) {
                 <path d="M0,0 L8,4 L0,8 Z" fill="#9fb0c9" />
               </marker>
             </defs>
-            {analysis.edges.map((edge) => {
+            {drawnEdges.map((edge) => {
               const source = nodePosition(nodeIndexOf(edge.from), graphNodes.length);
               const target = nodePosition(nodeIndexOf(edge.to), graphNodes.length);
               return (
                 <line
-                  key={`${edge.from}-${edge.to}-${edge.path}-${edge.line ?? 0}`}
+                  key={`${edge.from}-${edge.to}-${edge.kind}`}
                   x1={source.x}
                   y1={source.y}
                   x2={target.x}
@@ -240,8 +263,10 @@ export function GraphPanel({ analysis }: { analysis: Analysis }) {
             {graphNodes.map((node, index) => {
               const position = nodePosition(index, graphNodes.length);
               const declared = analysis.modules.includes(node);
+              const label = shortLabel(node);
               return (
                 <g key={node}>
+                  <title>{node}</title>
                   <circle
                     cx={position.x}
                     cy={position.y}
@@ -254,20 +279,31 @@ export function GraphPanel({ analysis }: { analysis: Analysis }) {
                     x={position.x}
                     y={position.y + 4}
                     textAnchor="middle"
-                    fontSize="11"
+                    fontSize={label.length > 18 ? 9 : 11}
                     fill="#e6edf7"
                   >
-                    {node}
+                    {label}
                   </text>
                 </g>
               );
             })}
           </svg>
           <details className="detalhe-bloco">
-            <summary>Ver as {analysis.edges.length} ligações</summary>
+            <summary>
+              Ver as {analysis.edges.length} ligações ({drawnEdges.length} no mapa)
+            </summary>
             <p className="detail">{dependencyListLabel(analysis.edges)}</p>
           </details>
           <p className="detail">Pontos tracejados ficam fora do contrato.</p>
+          {isolatedNodes.length > 0 && (
+            <p className="detail" id="grafo-sem-ligacao">
+              Sem ligação observada: {isolatedNodes.join(', ')}.
+            </p>
+          )}
+          <p className="detail">
+            Ligações entre processos ficam na descoberta; este mapa mostra apenas dependências
+            estáticas observadas.
+          </p>
           {analysis.limitations.length > 0 && (
             <details className="detalhe-bloco">
               <summary>O que este mapa não cobre ({analysis.limitations.length})</summary>

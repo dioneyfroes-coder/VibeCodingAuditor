@@ -11,6 +11,7 @@ use serde::Serialize;
 use crate::analysis::{Analysis, AnalysisCoverage, describe_unsupported_code_extensions};
 use crate::audit::{ContractStatus, DiscoveryReport, ExecutionMode, execution_mode_label};
 use crate::contract::Contract;
+use crate::discovery::architecture_patterns::ArchitecturePatternObservation;
 use crate::discovery::components::ComponentTopology;
 use crate::discovery::integrations::{ComponentCoverage, IntegrationObservation};
 use crate::discovery::{Inventory, SkipReason, SkippedEntry};
@@ -866,6 +867,10 @@ impl DiscoveryReport {
                 self.candidates.components.len()
             ),
             format!(
+                "Padrões arquiteturais (hipóteses): {}",
+                self.candidates.architecture_patterns.len()
+            ),
+            format!(
                 "Integrações entre processos: {}",
                 self.candidates.integrations.len()
             ),
@@ -983,6 +988,7 @@ impl DiscoveryReport {
 
         lines.extend(component_text_lines(&self.candidates.components));
         lines.extend(topology_text_lines(&self.candidates.component_topology));
+        lines.extend(pattern_text_lines(&self.candidates.architecture_patterns));
         lines.extend(integration_text_lines(&self.candidates.integrations));
 
         if !self.analysis.external_packages.is_empty() {
@@ -1041,6 +1047,10 @@ impl DiscoveryReport {
             format!(
                 "- Componentes reconhecidos: {}",
                 self.candidates.components.len()
+            ),
+            format!(
+                "- Padrões arquiteturais (hipóteses): {}",
+                self.candidates.architecture_patterns.len()
             ),
             format!(
                 "- Integrações entre processos: {}",
@@ -1171,6 +1181,9 @@ impl DiscoveryReport {
 
         lines.extend(component_markdown_lines(&self.candidates.components));
         lines.extend(topology_markdown_lines(&self.candidates.component_topology));
+        lines.extend(pattern_markdown_lines(
+            &self.candidates.architecture_patterns,
+        ));
         lines.extend(integration_markdown_lines(&self.candidates.integrations));
 
         if !self.analysis.external_packages.is_empty() {
@@ -1456,6 +1469,104 @@ fn topology_markdown_lines(topology: &ComponentTopology) -> Vec<String> {
         lines.push(format!("- **Ressalva:** {}", markdown_text(limitation)));
     }
     lines
+}
+
+/// Linhas de texto que descrevem padrões como hipóteses, não como veredito.
+fn pattern_text_lines(patterns: &[ArchitecturePatternObservation]) -> Vec<String> {
+    if patterns.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec![
+        String::new(),
+        "Padrões arquiteturais (hipóteses):".to_owned(),
+    ];
+    for pattern in patterns {
+        lines.push(format!(
+            "  - {} [{}] — {} (confiança {})",
+            pattern.name,
+            pattern.id,
+            pattern.state.label(),
+            pattern.confidence.as_str()
+        ));
+        for evidence in pattern.evidence.iter().take(6) {
+            lines.push(format!(
+                "      evidência: {} ({})",
+                evidence.detail,
+                pattern_location(evidence.path.as_str(), evidence.line)
+            ));
+        }
+        if pattern.evidence.len() > 6 {
+            lines.push(format!(
+                "      +{} outras evidências",
+                pattern.evidence.len() - 6
+            ));
+        }
+        for contradiction in &pattern.contradictions {
+            lines.push(format!("      sinal contrário: {contradiction}"));
+        }
+        for limitation in &pattern.limitations {
+            lines.push(format!("      ressalva: {limitation}"));
+        }
+    }
+    lines
+}
+
+/// Seção Markdown dos padrões, mantendo identificadores e limitações visíveis.
+fn pattern_markdown_lines(patterns: &[ArchitecturePatternObservation]) -> Vec<String> {
+    if patterns.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec![
+        String::new(),
+        "## Padrões arquiteturais (hipóteses)".to_owned(),
+    ];
+    for pattern in patterns {
+        lines.push(String::new());
+        lines.push(format!("### {}", markdown_text(pattern.name)));
+        lines.push(format!(
+            "- **Identificador:** `{}`",
+            markdown_text(pattern.id)
+        ));
+        lines.push(format!(
+            "- **Estado:** {} — confiança {}",
+            pattern.state.label(),
+            markdown_text(pattern.confidence.as_str())
+        ));
+        lines.push(
+            "- **Interpretação:** estrutura compatível com a hipótese; não é aprovação de arquitetura."
+                .to_owned(),
+        );
+        for evidence in pattern.evidence.iter().take(6) {
+            lines.push(format!(
+                "- **Evidência:** {} (`{}`)",
+                markdown_text(&evidence.detail),
+                markdown_text(&pattern_location(evidence.path.as_str(), evidence.line))
+            ));
+        }
+        if pattern.evidence.len() > 6 {
+            lines.push(format!(
+                "- **Outras evidências:** {} adicionais",
+                pattern.evidence.len() - 6
+            ));
+        }
+        for contradiction in &pattern.contradictions {
+            lines.push(format!(
+                "- **Sinal contrário:** {}",
+                markdown_text(contradiction)
+            ));
+        }
+        for limitation in &pattern.limitations {
+            lines.push(format!("- **Ressalva:** {}", markdown_text(limitation)));
+        }
+    }
+    lines
+}
+
+fn pattern_location(path: &str, line: Option<usize>) -> String {
+    match line {
+        Some(line) => format!("{path}:{line}"),
+        None => path.to_owned(),
+    }
 }
 
 /// Linhas de texto que mostram relações entre processos, sem emitir achados.
@@ -2295,6 +2406,16 @@ mod tests {
             assert!(text.contains(label), "texto deve conter {label}");
             assert!(markdown.contains(label), "Markdown deve conter {label}");
         }
+        assert!(text.contains("Padrões arquiteturais (hipóteses):"));
+        assert!(markdown.contains("## Padrões arquiteturais (hipóteses)"));
+        assert_eq!(
+            value["candidates"]["architecture_patterns"]
+                .as_array()
+                .map(Vec::len),
+            Some(3)
+        );
+        assert!(text.contains("evidência insuficiente"));
+        assert!(!text.contains("o projeto usa"));
         assert!(text.contains("direct"));
         assert!(text.contains("typescript_javascript"));
     }

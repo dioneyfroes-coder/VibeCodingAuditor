@@ -2172,4 +2172,109 @@ mod tests {
             crate::report::CheckupStatus::NeedsReview
         );
     }
+
+    /// Busca uma observação de padrão pelo identificador estável na fixture.
+    fn pattern_in(
+        fixture: &str,
+        id: &'static str,
+    ) -> crate::discovery::architecture_patterns::ArchitecturePatternObservation {
+        let root = project_fixture(fixture);
+        let report = discover_project(&root).expect("discovery must succeed");
+        report
+            .candidates
+            .architecture_patterns
+            .into_iter()
+            .find(|pattern| pattern.id == id)
+            .unwrap_or_else(|| panic!("pattern {id} must be present"))
+    }
+
+    #[test]
+    fn architecture_pattern_positive_fixture_keeps_patterns_as_hypotheses() {
+        let layered = pattern_in(
+            "discovery_architecture_positive",
+            "pattern.layered_monolith",
+        );
+        assert_eq!(
+            layered.state,
+            crate::discovery::architecture_patterns::ArchitecturePatternState::Observed
+        );
+        assert_eq!(
+            layered.confidence,
+            crate::discovery::components::ComponentConfidence::Media
+        );
+        assert!(
+            layered
+                .evidence
+                .iter()
+                .any(|item| item.detail.contains("aresta observada"))
+        );
+
+        let clean = pattern_in("discovery_architecture_positive", "pattern.clean_hexagonal");
+        assert_eq!(
+            clean.state,
+            crate::discovery::architecture_patterns::ArchitecturePatternState::Observed
+        );
+        assert_eq!(
+            clean.confidence,
+            crate::discovery::components::ComponentConfidence::Media
+        );
+        assert!(
+            clean
+                .limitations
+                .iter()
+                .any(|item| item.contains("não aprovação de arquitetura"))
+        );
+
+        let modular = pattern_in(
+            "discovery_architecture_positive",
+            "pattern.modular_monolith",
+        );
+        assert_eq!(
+            modular.state,
+            crate::discovery::architecture_patterns::ArchitecturePatternState::NotEnoughEvidence
+        );
+    }
+
+    #[test]
+    fn architecture_pattern_negative_fixture_is_not_classified() {
+        for id in [
+            "pattern.layered_monolith",
+            "pattern.clean_hexagonal",
+            "pattern.modular_monolith",
+        ] {
+            let pattern = pattern_in("discovery_architecture_negative", id);
+            assert_eq!(
+                pattern.state,
+                crate::discovery::architecture_patterns::ArchitecturePatternState::NotEnoughEvidence
+            );
+            assert_eq!(
+                pattern.confidence,
+                crate::discovery::components::ComponentConfidence::Undetermined
+            );
+            assert!(pattern.evidence.is_empty());
+        }
+    }
+
+    #[test]
+    fn architecture_pattern_ambiguous_fixture_stays_weak() {
+        let clean = pattern_in(
+            "discovery_architecture_ambiguous",
+            "pattern.clean_hexagonal",
+        );
+        assert_eq!(
+            clean.state,
+            crate::discovery::architecture_patterns::ArchitecturePatternState::Possible
+        );
+        assert_eq!(
+            clean.confidence,
+            crate::discovery::components::ComponentConfidence::Baixa
+        );
+        assert!(clean.evidence.iter().any(|item| item.path == "src/domain"));
+        assert!(
+            !clean
+                .evidence
+                .iter()
+                .any(|item| item.detail.contains("aresta observada"))
+        );
+    }
 }

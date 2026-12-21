@@ -10,6 +10,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use super::architecture_patterns::{self, ArchitecturePatternObservation};
 use super::components::{self, ComponentTopology};
 use super::integrations::{self, ComponentCoverage, IntegrationObservation};
 use super::manifests::{ManifestDiscovery, ManifestObservation};
@@ -144,6 +145,9 @@ pub struct DiscoveryCandidates {
     /// Topologia aditiva com pacotes declarados, papéis e evidências.
     #[serde(default)]
     pub component_topology: ComponentTopology,
+    /// Hipóteses de padrões arquiteturais, sem virar regra ou aprovação.
+    #[serde(default)]
+    pub architecture_patterns: Vec<ArchitecturePatternObservation>,
     /// Relações entre processos, separadas dos imports internos.
     pub integrations: Vec<IntegrationObservation>,
     /// Limitações da descoberta, inclusive ausência de analisador.
@@ -182,6 +186,7 @@ pub fn build_candidates(inventory: &Inventory, analysis: &Analysis) -> Discovery
         analysis,
         &manifests.observations,
     );
+    let architecture_patterns = architecture_patterns::recognize(analysis, &component_topology);
     let integration_discovery =
         integrations::observe_integrations_with_topology(inventory, &component_topology);
     let components = integrations::build_component_coverage(inventory, &component_topology);
@@ -210,6 +215,7 @@ pub fn build_candidates(inventory: &Inventory, analysis: &Analysis) -> Discovery
         manifests: manifests.observations,
         components,
         component_topology,
+        architecture_patterns,
         integrations: integration_discovery.observations,
         limitations,
     }

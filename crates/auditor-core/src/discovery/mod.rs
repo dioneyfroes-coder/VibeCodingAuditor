@@ -21,6 +21,9 @@ pub mod components;
 /// Reconhecimento determinístico de ecossistemas, frameworks e papéis prováveis.
 pub mod ecosystems;
 
+/// Hipóteses aditivas de padrões arquiteturais a partir de evidências locais.
+pub mod architecture_patterns;
+
 /// Responsabilidades prováveis de diretórios, sem aprovação arquitetural.
 pub mod responsibilities;
 

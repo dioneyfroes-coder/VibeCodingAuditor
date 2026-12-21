@@ -355,6 +355,19 @@ fn observe_directory(
     })
 }
 
+/// Responsabilidade canônica sugerida apenas pelo nome, sem ler conteúdo.
+///
+/// Usado pelo reconhecedor de padrões para ligar um destino de importação a
+/// uma responsabilidade já observada. A decisão continua sendo uma sugestão:
+/// nenhum nome isolado sustenta confiança alta.
+pub fn canonical_for_name(name: &str) -> Option<&'static str> {
+    let normalized = normalize_name(name);
+    RULES
+        .iter()
+        .find(|rule| rule.aliases.iter().any(|alias| *alias == normalized))
+        .map(|rule| rule.canonical)
+}
+
 fn normalize_name(name: &str) -> String {
     name.chars()
         .filter(|c| c.is_ascii_alphanumeric())
@@ -461,6 +474,14 @@ mod tests {
         assert_eq!(domain.confidence, ComponentConfidence::Baixa);
         assert!(domain.candidates.iter().any(|c| c == "domínio"));
         assert!(domain.confidence_detail.contains("nome de diretório"));
+    }
+
+    #[test]
+    fn canonical_name_mapping_reuses_the_same_vocabulary() {
+        assert_eq!(canonical_for_name("domain"), Some("domínio"));
+        assert_eq!(canonical_for_name("use_cases"), Some("aplicação"));
+        assert_eq!(canonical_for_name("adapters"), Some("infraestrutura"));
+        assert_eq!(canonical_for_name("unrelated"), None);
     }
 
     #[test]

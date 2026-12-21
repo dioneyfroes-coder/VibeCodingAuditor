@@ -24,6 +24,9 @@ pub mod ecosystems;
 /// Hipóteses aditivas de padrões arquiteturais a partir de evidências locais.
 pub mod architecture_patterns;
 
+/// Inventário aditivo e local de documentação textual.
+pub mod documentation;
+
 /// Responsabilidades prováveis de diretórios, sem aprovação arquitetural.
 pub mod responsibilities;
 
@@ -365,7 +368,7 @@ fn walk_tree(root: &Path, directory: &Path, options: &ScanOptions, inventory: &m
 }
 
 /// Converte um caminho absoluto em relativo à raiz, com `/` como separador.
-fn relative_path(root: &Path, path: &Path) -> String {
+pub(super) fn relative_path(root: &Path, path: &Path) -> String {
     path.strip_prefix(root)
         .unwrap_or(path)
         .components()

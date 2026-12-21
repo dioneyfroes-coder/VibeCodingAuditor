@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use super::architecture_patterns::{self, ArchitecturePatternObservation};
 use super::components::{self, ComponentTopology};
+use super::documentation::{DocumentationInventory, DocumentationOptions};
 use super::integrations::{self, ComponentCoverage, IntegrationObservation};
 use super::manifests::{ManifestDiscovery, ManifestObservation};
 use super::{Inventory, matches_pattern};
@@ -148,14 +149,26 @@ pub struct DiscoveryCandidates {
     /// Hipóteses de padrões arquiteturais, sem virar regra ou aprovação.
     #[serde(default)]
     pub architecture_patterns: Vec<ArchitecturePatternObservation>,
+    /// Documentação textual selecionada, com limites e exclusões visíveis.
+    #[serde(default)]
+    pub documentation: DocumentationInventory,
     /// Relações entre processos, separadas dos imports internos.
     pub integrations: Vec<IntegrationObservation>,
     /// Limitações da descoberta, inclusive ausência de analisador.
     pub limitations: Vec<String>,
 }
 
-/// Constrói candidatos e classifica relações a partir do inventário e da análise.
+/// Constrói candidatos com os limites padrão de documentação.
 pub fn build_candidates(inventory: &Inventory, analysis: &Analysis) -> DiscoveryCandidates {
+    build_candidates_with_options(inventory, analysis, &DocumentationOptions::default())
+}
+
+/// Constrói candidatos e classifica relações com opções explícitas de documentação.
+pub fn build_candidates_with_options(
+    inventory: &Inventory,
+    analysis: &Analysis,
+    documentation_options: &DocumentationOptions,
+) -> DiscoveryCandidates {
     let files: BTreeSet<&str> = inventory
         .files
         .iter()
@@ -187,6 +200,7 @@ pub fn build_candidates(inventory: &Inventory, analysis: &Analysis) -> Discovery
         &manifests.observations,
     );
     let architecture_patterns = architecture_patterns::recognize(analysis, &component_topology);
+    let documentation = super::documentation::collect(&inventory.root, documentation_options);
     let integration_discovery =
         integrations::observe_integrations_with_topology(inventory, &component_topology);
     let components = integrations::build_component_coverage(inventory, &component_topology);
@@ -216,6 +230,7 @@ pub fn build_candidates(inventory: &Inventory, analysis: &Analysis) -> Discovery
         components,
         component_topology,
         architecture_patterns,
+        documentation,
         integrations: integration_discovery.observations,
         limitations,
     }

@@ -16,6 +16,7 @@ use crate::checkup;
 use crate::contract::{self, Contract, ContractError};
 use crate::discovery::candidates::{self, DiscoveryCandidates};
 use crate::discovery::components::{ComponentObservation, ComponentRole};
+use crate::discovery::documentation::DocumentationOptions;
 use crate::discovery::manifests::DependencyDestination;
 use crate::discovery::{self, DiscoveryError, Inventory};
 use crate::findings::{Finding, explain_findings};
@@ -292,11 +293,20 @@ fn mode_for(contract: &ContractStatus) -> ExecutionMode {
     }
 }
 
-/// Inventaria e analisa a raiz sem contrato, sem emitir conclusões de regra.
+/// Inventaria e analisa a raiz sem contrato, com limites padrão de documentação.
 pub fn discover_project(root: &Path) -> Result<DiscoveryReport, AuditError> {
+    discover_project_with_options(root, &DocumentationOptions::default())
+}
+
+/// Inventaria e analisa a raiz sem contrato com opções explícitas de documentação.
+pub fn discover_project_with_options(
+    root: &Path,
+    documentation_options: &DocumentationOptions,
+) -> Result<DiscoveryReport, AuditError> {
     let inventory = discovery::discover_without_contract(root)?;
     let analysis = analysis::analyze_observations(root, &inventory)?;
-    let candidates = candidates::build_candidates(&inventory, &analysis);
+    let candidates =
+        candidates::build_candidates_with_options(&inventory, &analysis, documentation_options);
     let skip_summary = SkipReasonSummary::from_entries(&inventory.skipped);
     Ok(DiscoveryReport {
         report_schema_version: REPORT_SCHEMA_VERSION,
@@ -315,8 +325,16 @@ pub fn discover_project(root: &Path) -> Result<DiscoveryReport, AuditError> {
 /// O inventário continua sendo o seguro, sem `auditor.toml`: assim o modo
 /// `discovery` não herda regras nem escopo de uma conformidade já aprovada.
 pub fn discover_run(root: &Path) -> Result<DiscoveryReport, AuditError> {
+    discover_run_with_options(root, &DocumentationOptions::default())
+}
+
+/// Executa descoberta explícita com opções de documentação já selecionadas.
+pub fn discover_run_with_options(
+    root: &Path,
+    documentation_options: &DocumentationOptions,
+) -> Result<DiscoveryReport, AuditError> {
     let (_, contract_status) = load_contract_status(root)?;
-    let mut report = discover_project(root)?;
+    let mut report = discover_project_with_options(root, documentation_options)?;
     report.contract = contract_status;
     Ok(report)
 }
@@ -2276,5 +2294,69 @@ mod tests {
                 .iter()
                 .any(|item| item.detail.contains("aresta observada"))
         );
+    }
+
+    #[test]
+    fn documentation_fixture_is_selected_locally_with_visible_limits() {
+        let root = project_fixture("discovery_documentation");
+        let first = discover_run(&root).expect("discovery must succeed");
+        let second = discover_run(&root).expect("discovery must be reproducible");
+        assert_eq!(first, second);
+
+        let documentation = &first.candidates.documentation;
+        assert_eq!(documentation.summary.files_selected, 8);
+        assert!(documentation.summary.chunks_selected >= 8);
+        assert_eq!(documentation.summary.skipped, 3);
+        assert!(
+            documentation
+                .files
+                .iter()
+                .any(|file| file.path == "ARCHITECTURE.md"
+                    && file.category
+                        == crate::discovery::documentation::DocumentationCategory::Architecture)
+        );
+        assert!(
+            documentation
+                .chunks
+                .iter()
+                .any(|chunk| chunk.text.contains("password = [valor oculto]"))
+        );
+        assert!(
+            documentation
+                .chunks
+                .iter()
+                .all(|chunk| !chunk.text.contains("abc123"))
+        );
+        assert!(
+            documentation
+                .skipped
+                .iter()
+                .any(|entry| entry.path == "docs/credentials.md"
+                    && entry.reason
+                        == crate::discovery::documentation::DocumentationSkipReason::SensitivePath)
+        );
+        assert!(
+            documentation
+                .skipped
+                .iter()
+                .any(|entry| entry.path == "docs/notas.txt"
+                    && entry.reason
+                        == crate::discovery::documentation::DocumentationSkipReason::NotAllowed)
+        );
+        assert!(
+            documentation
+                .limitations
+                .iter()
+                .any(|item| item.contains("nenhum conteúdo é enviado"))
+        );
+
+        let text = first
+            .render(crate::report::ReportFormat::Text)
+            .expect("text rendering must succeed");
+        let markdown = first
+            .render(crate::report::ReportFormat::Markdown)
+            .expect("markdown rendering must succeed");
+        assert!(text.contains("Documentação selecionada (somente leitura, sem envio):"));
+        assert!(markdown.contains("## Documentação selecionada (somente leitura, sem envio)"));
     }
 }

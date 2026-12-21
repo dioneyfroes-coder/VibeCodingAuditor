@@ -40,6 +40,18 @@ enum Commands {
         /// Arquivo onde gravar o relatório; sem este argumento, imprime no terminal.
         #[arg(long)]
         output: Option<PathBuf>,
+        /// Caminho extra de documentação, relativo à raiz; pode repetir.
+        #[arg(long, value_name = "CAMINHO")]
+        doc_path: Vec<String>,
+        /// Limite de documentos selecionados.
+        #[arg(long, value_name = "N", default_value_t = auditor_core::discovery::documentation::DEFAULT_MAX_FILES)]
+        doc_max_files: usize,
+        /// Limite por documento, em bytes.
+        #[arg(long, value_name = "BYTES", default_value_t = auditor_core::discovery::documentation::DEFAULT_MAX_FILE_BYTES)]
+        doc_max_file_bytes: u64,
+        /// Limite total do contexto de documentação, em bytes.
+        #[arg(long, value_name = "BYTES", default_value_t = auditor_core::discovery::documentation::DEFAULT_MAX_CONTEXT_BYTES)]
+        doc_max_context_bytes: u64,
     },
     /// Executa verificações rápidas sem usar `auditor.toml`.
     Checkup {
@@ -174,7 +186,21 @@ fn dispatch_command(args: Args) -> Result<u8, Box<dyn std::error::Error>> {
             root,
             format,
             output,
-        }) => discover_command(&root, format, output.as_deref()),
+            doc_path,
+            doc_max_files,
+            doc_max_file_bytes,
+            doc_max_context_bytes,
+        }) => discover_command(
+            &root,
+            format,
+            output.as_deref(),
+            &documentation_options(
+                doc_path,
+                doc_max_files,
+                doc_max_file_bytes,
+                doc_max_context_bytes,
+            ),
+        ),
         Some(Commands::Checkup {
             root,
             format,
@@ -419,13 +445,29 @@ fn analyze_project(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// Monta as opções locais de documentação a partir das flags da CLI.
+fn documentation_options(
+    extra_paths: Vec<String>,
+    max_files: usize,
+    max_file_bytes: u64,
+    max_context_bytes: u64,
+) -> auditor_core::discovery::documentation::DocumentationOptions {
+    auditor_core::discovery::documentation::DocumentationOptions {
+        extra_paths,
+        max_files,
+        max_file_bytes,
+        max_context_bytes,
+    }
+}
+
 /// Executa descoberta explícita e renderiza o relatório no destino escolhido.
 fn discover_command(
     root: &Path,
     format: OutputFormat,
     output: Option<&Path>,
+    documentation: &auditor_core::discovery::documentation::DocumentationOptions,
 ) -> Result<u8, Box<dyn std::error::Error>> {
-    let report = auditor_core::audit::discover_run(root)?;
+    let report = auditor_core::audit::discover_run_with_options(root, documentation)?;
     write_report(report.render(format.into())?, output)?;
     Ok(0)
 }
@@ -702,12 +744,48 @@ mod tests {
                 root,
                 format: OutputFormat::Json,
                 output: Some(output),
+                ..
             }) if root.as_path() == Path::new("projeto") && output.as_path() == Path::new("descoberta.json")
         ));
 
         let error = Args::try_parse_from(["vibe-coding-auditor-cli", "discover"])
             .expect_err("discover must require a root");
         assert_eq!(error.kind(), ErrorKind::MissingRequiredArgument);
+    }
+
+    #[test]
+    fn discover_subcommand_parses_documentation_limits() {
+        let args = Args::try_parse_from([
+            "vibe-coding-auditor-cli",
+            "discover",
+            "projeto",
+            "--doc-path",
+            "docs/extra.md",
+            "--doc-path",
+            "notas.txt",
+            "--doc-max-files",
+            "2",
+            "--doc-max-file-bytes",
+            "1000",
+            "--doc-max-context-bytes",
+            "2000",
+        ])
+        .expect("documentation options must parse");
+        match args.command {
+            Some(Commands::Discover {
+                doc_path,
+                doc_max_files,
+                doc_max_file_bytes,
+                doc_max_context_bytes,
+                ..
+            }) => {
+                assert_eq!(doc_path, vec!["docs/extra.md", "notas.txt"]);
+                assert_eq!(doc_max_files, 2);
+                assert_eq!(doc_max_file_bytes, 1000);
+                assert_eq!(doc_max_context_bytes, 2000);
+            }
+            _ => panic!("discover subcommand expected"),
+        }
     }
 
     #[test]

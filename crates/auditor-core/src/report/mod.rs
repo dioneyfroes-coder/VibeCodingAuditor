@@ -3,6 +3,7 @@
 //! O núcleo controla os três formatos para que CLI, desktop e futura extensão
 //! mostrem os mesmos dados. A escrita em arquivo é responsabilidade do chamador.
 
+use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
 
@@ -13,6 +14,7 @@ use crate::audit::{ContractStatus, DiscoveryReport, ExecutionMode, execution_mod
 use crate::contract::Contract;
 use crate::discovery::architecture_patterns::ArchitecturePatternObservation;
 use crate::discovery::components::ComponentTopology;
+use crate::discovery::documentation::{DocumentationInventory, DocumentationSkipReason};
 use crate::discovery::integrations::{ComponentCoverage, IntegrationObservation};
 use crate::discovery::{Inventory, SkipReason, SkippedEntry};
 use crate::findings::{AppliedException, Finding, Severity};
@@ -871,6 +873,12 @@ impl DiscoveryReport {
                 self.candidates.architecture_patterns.len()
             ),
             format!(
+                "Documentos selecionados: {} ({} trecho(s), {} bytes)",
+                self.candidates.documentation.files.len(),
+                self.candidates.documentation.chunks.len(),
+                self.candidates.documentation.summary.bytes_selected
+            ),
+            format!(
                 "Integrações entre processos: {}",
                 self.candidates.integrations.len()
             ),
@@ -989,6 +997,7 @@ impl DiscoveryReport {
         lines.extend(component_text_lines(&self.candidates.components));
         lines.extend(topology_text_lines(&self.candidates.component_topology));
         lines.extend(pattern_text_lines(&self.candidates.architecture_patterns));
+        lines.extend(documentation_text_lines(&self.candidates.documentation));
         lines.extend(integration_text_lines(&self.candidates.integrations));
 
         if !self.analysis.external_packages.is_empty() {
@@ -1051,6 +1060,12 @@ impl DiscoveryReport {
             format!(
                 "- Padrões arquiteturais (hipóteses): {}",
                 self.candidates.architecture_patterns.len()
+            ),
+            format!(
+                "- Documentos selecionados: {} ({} trecho(s), {} bytes)",
+                self.candidates.documentation.files.len(),
+                self.candidates.documentation.chunks.len(),
+                self.candidates.documentation.summary.bytes_selected
             ),
             format!(
                 "- Integrações entre processos: {}",
@@ -1184,6 +1199,7 @@ impl DiscoveryReport {
         lines.extend(pattern_markdown_lines(
             &self.candidates.architecture_patterns,
         ));
+        lines.extend(documentation_markdown_lines(&self.candidates.documentation));
         lines.extend(integration_markdown_lines(&self.candidates.integrations));
 
         if !self.analysis.external_packages.is_empty() {
@@ -1567,6 +1583,178 @@ fn pattern_location(path: &str, line: Option<usize>) -> String {
         Some(line) => format!("{path}:{line}"),
         None => path.to_owned(),
     }
+}
+
+/// Quantidade máxima de exclusões exemplificadas por motivo.
+const DOCUMENTATION_SKIP_EXAMPLE_LIMIT: usize = 4;
+/// Quantidade máxima de trechos detalhados por arquivo no texto.
+const DOCUMENTATION_CHUNK_EXAMPLE_LIMIT: usize = 3;
+
+/// Linhas de texto que mostram documentos, limites e exclusões sem enviar conteúdo.
+fn documentation_text_lines(documentation: &DocumentationInventory) -> Vec<String> {
+    let mut lines = vec![
+        String::new(),
+        "Documentação selecionada (somente leitura, sem envio):".to_owned(),
+        format!(
+            "  Limites: {} arquivo(s), {} bytes por arquivo, {} bytes de contexto",
+            documentation.limits.max_files,
+            documentation.limits.max_file_bytes,
+            documentation.limits.max_context_bytes
+        ),
+        format!(
+            "  Arquivos: {}; trechos: {}; bytes: {}; excluídos: {}",
+            documentation.summary.files_selected,
+            documentation.summary.chunks_selected,
+            documentation.summary.bytes_selected,
+            documentation.summary.skipped
+        ),
+    ];
+
+    let mut chunks_by_file: BTreeMap<
+        &str,
+        Vec<&crate::discovery::documentation::DocumentationChunk>,
+    > = BTreeMap::new();
+    for chunk in &documentation.chunks {
+        chunks_by_file
+            .entry(chunk.path.as_str())
+            .or_default()
+            .push(chunk);
+    }
+    for file in &documentation.files {
+        lines.push(format!(
+            "  - {} [{}] {} ({} trecho(s), {} bytes)",
+            file.path,
+            file.category.label(),
+            file.title,
+            file.chunk_count,
+            file.size
+        ));
+        let chunks = chunks_by_file
+            .get(file.path.as_str())
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        for chunk in chunks.iter().take(DOCUMENTATION_CHUNK_EXAMPLE_LIMIT) {
+            lines.push(format!(
+                "      linhas {}-{} [{}] hash {}",
+                chunk.line_start,
+                chunk.line_end,
+                chunk.section,
+                abbreviated_hash(&chunk.hash)
+            ));
+        }
+        if chunks.len() > DOCUMENTATION_CHUNK_EXAMPLE_LIMIT {
+            lines.push(format!(
+                "      +{} outros trechos",
+                chunks.len() - DOCUMENTATION_CHUNK_EXAMPLE_LIMIT
+            ));
+        }
+    }
+
+    for reason in DocumentationSkipReason::ALL {
+        let entries: Vec<&crate::discovery::documentation::DocumentationSkip> = documentation
+            .skipped
+            .iter()
+            .filter(|entry| entry.reason == reason)
+            .collect();
+        if entries.is_empty() {
+            continue;
+        }
+        lines.push(format!(
+            "  Excluídos por {}: {}",
+            reason.label(),
+            entries.len()
+        ));
+        for entry in entries.iter().take(DOCUMENTATION_SKIP_EXAMPLE_LIMIT) {
+            lines.push(format!("      - {}: {}", entry.path, entry.detail));
+        }
+        if entries.len() > DOCUMENTATION_SKIP_EXAMPLE_LIMIT {
+            lines.push(format!(
+                "      +{} outras exclusões",
+                entries.len() - DOCUMENTATION_SKIP_EXAMPLE_LIMIT
+            ));
+        }
+    }
+    for limitation in &documentation.limitations {
+        lines.push(format!("  ressalva: {limitation}"));
+    }
+    lines
+}
+
+/// Seção Markdown dos documentos selecionados e de suas exclusões.
+fn documentation_markdown_lines(documentation: &DocumentationInventory) -> Vec<String> {
+    let mut lines = vec![
+        String::new(),
+        "## Documentação selecionada (somente leitura, sem envio)".to_owned(),
+        format!(
+            "- **Limites:** {} arquivo(s), {} bytes por arquivo, {} bytes de contexto",
+            documentation.limits.max_files,
+            documentation.limits.max_file_bytes,
+            documentation.limits.max_context_bytes
+        ),
+        format!(
+            "- **Seleção:** {} arquivo(s), {} trecho(s), {} bytes; {} exclusão(ões)",
+            documentation.summary.files_selected,
+            documentation.summary.chunks_selected,
+            documentation.summary.bytes_selected,
+            documentation.summary.skipped
+        ),
+        "- **Uso futuro:** qualquer envio a provedor exige revisão humana separada; nesta fase não há rede."
+            .to_owned(),
+    ];
+
+    for file in &documentation.files {
+        lines.push(String::new());
+        lines.push(format!("### `{}`", markdown_text(&file.path)));
+        lines.push(format!(
+            "- **Categoria:** {}; **título:** {}; **tamanho:** {} bytes; **trechos:** {}",
+            file.category.label(),
+            markdown_text(&file.title),
+            file.size,
+            file.chunk_count
+        ));
+    }
+    for chunk in &documentation.chunks {
+        lines.push(format!(
+            "- **Trecho:** `{}` linhas {}-{} — {}; {} bytes; hash `{}`",
+            markdown_text(&chunk.path),
+            chunk.line_start,
+            chunk.line_end,
+            markdown_text(&chunk.section),
+            chunk.byte_size,
+            markdown_text(&chunk.hash)
+        ));
+    }
+    for reason in DocumentationSkipReason::ALL {
+        let entries: Vec<&crate::discovery::documentation::DocumentationSkip> = documentation
+            .skipped
+            .iter()
+            .filter(|entry| entry.reason == reason)
+            .collect();
+        if entries.is_empty() {
+            continue;
+        }
+        lines.push(format!(
+            "- **Excluídos por {}:** {}",
+            reason.label(),
+            entries.len()
+        ));
+        for entry in entries.iter().take(DOCUMENTATION_SKIP_EXAMPLE_LIMIT) {
+            lines.push(format!(
+                "  - `{}`: {}",
+                markdown_text(&entry.path),
+                markdown_text(&entry.detail)
+            ));
+        }
+    }
+    for limitation in &documentation.limitations {
+        lines.push(format!("- **Ressalva:** {}", markdown_text(limitation)));
+    }
+    lines
+}
+
+/// Hash curto usado apenas na apresentação; o JSON mantém o valor completo.
+fn abbreviated_hash(hash: &str) -> &str {
+    &hash[..hash.len().min(12)]
 }
 
 /// Linhas de texto que mostram relações entre processos, sem emitir achados.
@@ -2414,6 +2602,9 @@ mod tests {
                 .map(Vec::len),
             Some(3)
         );
+        assert!(text.contains("Documentação selecionada (somente leitura, sem envio):"));
+        assert!(markdown.contains("## Documentação selecionada (somente leitura, sem envio)"));
+        assert!(value["candidates"]["documentation"]["limits"]["max_files"].is_number());
         assert!(text.contains("evidência insuficiente"));
         assert!(!text.contains("o projeto usa"));
         assert!(text.contains("direct"));

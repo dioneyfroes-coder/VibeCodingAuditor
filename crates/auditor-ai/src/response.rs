@@ -181,6 +181,8 @@ mod tests {
 
     fn manual_request() -> AiRequest {
         AiRequest {
+            schema_version: crate::request::AI_SCHEMA_VERSION,
+            task: crate::request::AiTask::IntentImplementationComparison,
             model: "modelo-local".to_owned(),
             question: "Resuma.".to_owned(),
             system_prompt: SYSTEM_PROMPT.to_owned(),

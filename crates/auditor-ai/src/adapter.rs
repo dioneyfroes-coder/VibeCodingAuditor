@@ -10,6 +10,7 @@ use std::time::Duration;
 use auditor_core::ai_context::mask_secrets;
 use serde::Serialize;
 
+use crate::analysis::{AiAnalysisValidationError, AssistedAnalysis, parse_and_validate_analysis};
 use crate::config::{AiConfigError, AiProviderConfig};
 use crate::request::AiRequest;
 use crate::response::{AiResponse, AiValidationError, parse_and_validate};
@@ -74,6 +75,8 @@ pub enum AiError {
     },
     /// JSON recebido não passou na validação local.
     InvalidResponse(AiValidationError),
+    /// Análise contextual recebida não passou na validação local.
+    InvalidContextualResponse(AiAnalysisValidationError),
     /// Falha de transporte sem classificação mais específica.
     Transport(String),
 }
@@ -92,6 +95,9 @@ impl fmt::Display for AiError {
                 write!(formatter, "serviço respondeu {status}: {body}")
             }
             Self::InvalidResponse(error) => write!(formatter, "resposta inválida: {error}"),
+            Self::InvalidContextualResponse(error) => {
+                write!(formatter, "análise contextual inválida: {error}")
+            }
             Self::Transport(message) => write!(formatter, "falha de transporte: {message}"),
         }
     }
@@ -180,8 +186,35 @@ impl LocalChatAdapter {
         &self,
         request: &AiRequest,
         authorization: SendAuthorization,
-        mut cancelled: C,
+        cancelled: C,
     ) -> Result<AiResponse, AiError> {
+        let raw = self.send_prepared(request, authorization, cancelled)?;
+        parse_and_validate(&raw, request).map_err(AiError::InvalidResponse)
+    }
+
+    /// Envia o pedido e valida a análise contextual estruturada, com identificação
+    /// do provedor local, modelo e data da execução.
+    pub fn analyze_contextual(
+        &self,
+        request: &AiRequest,
+        authorization: SendAuthorization,
+    ) -> Result<AssistedAnalysis, AiError> {
+        let raw = self.send_prepared(request, authorization, || false)?;
+        let analysis = parse_and_validate_analysis(&raw, request, request.task)
+            .map_err(AiError::InvalidContextualResponse)?;
+        Ok(AssistedAnalysis::local(
+            analysis,
+            request.model.clone(),
+            std::time::SystemTime::now(),
+        ))
+    }
+
+    fn send_prepared<C: FnMut() -> bool>(
+        &self,
+        request: &AiRequest,
+        authorization: SendAuthorization,
+        mut cancelled: C,
+    ) -> Result<String, AiError> {
         if !authorization.is_confirmed() {
             return Err(AiError::SendNotAuthorized);
         }
@@ -197,10 +230,8 @@ impl LocalChatAdapter {
         }
 
         let body = chat_body(request)?;
-        let raw = self
-            .transport
-            .send(&self.config.endpoint, self.config.timeout_ms, &body)?;
-        parse_and_validate(&raw, request).map_err(AiError::InvalidResponse)
+        self.transport
+            .send(&self.config.endpoint, self.config.timeout_ms, &body)
     }
 }
 
@@ -209,7 +240,9 @@ fn chat_body(request: &AiRequest) -> Result<String, AiError> {
     let evidence = serde_json::to_string(&request.evidence)
         .map_err(|error| AiError::Transport(safe_excerpt(&error.to_string())))?;
     let user_content = format!(
-        "Pergunta: {}\n\nEvidências autorizadas (JSON):\n{evidence}\n\nRessalvas:\n{}",
+        "Schema: v{}\nTarefa: {}\nPergunta: {}\n\nEvidências autorizadas (JSON):\n{evidence}\n\nRessalvas:\n{}",
+        request.schema_version,
+        serde_json::to_string(&request.task).unwrap_or_else(|_| "desconhecida".to_owned()),
         request.question,
         request.limitations.join("\n")
     );
@@ -275,6 +308,7 @@ mod tests {
     use auditor_core::audit::discover_project;
 
     use super::{AiError, ChatTransport, LocalChatAdapter, SendAuthorization, classify_status};
+    use crate::analysis::AiAnalysisValidationError;
     use crate::config::AiConfigError;
     use crate::request::{AiRequest, build_request};
     use crate::response::AiConfidence;
@@ -377,6 +411,103 @@ mod tests {
         assert!(body.contains("Evidências autorizadas"));
         assert!(!body.contains("abc123"));
         assert!(!body.contains("api_key"));
+    }
+
+    fn contextual_reply(request: &AiRequest) -> String {
+        let evidence = request
+            .evidence
+            .iter()
+            .find(|item| item.id.starts_with("doc:"))
+            .expect("fixture deve ter documentação");
+        let quote = evidence
+            .text
+            .lines()
+            .next()
+            .expect("evidência deve ter texto")
+            .to_owned();
+        format!(
+            r#"{{
+                "schema_version": 1,
+                "task": "intent_implementation_comparison",
+                "project_summary": [{{"text":"A documentação declara o objetivo.","evidence_ids":["{}"],"hypothesis":false}}],
+                "declared_architecture": [{{"text":"Declara padrão arquitetural.","evidence_ids":["{}"],"hypothesis":false}}],
+                "observed_structure": [{{"text":"Fatos determinísticos resumidos.","evidence_ids":["fact:report"],"hypothesis":false}}],
+                "compatibilities": [],
+                "divergences": [],
+                "hypotheses": [{{"text":"Pode haver lacuna fora dos trechos.","evidence_ids":[],"hypothesis":true}}],
+                "risks": [],
+                "next_steps": ["Revisar os trechos selecionados."],
+                "open_questions": ["Há documentação complementar?"],
+                "sources": [{{"evidence_id":"{}","path":"{}","lines":"{}","kind":"documentation","quote":"{}"}}],
+                "limitations": ["Interpretação assistida; revisar manualmente."],
+                "confidence": "medium"
+            }}"#,
+            evidence.id,
+            evidence.id,
+            evidence.id,
+            evidence
+                .path
+                .as_deref()
+                .unwrap_or_default()
+                .replace('\\', "\\\\"),
+            evidence
+                .lines
+                .as_deref()
+                .unwrap_or_default()
+                .replace('\\', "\\\\"),
+            quote.replace('\\', "\\\\").replace('"', "\\\"")
+        )
+    }
+
+    #[test]
+    fn contextual_analysis_carries_provider_model_and_date() {
+        let request = request();
+        let raw = contextual_reply(&request);
+        let transport = CapturingTransport::new(raw);
+        let captured = transport.handle();
+        let adapter =
+            LocalChatAdapter::with_transport(config(), transport).expect("configuração válida");
+        let assisted = adapter
+            .analyze_contextual(&request, SendAuthorization::explicit())
+            .expect("análise válida");
+
+        assert_eq!(assisted.provider, "local_chat_loopback");
+        assert_eq!(assisted.model, "modelo-local");
+        assert!(assisted.executed_at_epoch_seconds > 0);
+        assert_eq!(assisted.analysis.schema_version, 1);
+        assert!(!assisted.analysis.sources[0].quote.is_empty());
+        let body = captured.borrow();
+        let body = body.as_deref().expect("corpo capturado");
+        assert!(body.contains("Schema: v1"));
+        assert!(body.contains("schema_version=1"));
+        assert!(!body.contains("abc123"));
+        assert!(!body.contains("api_key"));
+    }
+
+    #[test]
+    fn contextual_analysis_requires_explicit_authorization() {
+        let request = request();
+        let transport = CapturingTransport::new(contextual_reply(&request));
+        let adapter =
+            LocalChatAdapter::with_transport(config(), transport).expect("configuração válida");
+        assert_eq!(
+            adapter.analyze_contextual(&request, SendAuthorization::default()),
+            Err(AiError::SendNotAuthorized)
+        );
+    }
+
+    #[test]
+    fn invalid_contextual_analysis_does_not_replace_deterministic_result() {
+        let request = request();
+        let transport = CapturingTransport::new(r#"{"schema_version":1}"#.to_owned());
+        let adapter =
+            LocalChatAdapter::with_transport(config(), transport).expect("configuração válida");
+        assert!(matches!(
+            adapter.analyze_contextual(&request, SendAuthorization::explicit()),
+            Err(AiError::InvalidContextualResponse(
+                AiAnalysisValidationError::InvalidJson(_)
+            ))
+        ));
     }
 
     #[test]

@@ -616,4 +616,91 @@ mod tests {
             }
         );
     }
+
+    #[test]
+    fn truncated_or_invalid_json_fails_predictably() {
+        let mut cfg = config();
+        cfg.model = "modelo-local".to_owned();
+        let transport = CapturingTransport::new(
+            "{\"choices\":[{\"message\":{\"content\":\"{truncado\"}}]}".to_owned(),
+        );
+        let adapter = LocalChatAdapter::with_transport(cfg, transport).expect("config");
+        let error = adapter
+            .analyze(&request(), SendAuthorization::explicit())
+            .expect_err("json truncado deve falhar");
+        assert!(matches!(error, AiError::InvalidResponse(_)));
+
+        let mut cfg = config();
+        cfg.model = "modelo-local".to_owned();
+        let transport = CapturingTransport::new("{\"choices\":[]}".to_owned());
+        let adapter = LocalChatAdapter::with_transport(cfg, transport).expect("config");
+        let error = adapter
+            .analyze(&request(), SendAuthorization::explicit())
+            .expect_err("resposta sem conteúdo deve falhar");
+        assert!(matches!(error, AiError::InvalidResponse(_)));
+    }
+
+    #[test]
+    fn request_body_has_no_tools_or_filesystem_access() {
+        let mut cfg = config();
+        cfg.model = "modelo-local".to_owned();
+        let transport = CapturingTransport::new(reply(&request()));
+        let captured = transport.handle();
+        let adapter = LocalChatAdapter::with_transport(cfg, transport).expect("config");
+        adapter
+            .analyze(&request(), SendAuthorization::explicit())
+            .expect("resposta válida");
+        let body = captured.borrow().clone().expect("captured");
+        let json: serde_json::Value = serde_json::from_str(&body).expect("json");
+        assert!(json.get("tools").is_none());
+        assert!(json.get("tool_choice").is_none());
+        assert!(json.get("functions").is_none());
+        assert!(json.get("function_call").is_none());
+        let serialized = body.to_lowercase();
+        assert!(!serialized.contains("filesystem"));
+        assert!(!serialized.contains("terminal"));
+    }
+
+    #[test]
+    fn connection_and_timeout_errors_are_classified() {
+        #[derive(Debug)]
+        struct ErrTransport;
+        impl ChatTransport for ErrTransport {
+            fn send(
+                &self,
+                _endpoint: &str,
+                _timeout_ms: u64,
+                _body: &str,
+            ) -> Result<String, AiError> {
+                Err(AiError::Unavailable("conexao recusada".to_owned()))
+            }
+        }
+        let mut cfg = config();
+        cfg.model = "modelo-local".to_owned();
+        let adapter = LocalChatAdapter::with_transport(cfg, ErrTransport).expect("config");
+        let error = adapter
+            .analyze(&request(), SendAuthorization::explicit())
+            .expect_err("conexão deve falhar");
+        assert!(matches!(error, AiError::Unavailable(_)));
+
+        #[derive(Debug)]
+        struct TimeoutTransport;
+        impl ChatTransport for TimeoutTransport {
+            fn send(
+                &self,
+                _endpoint: &str,
+                _timeout_ms: u64,
+                _body: &str,
+            ) -> Result<String, AiError> {
+                Err(AiError::Timeout)
+            }
+        }
+        let mut cfg = config();
+        cfg.model = "modelo-local".to_owned();
+        let adapter = LocalChatAdapter::with_transport(cfg, TimeoutTransport).expect("config");
+        let error = adapter
+            .analyze(&request(), SendAuthorization::explicit())
+            .expect_err("timeout deve falhar");
+        assert!(matches!(error, AiError::Timeout));
+    }
 }

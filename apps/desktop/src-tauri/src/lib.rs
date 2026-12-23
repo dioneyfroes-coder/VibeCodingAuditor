@@ -1154,6 +1154,48 @@ mod tests {
     }
 
     #[test]
+    fn ai_preview_masks_obvious_secret_from_selected_document() {
+        let root = std::env::temp_dir().join(format!("vca-ai-preview-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("src")).expect("src");
+        fs::write(root.join("src/lib.rs"), "pub fn ok() {}\n").expect("code");
+        fs::write(
+            root.join("README.md"),
+            "password = abc123\nArquitetura em camadas.",
+        )
+        .expect("readme");
+        let config = AiProviderConfig {
+            model: "modelo-local".to_owned(),
+            ..AiProviderConfig::default()
+        };
+        let preview = ai_preview(
+            root.to_string_lossy().to_string(),
+            "Explique o projeto".to_owned(),
+            AiTask::DocumentSummary,
+            config,
+        )
+        .expect("preview");
+        let serialized = serde_json::to_string(&preview.request).expect("serializa");
+        assert!(!serialized.contains("abc123"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn ai_commands_refuse_remote_endpoint_before_building() {
+        let path = project_fixture("discovery_documentation")
+            .to_string_lossy()
+            .into_owned();
+        let config = AiProviderConfig {
+            endpoint: "https://api.example.com/v1/chat/completions".to_owned(),
+            model: "modelo-local".to_owned(),
+            ..AiProviderConfig::default()
+        };
+        let error = ai_preview(path, "Explique".to_owned(), AiTask::DocumentSummary, config)
+            .expect_err("endpoint remoto deve falhar");
+        assert!(error.contains("endpoint") || error.contains("loopback") || error.contains("HTTP"));
+    }
+
+    #[test]
     fn reveal_ai_source_refuses_paths_outside_the_root() {
         let root = project_fixture("discovery_documentation");
         let path = root.to_string_lossy().into_owned();

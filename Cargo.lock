@@ -160,7 +160,9 @@ dependencies = [
 name = "auditor-desktop"
 version = "0.6.0-rc.4"
 dependencies = [
+ "auditor-ai",
  "auditor-core",
+ "serde",
  "serde_json",
  "tauri",
  "tauri-build",

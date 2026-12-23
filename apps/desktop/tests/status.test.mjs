@@ -11,6 +11,7 @@ import {
   graphStatus,
   historyStatus,
   recordStatus,
+  assistedStatus,
   selectionStatus,
   statusKindLabel,
   statusLine,
@@ -69,6 +70,14 @@ test('o assistente tem rótulo próprio na linha de status', () => {
     'Assistente: Modo: descoberta (sem contrato)',
   );
   assert.equal(builderStatus('falha', 'error').kind, 'error');
+});
+
+test('a análise assistida tem rótulo próprio e não usa ação de regra', () => {
+  assert.equal(
+    statusLine(assistedStatus('prévia pronta para revisão; nada foi enviado')),
+    'Análise assistida: prévia pronta para revisão; nada foi enviado',
+  );
+  assert.equal(assistedStatus('falha', 'error').action, 'assisted');
 });
 
 test('histórico vazio é uma informação explícita, não silêncio', () => {

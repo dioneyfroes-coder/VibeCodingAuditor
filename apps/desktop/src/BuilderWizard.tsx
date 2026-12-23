@@ -5,6 +5,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 
 import BuilderChoices from './BuilderChoices.js';
+import BuilderSuggestionPanel from './BuilderSuggestionPanel.js';
+import type { AiProviderConfig } from './assistedAnalysis.js';
 
 import {
 
@@ -185,6 +187,12 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
   const [busy, setBusy] = useState(true);
 
   const [error, setError] = useState<string | null>(null);
+  const [aiConfig, setAiConfig] = useState<AiProviderConfig>({
+    endpoint: 'http://127.0.0.1:11434/v1/chat/completions',
+    model: '',
+    timeout_ms: 15000,
+    max_context_bytes: 262144,
+  });
   const [dependencyFilter, setDependencyFilter] = useState('');
   const [dependencyDecisionFilter, setDependencyDecisionFilter] = useState<DependencyDecisionFilter>('all');
 
@@ -223,6 +231,10 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
         setDraft(initialDraft);
 
         setChoiceId(choiceForProfile(initialDraft.profile));
+
+        invoke<AiProviderConfig>('ai_provider_defaults')
+          .then((defaults) => { if (active) { setAiConfig(defaults); } })
+          .catch(() => { /* Mantém os padrões locais exibidos. */ });
 
         setReport(discovery);
 
@@ -819,6 +831,16 @@ export default function BuilderWizard({ root, onStatus, onClose, onSaved }: Buil
       </p>
 
       <BuilderChoices selected={choiceId} onSelect={chooseSimple} />
+
+      <BuilderSuggestionPanel
+        root={root}
+        config={aiConfig}
+        onStatus={onStatus}
+        onApply={(profile) => {
+          setChoiceId(choiceForProfile(profile));
+          void chooseProfile(profile);
+        }}
+      />
 
       <section className="builder-explain">
 

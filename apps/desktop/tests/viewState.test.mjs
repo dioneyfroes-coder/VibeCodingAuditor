@@ -21,6 +21,7 @@ test('trocar de projeto limpa todos os resultados e mantém a configuração for
   assert.equal(reset.activePanel, null);
   assert.equal(reset.showAllFindings, false);
   assert.equal(reset.showAllObservations, false);
+  assert.equal(reset.assistedOpen, false);
 });
 
 test('cada chamada devolve listas novas, sem compartilhar resultados anteriores', () => {

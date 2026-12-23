@@ -9,7 +9,10 @@ tauri-build = { workspace = true }
 
 [dependencies]
 # Adaptador fino: toda regra e persistência vem do núcleo.
+# auditor-ai é o crate isolado da IA opcional (sem HTTP no núcleo).
+auditor-ai = { path = "../../../crates/auditor-ai" }
 auditor-core = { path = "../../../crates/auditor-core" }
+serde = { workspace = true }
 tauri = { workspace = true }
 tauri-plugin-dialog = { workspace = true }
 tauri-plugin-updater = { workspace = true }

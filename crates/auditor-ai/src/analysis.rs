@@ -124,6 +124,7 @@ pub enum AiAnalysisValidationError {
     SourceKindMismatch(String),
     MissingLimitations,
     FactualClaimWithoutCitation(&'static str),
+    UnsupportedProfile(String),
 }
 
 impl fmt::Display for AiAnalysisValidationError {
@@ -143,6 +144,7 @@ impl fmt::Display for AiAnalysisValidationError {
             Self::FactualClaimWithoutCitation(field) => {
                 write!(f, "afirmação factual sem citação verificável em {field}")
             }
+            Self::UnsupportedProfile(profile) => write!(f, "perfil não suportado: {profile}"),
         }
     }
 }
@@ -244,7 +246,7 @@ fn validate_analysis(
     Ok(())
 }
 
-fn validate_claims(
+pub(crate) fn validate_claims(
     field: &'static str,
     claims: &[AiClaim],
     request: &AiRequest,
@@ -275,7 +277,7 @@ fn validate_claims(
     Ok(())
 }
 
-fn is_unknown_claim(text: &str) -> bool {
+pub(crate) fn is_unknown_claim(text: &str) -> bool {
     let lower = text.to_lowercase();
     lower.contains("não foi possível determinar")
         || lower.contains("nao foi possivel determinar")

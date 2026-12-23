@@ -18,6 +18,9 @@
     "src/BuilderChoices.tsx",
     "src/CheckupPanel.tsx",
     "src/aiContextView.ts",
-    "src/AiContextPanel.tsx"
+    "src/AiContextPanel.tsx",
+    "src/assistedAnalysis.ts",
+    "src/AssistedAnalysisPanel.tsx",
+    "src/BuilderSuggestionPanel.tsx"
   ]
 }

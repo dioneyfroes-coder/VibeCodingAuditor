@@ -24,6 +24,7 @@ interface ProjectPanelProps {
   onContract: () => void;
   onRecord: () => void;
   onHistory: () => void;
+  onAssistedAnalysis: () => void;
   onCheckUpdates: () => void;
   onInstallUpdate: () => void;
   onDatabaseChange: (database: string) => void;
@@ -46,6 +47,7 @@ export default function ProjectPanel({
   onContract,
   onRecord,
   onHistory,
+  onAssistedAnalysis,
   onCheckUpdates,
   onInstallUpdate,
   onDatabaseChange,
@@ -135,6 +137,14 @@ export default function ProjectPanel({
           </button>
           <button type="button" disabled={busy} onClick={onHistory}>
             Atualizar histórico
+          </button>
+          <button
+            type="button"
+            className="secundario"
+            disabled={busy || !projectPath}
+            onClick={onAssistedAnalysis}
+          >
+            Análise assistida (opcional)
           </button>
           <button type="button" disabled={busy} onClick={onCheckUpdates}>
             Verificar atualizações

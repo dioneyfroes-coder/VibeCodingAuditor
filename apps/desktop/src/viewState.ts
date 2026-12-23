@@ -20,6 +20,7 @@ export interface ProjectViewReset {
   activePanel: null;
   showAllFindings: boolean;
   showAllObservations: boolean;
+  assistedOpen: boolean;
 }
 
 /// Devolve o estado limpo sem guardar referências a resultados anteriores.
@@ -40,6 +41,7 @@ export function projectViewReset(): ProjectViewReset {
     activePanel: null,
     showAllFindings: false,
     showAllObservations: false,
+    assistedOpen: false,
   };
 }
 

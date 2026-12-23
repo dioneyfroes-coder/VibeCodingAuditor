@@ -10,6 +10,10 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use auditor_ai::{
+    AiProviderConfig, AiRequest, AiTask, AssistedAnalysis, AssistedBuilderSuggestion,
+    LocalChatAdapter, SendAuthorization, build_discovery_request,
+};
 use auditor_core::ai_context;
 use auditor_core::analysis::{self, Analysis};
 use auditor_core::audit::{self, DiscoveryReport, ProjectRun};
@@ -21,6 +25,7 @@ use auditor_core::contract::{self, load_contract};
 use auditor_core::discovery::discover;
 use auditor_core::history::{History, RunSummary};
 use auditor_core::report::AuditReport;
+use serde::Serialize;
 use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
 
@@ -179,6 +184,170 @@ fn ai_context(path: String, finding: Option<String>, checkup: bool) -> Result<St
         }
     };
     ai_context::context(&report, finding.as_deref()).map_err(|error| error.to_string())
+}
+
+/// Pergunta fixa usada para pedir uma sugestão de perfil ao Builder.
+#[cfg(test)]
+const BUILDER_SUGGESTION_QUESTION: &str = "Qual dos perfis existentes (modular_monolith, layered_monolith, clean_hexagonal) é mais compatível com as evidências observadas? Justifique com citações ou diga que não foi possível determinar.";
+
+/// Prévia do pedido exato que seria enviado, sem abrir conexão.
+#[derive(Debug, Serialize)]
+struct AiPreview {
+    /// Pedido determinístico produzido em `auditor-ai`.
+    request: AiRequest,
+    /// Impressão digital conferida antes de qualquer envio autorizado.
+    fingerprint: String,
+    /// Destino configurado, sempre em loopback nesta fase.
+    destination: String,
+    /// Modalidade de processamento, sempre local no MVP.
+    processing: &'static str,
+}
+
+/// Configuração padrão do provedor local, sem modelos embutidos nem credenciais.
+#[tauri::command]
+fn ai_provider_defaults() -> AiProviderConfig {
+    AiProviderConfig::default()
+}
+
+/// Monta e exibe o pedido completo antes de qualquer envio.
+#[tauri::command]
+fn ai_preview(
+    path: String,
+    question: String,
+    task: AiTask,
+    config: AiProviderConfig,
+) -> Result<AiPreview, String> {
+    let request = build_ai_request(Path::new(&path), &question, task, &config)?;
+    Ok(AiPreview {
+        fingerprint: request.fingerprint(),
+        destination: format!("{} ({})", config.endpoint, config.model),
+        processing: "local",
+        request,
+    })
+}
+
+/// Envia o pedido previamente exibido somente com autorização explícita.
+#[tauri::command]
+fn ai_analyze(
+    path: String,
+    question: String,
+    task: AiTask,
+    config: AiProviderConfig,
+    expected_fingerprint: String,
+    confirmed: bool,
+) -> Result<AssistedAnalysis, String> {
+    let request = build_ai_request(Path::new(&path), &question, task, &config)?;
+    ensure_preview_matches(&request, &expected_fingerprint)?;
+    log_event(
+        "ai.analyze",
+        &format!(
+            "task={:?} model={} bytes={} fingerprint={} confirmed={}",
+            request.task,
+            config.model,
+            request.context_used_bytes,
+            request.fingerprint(),
+            confirmed
+        ),
+    );
+    LocalChatAdapter::new(config)
+        .map_err(|error| error.to_string())?
+        .analyze_contextual(&request, authorization(confirmed))
+        .map_err(|error| error.to_string())
+}
+
+/// Pede ao provedor local uma sugestão de perfil para o Builder, sem aplicá-la.
+#[tauri::command]
+fn ai_builder_suggestion(
+    path: String,
+    question: String,
+    config: AiProviderConfig,
+    expected_fingerprint: String,
+    confirmed: bool,
+) -> Result<AssistedBuilderSuggestion, String> {
+    let request = build_ai_request(
+        Path::new(&path),
+        &question,
+        AiTask::BuilderProfileSuggestion,
+        &config,
+    )?;
+    ensure_preview_matches(&request, &expected_fingerprint)?;
+    log_event(
+        "ai.builder_suggestion",
+        &format!(
+            "model={} bytes={} fingerprint={} confirmed={}",
+            config.model,
+            request.context_used_bytes,
+            request.fingerprint(),
+            confirmed
+        ),
+    );
+    LocalChatAdapter::new(config)
+        .map_err(|error| error.to_string())?
+        .analyze_builder_suggestion(&request, authorization(confirmed))
+        .map_err(|error| error.to_string())
+}
+
+/// Revela um arquivo citado no explorador do sistema, sem executar seu conteúdo.
+#[tauri::command]
+fn reveal_ai_source(root: String, path: String, lines: Option<String>) -> Result<String, String> {
+    let root_path = Path::new(&root);
+    let root_canon =
+        fs::canonicalize(root_path).map_err(|error| format!("raiz indisponível: {error}"))?;
+    let candidate = Path::new(&path);
+    if candidate.is_absolute() {
+        return Err("caminho absoluto não é permitido; use o caminho relativo à raiz".to_owned());
+    }
+    let target = fs::canonicalize(root_path.join(candidate))
+        .map_err(|_| "arquivo citado não encontrado na raiz".to_owned())?;
+    if !target.starts_with(&root_canon) {
+        return Err("o caminho citado aponta para fora da raiz; não foi aberto".to_owned());
+    }
+    if !target.is_file() {
+        return Err("a fonte citada não é um arquivo".to_owned());
+    }
+    if cfg!(not(windows)) {
+        return Err("revelar arquivo no explorador está disponível somente no Windows".to_owned());
+    }
+    let status = std::process::Command::new("explorer.exe")
+        .arg(format!("/select,{}", target.display()))
+        .status()
+        .map_err(|error| format!("falha ao abrir o explorador: {error}"))?;
+    if !status.success() {
+        return Err("o explorador não confirmou a abertura do arquivo".to_owned());
+    }
+    Ok(match lines {
+        Some(range) if !range.trim().is_empty() => format!("{} ({range})", target.display()),
+        _ => target.display().to_string(),
+    })
+}
+
+fn build_ai_request(
+    root: &Path,
+    question: &str,
+    task: AiTask,
+    config: &AiProviderConfig,
+) -> Result<AiRequest, String> {
+    config.validate().map_err(|error| error.to_string())?;
+    let report = audit::discover_project(root).map_err(|error| error.to_string())?;
+    build_discovery_request(&report, question, task, config).map_err(|error| error.to_string())
+}
+
+fn ensure_preview_matches(request: &AiRequest, expected_fingerprint: &str) -> Result<(), String> {
+    if request.fingerprint() != expected_fingerprint {
+        return Err(
+            "o conteúdo revisado mudou desde a prévia; prepare uma nova prévia antes de autorizar"
+                .to_owned(),
+        );
+    }
+    Ok(())
+}
+
+fn authorization(confirmed: bool) -> SendAuthorization {
+    if confirmed {
+        SendAuthorization::explicit()
+    } else {
+        SendAuthorization::default()
+    }
 }
 
 /// Produz o grafo de dependências com as classificações feitas pelo núcleo.
@@ -376,6 +545,11 @@ pub fn run() {
             audit_project,
             checkup_project,
             ai_context,
+            ai_provider_defaults,
+            ai_preview,
+            ai_analyze,
+            ai_builder_suggestion,
+            reveal_ai_source,
             analyze_project,
             read_contract,
             load_project,
@@ -834,5 +1008,169 @@ mod tests {
         let error = ai_context(discovery.to_string_lossy().into_owned(), None, false)
             .expect_err("discovery must not produce a context");
         assert!(error.contains("descoberta"));
+    }
+
+    fn ai_config() -> AiProviderConfig {
+        AiProviderConfig {
+            model: "modelo-local".to_owned(),
+            ..AiProviderConfig::default()
+        }
+    }
+
+    #[test]
+    fn ai_preview_is_deterministic_and_loopback_only() {
+        let root = project_fixture("discovery_documentation");
+        let path = root.to_string_lossy().into_owned();
+        let first = ai_preview(
+            path.clone(),
+            "O que a documentação declara?".to_owned(),
+            AiTask::DocumentSummary,
+            ai_config(),
+        )
+        .expect("prévia deve ser montada");
+        let second = ai_preview(
+            path,
+            "O que a documentação declara?".to_owned(),
+            AiTask::DocumentSummary,
+            ai_config(),
+        )
+        .expect("prévia deve ser determinística");
+
+        assert_eq!(first.fingerprint, second.fingerprint);
+        assert_eq!(first.processing, "local");
+        assert!(first.destination.contains("127.0.0.1"));
+        assert!(
+            first
+                .request
+                .evidence
+                .iter()
+                .any(|item| item.id == "fact:report")
+        );
+        assert!(
+            first
+                .request
+                .evidence
+                .iter()
+                .any(|item| item.kind == auditor_ai::AiEvidenceKind::Documentation)
+        );
+        let serialized = serde_json::to_string(&first.request).expect("serialização");
+        assert!(!serialized.contains("abc123"));
+
+        let remote = AiProviderConfig {
+            endpoint: "http://api.example.com/v1/chat/completions".to_owned(),
+            ..ai_config()
+        };
+        assert!(
+            ai_preview(
+                root.to_string_lossy().into_owned(),
+                "Pergunta.".to_owned(),
+                AiTask::DocumentSummary,
+                remote
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn ai_analyze_requires_confirmation_and_matching_preview() {
+        let path = project_fixture("discovery_documentation")
+            .to_string_lossy()
+            .into_owned();
+        let preview = ai_preview(
+            path.clone(),
+            "Compare declaração e código.".to_owned(),
+            AiTask::IntentImplementationComparison,
+            ai_config(),
+        )
+        .expect("prévia deve ser montada");
+
+        let unconfirmed = ai_analyze(
+            path.clone(),
+            "Compare declaração e código.".to_owned(),
+            AiTask::IntentImplementationComparison,
+            ai_config(),
+            preview.fingerprint.clone(),
+            false,
+        )
+        .expect_err("sem confirmação não deve enviar");
+        assert!(
+            unconfirmed.contains("confirmação explícita"),
+            "{unconfirmed}"
+        );
+
+        let changed = ai_analyze(
+            path,
+            "Compare declaração e código.".to_owned(),
+            AiTask::IntentImplementationComparison,
+            ai_config(),
+            "0000000000000000".to_owned(),
+            true,
+        )
+        .expect_err("prévia divergente não deve enviar");
+        assert!(changed.contains("mudou desde a prévia"), "{changed}");
+    }
+
+    #[test]
+    fn ai_builder_suggestion_requires_confirmation_and_matching_preview() {
+        let path = project_fixture("discovery_documentation")
+            .to_string_lossy()
+            .into_owned();
+        let preview = ai_preview(
+            path.clone(),
+            BUILDER_SUGGESTION_QUESTION.to_owned(),
+            AiTask::BuilderProfileSuggestion,
+            ai_config(),
+        )
+        .expect("prévia deve ser montada");
+        assert!(
+            preview
+                .request
+                .system_prompt
+                .contains("builder_profile_suggestion")
+        );
+
+        let unconfirmed = ai_builder_suggestion(
+            path.clone(),
+            BUILDER_SUGGESTION_QUESTION.to_owned(),
+            ai_config(),
+            preview.fingerprint.clone(),
+            false,
+        )
+        .expect_err("sem confirmação não deve enviar");
+        assert!(
+            unconfirmed.contains("confirmação explícita"),
+            "{unconfirmed}"
+        );
+
+        let changed = ai_builder_suggestion(
+            path,
+            BUILDER_SUGGESTION_QUESTION.to_owned(),
+            ai_config(),
+            "0000000000000000".to_owned(),
+            true,
+        )
+        .expect_err("prévia divergente não deve enviar");
+        assert!(changed.contains("mudou desde a prévia"), "{changed}");
+    }
+
+    #[test]
+    fn reveal_ai_source_refuses_paths_outside_the_root() {
+        let root = project_fixture("discovery_documentation");
+        let path = root.to_string_lossy().into_owned();
+        let escaped = reveal_ai_source(
+            path.clone(),
+            "../../../../Cargo.toml".to_owned(),
+            Some("L1-L2".to_owned()),
+        )
+        .expect_err("caminho fora da raiz deve ser recusado");
+        assert!(escaped.contains("fora da raiz"), "{escaped}");
+
+        let absolute = reveal_ai_source(
+            path,
+            root.join("README.md").to_string_lossy().into_owned(),
+            None,
+        )
+        .expect_err("caminho absoluto deve ser recusado");
+        assert!(absolute.contains("absoluto"), "{absolute}");
     }
 }

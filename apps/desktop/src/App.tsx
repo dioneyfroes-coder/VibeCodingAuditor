@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { logFrontendEvent } from './diagnostics.js';
 import AiContextPanel from './AiContextPanel.js';
 import { contextTargetLabel, copyText } from './aiContextView.js';
+import AssistedAnalysisPanel from './AssistedAnalysisPanel.js';
 import BuilderWizard from './BuilderWizard.js';
 import {
   detectedStatus,
@@ -49,7 +50,7 @@ import {
 import ProjectPanel from './ProjectPanel.js';
 import { isProjectChange, projectViewReset } from './viewState.js';
 
-type ResultPanel = 'discovery' | 'report' | 'graph' | 'contract' | 'history';
+type ResultPanel = 'discovery' | 'report' | 'graph' | 'contract' | 'history' | 'assisted';
 
 /// Estado inicial compartilhado pela primeira abertura e pela troca de projeto.
 const INITIAL_VIEW = projectViewReset();
@@ -136,6 +137,7 @@ export default function App() {
     setAiContext(null);
     setAiContextCopied(false);
     setAiContextBusy(false);
+    setAssistedOpen(false);
   }, []);
 
   /// Toda mudança de raiz começa do zero, inclusive quando o caminho é digitado.
@@ -375,12 +377,15 @@ export default function App() {
       reveal('resultado');
     });
 
+  const [assistedOpen, setAssistedOpen] = useState(false);
+
   const resultTabs: Array<{ id: ResultPanel; label: string; available: boolean }> = [
     { id: 'discovery', label: 'Descoberta', available: discoveryReport !== null },
     { id: 'report', label: 'Relatório', available: report !== null },
     { id: 'graph', label: 'Mapa', available: analysis !== null },
     { id: 'contract', label: 'Contrato', available: contractText !== null },
     { id: 'history', label: 'Histórico', available: historyLoaded },
+    { id: 'assisted', label: 'Análise assistida', available: assistedOpen && !!projectPath },
   ];
   const activeResult = resultTabs.find((tab) => tab.id === activePanel && tab.available) ?? null;
   const gaps = report ? coverageGapLines(report.coverage, report.limitations) : [];
@@ -422,6 +427,11 @@ export default function App() {
               reveal('resultado');
             })
           }
+          onAssistedAnalysis={() => {
+            setAssistedOpen(true);
+            setActivePanel('assisted');
+            reveal('resultado');
+          }}
           onCheckUpdates={checkUpdates}
           onInstallUpdate={installUpdate}
           onDatabaseChange={setDatabase}
@@ -518,6 +528,16 @@ export default function App() {
               )}
 
               {activeResult?.id === 'history' && historyLoaded && <HistoryPanel runs={runs} />}
+
+              {activeResult?.id === 'assisted' && projectPath && (
+                <AssistedAnalysisPanel
+                  root={projectPath}
+                  onStatus={pushStatus}
+                  onManualContext={() => {
+                    void openAiContext(null);
+                  }}
+                />
+              )}
             </div>
           </section>
         </section>

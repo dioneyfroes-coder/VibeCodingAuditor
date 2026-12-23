@@ -11,8 +11,9 @@ use auditor_core::ai_context::mask_secrets;
 use serde::Serialize;
 
 use crate::analysis::{AiAnalysisValidationError, AssistedAnalysis, parse_and_validate_analysis};
+use crate::builder_suggestion::{AssistedBuilderSuggestion, parse_and_validate_builder_suggestion};
 use crate::config::{AiConfigError, AiProviderConfig};
-use crate::request::AiRequest;
+use crate::request::{AiRequest, AiTask};
 use crate::response::{AiResponse, AiValidationError, parse_and_validate};
 
 /// Mensagem no formato comum de APIs de chat.
@@ -199,11 +200,33 @@ impl LocalChatAdapter {
         request: &AiRequest,
         authorization: SendAuthorization,
     ) -> Result<AssistedAnalysis, AiError> {
+        if request.task == AiTask::BuilderProfileSuggestion {
+            return Err(AiError::RequestMismatch);
+        }
         let raw = self.send_prepared(request, authorization, || false)?;
         let analysis = parse_and_validate_analysis(&raw, request, request.task)
             .map_err(AiError::InvalidContextualResponse)?;
         Ok(AssistedAnalysis::local(
             analysis,
+            request.model.clone(),
+            std::time::SystemTime::now(),
+        ))
+    }
+
+    /// Solicita uma sugestão de perfil ao Builder, validada e identificada localmente.
+    pub fn analyze_builder_suggestion(
+        &self,
+        request: &AiRequest,
+        authorization: SendAuthorization,
+    ) -> Result<AssistedBuilderSuggestion, AiError> {
+        if request.task != AiTask::BuilderProfileSuggestion {
+            return Err(AiError::RequestMismatch);
+        }
+        let raw = self.send_prepared(request, authorization, || false)?;
+        let suggestion = parse_and_validate_builder_suggestion(&raw, request)
+            .map_err(AiError::InvalidContextualResponse)?;
+        Ok(AssistedBuilderSuggestion::local(
+            suggestion,
             request.model.clone(),
             std::time::SystemTime::now(),
         ))
@@ -310,7 +333,7 @@ mod tests {
     use super::{AiError, ChatTransport, LocalChatAdapter, SendAuthorization, classify_status};
     use crate::analysis::AiAnalysisValidationError;
     use crate::config::AiConfigError;
-    use crate::request::{AiRequest, build_request};
+    use crate::request::{AiRequest, AiTask, build_request};
     use crate::response::AiConfidence;
 
     #[derive(Debug)]
@@ -508,6 +531,53 @@ mod tests {
                 AiAnalysisValidationError::InvalidJson(_)
             ))
         ));
+    }
+
+    #[test]
+    fn builder_suggestion_is_validated_and_identified_locally() {
+        let mut request = request();
+        request.task = AiTask::BuilderProfileSuggestion;
+        let evidence = request.evidence[0].clone();
+        let raw = format!(
+            r#"{{
+                "schema_version": 1,
+                "task": "builder_profile_suggestion",
+                "profile": "clean_hexagonal",
+                "rationale": [{{"text":"Declara padrão arquitetural.","evidence_ids":["{}"],"hypothesis":false}}],
+                "limitations": ["Sugestão assistida; confirmar manualmente."]
+            }}"#,
+            evidence.id
+        );
+        let transport = CapturingTransport::new(raw);
+        let captured = transport.handle();
+        let adapter =
+            LocalChatAdapter::with_transport(config(), transport).expect("configuração válida");
+        let assisted = adapter
+            .analyze_builder_suggestion(&request, SendAuthorization::explicit())
+            .expect("sugestão válida");
+
+        assert_eq!(assisted.provider, "local_chat_loopback");
+        assert_eq!(assisted.model, "modelo-local");
+        assert!(assisted.executed_at_epoch_seconds > 0);
+        assert_eq!(
+            assisted.suggestion.profile.as_deref(),
+            Some("clean_hexagonal")
+        );
+        let body = captured.borrow();
+        assert!(
+            body.as_deref()
+                .expect("corpo capturado")
+                .contains("Schema: v1")
+        );
+    }
+
+    #[test]
+    fn request_fingerprint_changes_with_evidence_or_question() {
+        let request = request();
+        let mut changed = request.clone();
+        changed.question = "Outra pergunta.".to_owned();
+        assert_eq!(request.fingerprint(), request.clone().fingerprint());
+        assert_ne!(request.fingerprint(), changed.fingerprint());
     }
 
     #[test]

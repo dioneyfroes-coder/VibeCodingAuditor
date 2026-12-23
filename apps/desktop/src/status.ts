@@ -16,6 +16,7 @@ export type ActionName =
   | 'history'
   | 'context'
   | 'builder'
+  | 'assisted'
   | 'update';
 
 /// Resultado legível de uma ação, mantido junto à interface.
@@ -40,6 +41,7 @@ const ACTION_LABELS: Record<ActionName, string> = {
   history: 'Histórico',
   context: 'Contexto para IA',
   builder: 'Assistente',
+  assisted: 'Análise assistida',
   update: 'Atualização',
 };
 
@@ -124,6 +126,11 @@ export function contextStatus(message: string, kind: StatusKind = 'success'): Ac
 /// Estado do assistente: detecção, validação ou falha operacional.
 export function builderStatus(message: string, kind: StatusKind = 'info'): ActionStatus {
   return { action: 'builder', kind, message };
+}
+
+/// Estado da análise assistida opcional, nunca usado para regras de auditoria.
+export function assistedStatus(message: string, kind: StatusKind = 'info'): ActionStatus {
+  return { action: 'assisted', kind, message };
 }
 
 /// Verificação concluída sem uma versão mais nova no manifesto.

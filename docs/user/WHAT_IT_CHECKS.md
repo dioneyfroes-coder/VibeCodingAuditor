@@ -2,6 +2,14 @@
 
 Este documento descreve capacidade real, não intenção. A matriz completa por regra, linguagem, pré-requisito e limite está em [CAPABILITY_MATRIX.md](../product/CAPABILITY_MATRIX.md).
 
+Há três categorias distintas, que não devem ser confundidas:
+
+| Categoria | O que é | O que nunca é |
+|---|---|---|
+| **Check-up e regras com contrato** | Verificações determinísticas do núcleo, com evidência de arquivo/linha, `rule_id` e severidade estáveis | Interpretação por IA, nota de qualidade ou aprovação automática de arquitetura |
+| **Observações de arquitetura** | Sinais estruturais da descoberta (componentes, papéis prováveis, responsabilidades, relações HTTP, hipóteses de padrões), com confiança qualitativa e limitações | Violação, aprovação de dependência ou contrato |
+| **Interpretação assistida (opcional)** | Leitura em linguagem comum produzida por um serviço de chat em loopback, com citações verificáveis localmente, mediante revisão prévia e consentimento explícito | Regra de auditoria, achado, severidade, histórico, contrato ou prova de veracidade |
+
 ## Regras com contrato
 
 As 12 regras exigem `auditor.toml` válido. Os identificadores são estáveis e aparecem em JSON, histórico, desktop e extensão.
@@ -54,6 +62,16 @@ Sem `auditor.toml`, `audit <pasta>` executa descoberta:
 
 Observação nunca vira violação sem contrato aprovado. Sugestão nunca vira aprovação de dependência. Nenhum desses dados cria `rule_id` ou achado: a desktop mostra o tipo provável, as partes, as conexões e o que ainda é hipótese antes dos detalhes técnicos; a extensão mostra as mesmas partes no canal de saída.
 
+## Interpretação assistida (opcional)
+
+Disponível somente na aba **Análise assistida** da desktop local `0.6.0-rc.4` e como sugestão de perfil na primeira etapa do Architecture Builder. Ela combina um subconjunto limitado de documentação textual (allowlist `.md`/`.markdown`/`.txt`, exclusões sensíveis e limites de arquivos/trechos, com mascaramento heurístico) e fatos determinísticos já calculados, e envia o pedido **somente** após prévia revisada e confirmação explícita para um serviço de chat em loopback (`localhost`, `127.0.0.1` ou `::1`, HTTP).
+
+- O resultado separa declaração documental, fato observado, hipótese e “não foi possível determinar”, com próximos passos, perguntas em aberto e fontes citadas por `evidence_id`, tipo, trecho literal, caminho e linhas.
+- A validação é **estrutural e local**: confere que cada citação existe no pedido revisado, com `quote`, `kind`, `path` e `lines` compatíveis, e rejeita schema desconhecido ou afirmação factual sem sustentação. Ela **não prova veracidade semântica** nem detecta contradição lógica entre a citação e a conclusão.
+- A sugestão do Builder fica limitada aos três perfis existentes no núcleo; aplicar ao rascunho exige clique separado e gravar `auditor.toml` exige o fluxo normal de diff e confirmação.
+- Sem provedor ativo, ou com IA desligada, com resposta inválida ou indisponível, o check-up, a descoberta, a conformidade e o Builder continuam com o mesmo resultado determinístico. CLI e extensão VS Code oferecem somente exportação manual de contexto.
+- O que é enviado, o que fica de fora e o que não é gravado está detalhado em [Privacidade e segurança da análise assistida](../user/PRIVACY_ASSISTED_ANALYSIS.md).
+
 ## Cobertura por linguagem
 
 | Linguagem | Código analisado | Formas cobertas | Manifesto lido | Confiança | Não coberto |
@@ -91,5 +109,6 @@ O campo `skip_summary` separa exclusões intencionais de lacunas de cobertura. D
 - Integrações entre processos são reconhecidas somente quando há literal e correspondência determinística; o resto vira revisão ou limitação.
 - Descoberta: nomes enganosos, nomes personalizados e dependências apenas declaradas não recebem confiança alta; responsabilidades por diretório também não passam de confiança média.
 - Descoberta: uma API em linguagem diferente do frontend pode ficar sem papel definido quando não há equivalência determinística; a limitação aparece no relatório em vez de uma suposição.
+- Interpretação assistida: citações bem formatadas podem ainda sustentar conclusão errada; a validação estrutural não substitui conferência humana nas fontes. O mascaramento é heurístico e não é detector completo de segredos; trechos deixados de fora por limite podem omitir contexto relevante. Nenhum modelo/provedor foi avaliado com dados reais nesta fase (11.8 parcial).
 
 O Auditor não executa scripts, builds ou testes do projeto, não consulta serviços externos, não verifica vulnerabilidades ou versões desatualizadas e não garante correção funcional ou segurança.

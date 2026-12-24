@@ -82,6 +82,20 @@ O texto traz o modo, a explicação do núcleo, a regra técnica, caminho e linh
 
 O contexto é recalculado dos arquivos atuais no momento da ação e não é gravado no histórico. Se o projeto mudou desde a última execução exibida, o texto pode diferir do relatório na tela. A ferramenta continua funcionando sem internet e sem IA; nenhuma integração externa é automática.
 
+## Análise assistida (opcional, apenas na desktop local)
+
+Na candidata local `0.6.0-rc.4` (ainda não publicada), a desktop tem uma aba separada **Análise assistida**. Ela pede a um serviço de chat em loopback na sua própria máquina uma leitura da documentação e da estrutura observada. É uma interpretação para você revisar: **não** gera achados, `rule_id`, severidade, aprovação de dependências nem contrato, e não altera o check-up, a descoberta ou a conformidade. O check-up continua disponível offline e sem IA.
+
+1. **Configurar o serviço local:** informe o endpoint (padrão `http://127.0.0.1:11434/v1/chat/completions`), o nome do modelo, o tempo limite (padrão 15 000 ms) e o limite de contexto (padrão 262 144 bytes). Somente `localhost`, `127.0.0.1` e `::1` via HTTP são aceitos; HTTPS, endereço remoto e chave de API são recusados. O aplicativo não inicia o serviço nem baixa modelo.
+2. **Escolher a pergunta:** resumir a documentação, reconhecer padrões com evidência ou comparar intenção documentada e estrutura observada. A pergunta pode ser editada.
+3. **Preparar e revisar a prévia:** clique em **Preparar prévia do envio**. Nada é enviado nessa etapa. A prévia mostra destino, modelo, tarefa, pergunta, documentos e fatos determinísticos incluídos, bytes usados e deixados de fora, ressalvas, instruções fixas, trechos mascarados e a impressão digital do pedido. Qualquer alteração na configuração, na tarefa ou na pergunta invalida a prévia.
+4. **Autorizar o envio:** marque a caixa de confirmação e clique em **Analisar com IA (serviço local)**. O Rust confere a impressão digital do pedido revisado e só então envia uma única requisição. Se o projeto ou a configuração mudou, é preciso preparar nova prévia.
+5. **Ler o resultado com revisão humana:** as afirmações aparecem separadas entre declaração documental, fato observado, hipótese e “não foi possível determinar”, com próximos passos, perguntas em aberto e fontes citadas (`evidence_id`, tipo, caminho e linhas). Use **Revelar arquivo** (Windows) para abrir a fonte no local certo, confira a citação no arquivo e só depois decida o que fazer. A resposta também pode ser copiada com as fontes e limitações.
+
+Na primeira etapa do **Architecture Builder**, a mesma prévia e autorização permitem pedir uma sugestão entre os três perfis existentes (`modular_monolith`, `layered_monolith`, `clean_hexagonal`), com justificativa citada ou “não foi possível determinar”. Aplicar o perfil ao rascunho exige clique separado; gravar `auditor.toml` continua exigindo o diff e a confirmação separada de sempre.
+
+**Limitações importantes:** o mascaramento de trechos é heurístico, não detector completo de segredos; revise a lista da prévia antes de autorizar. A validação das citações é estrutural e não prova que a interpretação esteja correta. Ainda não houve avaliação com modelo real, medição de qualidade/latência/custo nem piloto humano (Fase 11.8 parcial); cancelamento durante requisição já iniciada não é suportado. Se preferir não usar provedor, continue com o fallback manual descrito acima. Detalhes em [Privacidade e segurança da análise assistida](PRIVACY_ASSISTED_ANALYSIS.md).
+
 ## Contrato arquitetural
 
 `auditor.toml` descreve a arquitetura que você aprovou. Ele pertence ao projeto auditado e nunca é reescrito silenciosamente.
@@ -145,7 +159,7 @@ A desktop usa por padrão `%APPDATA%\com.vibecodingauditor.desktop\auditor.db`. 
 
 ## Desktop e extensão VS Code
 
-A desktop mostra abas de resultados, mapa de módulos, contrato somente leitura e histórico. O resultado em conformidade começa pelo resumo do que foi verificado, por **Por onde começar** e pelas seções **Encontramos**, **Precisa de atenção**, **Não conseguimos verificar** e **Informações**. Cada achado traz a explicação simples primeiro; caminho, linha, regra, evidência e identificador ficam em **Detalhes técnicos**. Números de módulos, pacotes e ligações também ficam nessa área recolhida. Trocar de projeto limpa resultados, mensagens e filtros anteriores.
+A desktop mostra abas de resultados, mapa de módulos, contrato somente leitura, histórico e, na candidata local `0.6.0-rc.4`, a aba opcional **Análise assistida**. O resultado em conformidade começa pelo resumo do que foi verificado, por **Por onde começar** e pelas seções **Encontramos**, **Precisa de atenção**, **Não conseguimos verificar** e **Informações**. Cada achado traz a explicação simples primeiro; caminho, linha, regra, evidência e identificador ficam em **Detalhes técnicos**. Números de módulos, pacotes e ligações também ficam nessa área recolhida. Trocar de projeto limpa resultados, mensagens e filtros anteriores.
 
 No histórico da desktop, cada execução registrada mostra a mudança nas contagens em relação à anterior. Isso não substitui `history compare`: a desktop compara números já gravados, enquanto a CLI compara a identidade estável de cada achado.
 

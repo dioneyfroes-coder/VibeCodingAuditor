@@ -144,6 +144,16 @@ Mudanças posteriores à candidata `0.6.0-rc.4`, ainda sem bump, tag ou publica�
 - Piloto humano da Etapa 10 executado e validado pelo responsável em 13/12/2026; feedback qualitativo em `docs/validation/etapa-10/piloto-humano.md` (estado de Permitir/Rejeitar, lista de dependências longa, local da validação, reprodução do caso `eslint` e ideia futura de reconhecer padrões de arquitetura).
 - Sem bump, tag ou release nesta rodada. Nenhum artefato local é release oficial.
 
+## Não publicado — Etapa 11 (nova fase, em andamento)
+
+Mudanças posteriores à candidata local `0.6.0-rc.4`, mantendo os quatro manifestos em `0.6.0-rc.4`, sem bump, tag, release, instalador NSIS novo ou atualizador automático. As 12 regras de conformidade, `rule_id`, severidades, check-ups, contrato, `auditor.toml`, `report_schema_version`, SQLite, CLI e extensão VS Code permanecem inalterados; nenhum envio de rede ou consulta a modelo ocorreu.
+
+- 11.0–11.7: baseline; Builder com contadores/filtro/agrupamento e código estruturado de validação; correção de mojibake em UTF-8 e do mapa de dependências; hipóteses determinísticas de padrões arquiteturais; inventário local de documentação com allowlist, exclusões sensíveis, limites e mascaramento; crate `auditor-ai` com adaptador loopback, schema fechado, três tarefas contextuais e validação de citações; aba **Análise assistida** e sugestão opcional de perfil no Builder, ambas com prévia completa, consentimento explícito, impressão digital e fallback manual.
+- 11.8 (parcial): prompt fixo reforçado contra instruções hostis; fixtures coerente/incompleta/contraditória e testes locais de citações, limitações, isolamento do check-up e ausência de segredo no pedido e no histórico; medições locais de tempo e variação aproximada de memória em fixtures pequenas e projeto sintético médio. Validação estrutural não prova veracidade semântica; faltam modelo real, projetos reais grandes/monorepo, piloto humano e reteste visual com provedor ativo.
+- 11.9 (documentação): README, guia do usuário, “O que o Auditor verifica”, escopo do produto, matriz de capacidades por interface e provedor, e nova documentação de [Privacidade e segurança da análise assistida](docs/user/PRIVACY_ASSISTED_ANALYSIS.md), com o estado real das limitações e pendências.
+
+Registros em `docs/validation/etapa-11/`, decisões `E11.0`–`E11.9` em `docs/DECISIONS.md` e estado em `docs/ROADMAP.md`.
+
 ## 0.6.0 — planejada
 
 Release estável após nova decisão, validação manual e aceitação da candidata. A correção `0.6.0-rc.4` foi preparada localmente em 08/12/2026 e reconstruída em 09/12/2026 com correções de experiência, mantendo o número; permanece não publicada e a estável continua dependendo de nova decisão, CI verde e tag.

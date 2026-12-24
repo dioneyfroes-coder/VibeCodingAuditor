@@ -1,6 +1,6 @@
 # Matriz de capacidades
 
-Base: `0.6.0-rc.3` (pré-release publicada em 07/12/2026), inspeção do código e execução das fixtures em 01/12/2026. "Código" significa analisador de relações implementado no núcleo; ler um manifest **não** implica analisar a linguagem.
+Base: `0.6.0-rc.3` (pré-release publicada em 07/12/2026), inspeção do código e execução das fixtures em 01/12/2026. "Código" significa analisador de relações implementado no núcleo; ler um manifest **não** implica analisar a linguagem. A seção de análise assistida descreve o estado do código local `0.6.0-rc.4` (não publicada), com validação estrutural parcial da Fase 11.8.
 
 ## Por regra
 
@@ -103,9 +103,9 @@ As 12 regras de conformidade existentes permanecem dependentes de contrato váli
 
 Cada regra implementada tem fixture positiva e negativa, explicação no catálogo determinístico do núcleo e medição de falsos positivos contra as fixtures de referência. `checkup.cycle` foi medido em [8.4.1.md](../validation/etapa-8/8.4.1.md); as três verificações originais do check-up foram medidas novamente em [8.4.2.md](../validation/etapa-8/8.4.2.md): quatro positivos verdadeiros, seis negativos verdadeiros e zero falsos positivos. As verificações `checkup.unresolved_local_import` e `checkup.component_boundary` foram medidas com fixtures dedicadas em [10.3.md](../validation/etapa-10/10.3.md) e [10.2.1.md](../validation/etapa-10/10.2.1.md).
 
-## Análise contextual assistida (opcional) — decisão `E11.7`
+## Análise contextual assistida (opcional) — decisões `E11.7`–`E11.9`
 
-A interpretação assistida **não é regra de auditoria**, não produz `findings`, `rule_id`, severidade, aprovação de dependências, contrato, histórico nem altera o check-up ou a conformidade. Ela fica em uma aba separada da desktop e em uma seção opcional do Architecture Builder; CLI e extensão VS Code continuam oferecendo somente exportação manual de contexto, sem fingir IA integrada.
+A interpretação assistida **não é regra de auditoria**, não produz `findings`, `rule_id`, severidade, aprovação de dependências, contrato, histórico nem altera o check-up ou a conformidade. Ela fica em uma aba separada da desktop e em uma seção opcional do Architecture Builder; CLI e extensão VS Code continuam oferecendo somente exportação manual de contexto, sem fingir IA integrada. Política completa em [Privacidade e segurança da análise assistida](../user/PRIVACY_ASSISTED_ANALYSIS.md).
 
 | Superfície | O que oferece | Pré-requisito e consentimento | Limite explícito |
 |---|---|---|---|
@@ -114,4 +114,10 @@ A interpretação assistida **não é regra de auditoria**, não produz `finding
 | Desktop — check-up / relatório / descoberta | "Copiar contexto" gerado pelo núcleo, revisável e copiável | Nenhum envio; decisão humana sobre destino | Fallback manual preservado, sem IA integrada |
 | CLI e extensão VS Code | Exportação de contexto sobre achado ou resumo (quando disponível) | Nenhum envio | Não oferecem análise assistida integrada |
 
-A validação estrutural de `auditor-ai` garante `evidence_id`, `quote`, `path`, `lines` e `kind` contra o pedido revisado, mas **não prova veracidade semântica**. O mascaramento de trechos é heurístico e não substitui revisão humana; qualidade, latência e custo de modelos reais não foram medidos nesta fase.
+| Provedor / destino | Disponibilidade na candidata local `0.6.0-rc.4` | Restrição |
+|---|---|---|
+| Serviço de chat em loopback HTTP (`localhost`, `127.0.0.1`, `::1`, formato de chat compatível) | Único destino implementado na desktop; exige nome de modelo e confirmação explícita por envio | Padrão `http://127.0.0.1:11434/v1/chat/completions`, timeout 15 000 ms (1 000–300 000), limite 262 144 bytes (1 024–1 048 576); sem campo de credencial/`api_key`; nenhum serviço iniciado, modelo escolhido ou testado |
+| Endpoint remoto ou HTTPS | Recusado por `AiProviderConfig::validate` antes de montar ou enviar o pedido | Sem exceções no MVP; sem autenticação externa |
+| Copiar contexto manual (sem provedor) | Desktop (`Copiar contexto`) e CLI (`context`) | Nenhuma conexão aberta pelo Auditor; destino e envio ficam sob decisão humana |
+
+A validação estrutural de `auditor-ai` garante `evidence_id`, `quote`, `path`, `lines` e `kind` contra o pedido revisado, mas **não prova veracidade semântica** nem detecta contradição lógica entre citação e conclusão. O mascaramento de trechos é heurístico e não substitui revisão humana; qualidade, latência, custo e desempenho em projetos reais grandes não foram medidos com modelo real, nem houve piloto humano ou reteste visual com provedor ativo (Fase 11.8 parcial).

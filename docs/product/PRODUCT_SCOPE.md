@@ -83,6 +83,8 @@ Ordem de precedência no v3: módulo → camada → domínio → regra personali
 
 O contexto para IA responde à pergunta 5: o núcleo monta um texto a partir da explicação determinística, da regra, da localização, de um trecho curto de evidência e das limitações já presentes no relatório. A pessoa revê e edita esse texto antes de copiá-lo manualmente; o auditor não escolhe provedor, não abre conexão e não envia código. Padrões óbvios de segredo são mascarados, mas o mascaramento é heurístico: a revisão continua sendo uma decisão humana. O texto não é gravado no histórico. O passo a passo está em [USER_GUIDE.md](../user/USER_GUIDE.md).
 
+Na candidata local `0.6.0-rc.4` (não publicada), a desktop acrescenta uma interpretação assistida opcional, separada das regras: a pessoa configura um serviço de chat apenas em loopback, revisa a prévia completa do pedido e autoriza cada envio explicitamente. Mesmo assim, o Auditor não escolhe modelo, não inicia serviço, não envia a provedor externo e não transforma a resposta em achado ou aprovação; a validação é estrutural e a revisão humana continua obrigatória. O detalhamento está em [Privacidade e segurança da análise assistida](../user/PRIVACY_ASSISTED_ANALYSIS.md) e na [Matriz de capacidades](CAPABILITY_MATRIX.md).
+
 ## Regras de honestidade
 
 - "Não encontrou" ≠ "não existe"; "não conseguiu verificar" é sempre uma categoria separada. Cobertura parcial é destaque no resumo, não detalhe escondido nem campo novo de JSON.

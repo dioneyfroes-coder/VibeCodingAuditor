@@ -6,8 +6,9 @@
 //! distinção entre documentação/fato e recusa de afirmações sem sustentação.
 //! Validação estrutural não prova veracidade semântica.
 
+use std::fs;
 use std::path::PathBuf;
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use auditor_ai::{
     AiAnalysisTask, AiAnalysisValidationError, AiEvidence, AiEvidenceKind, AiProviderConfig,
@@ -432,6 +433,101 @@ fn evaluation_fixtures_measure_local_indexing_and_context_assembly() {
             request.context_used_bytes
         );
     }
+}
+
+#[test]
+fn fixture_secret_is_absent_from_request_and_history() {
+    let root = fixture_root("discovery_documentation");
+    let report = discover_project(&root).expect("fixture deve ser descritível");
+    let request = build_discovery_request(
+        &report,
+        QUESTION,
+        AiTask::IntentImplementationComparison,
+        &config(),
+    )
+    .expect("pedido deve ser montado");
+    let serialized = serde_json::to_string(&request).expect("serializa pedido");
+    assert!(!serialized.contains("abc123"));
+    assert!(serialized.contains("password = [valor oculto]"));
+
+    let unique = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("relógio")
+        .as_nanos();
+    let db_path = std::env::temp_dir().join(format!(
+        "vca-eval-history-{}-{unique}.db",
+        std::process::id()
+    ));
+    let mut history =
+        auditor_core::history::History::open(&db_path).expect("histórico local deve abrir");
+    history
+        .record_discovery(&root, &report)
+        .expect("descoberta deve ser gravada");
+    drop(history);
+
+    let bytes = fs::read(&db_path).expect("banco deve ser lido");
+    assert!(!String::from_utf8_lossy(&bytes).contains("abc123"));
+    fs::remove_file(&db_path).expect("banco temporário deve ser removido");
+}
+
+#[test]
+#[ignore = "medição local sintética; executar com --ignored --nocapture"]
+fn synthetic_medium_project_measures_indexing_and_context_assembly() {
+    // Projeto sintético maior (200 arquivos Rust + 120 documentos) gerado fora
+    // do repositório apenas para medir indexação e limites de contexto.
+    // Não substitui medição em projetos reais grandes ou monorepos.
+    let unique = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("relógio")
+        .as_nanos();
+    let root =
+        std::env::temp_dir().join(format!("vca-eval-medium-{}-{unique}", std::process::id()));
+    fs::create_dir_all(root.join("src")).expect("src");
+    fs::create_dir_all(root.join("docs")).expect("docs");
+    for index in 0..200 {
+        fs::write(
+            root.join(format!("src/mod_{index:03}.rs")),
+            format!("pub fn f_{index}() -> u32 {{ {index} }}\n"),
+        )
+        .expect("arquivo de código");
+    }
+    for index in 0..120 {
+        fs::write(
+            root.join(format!("docs/doc_{index:03}.md")),
+            format!(
+                "# Documento {index}\n\n## Visão\n\n{}\n\n## Decisão\n\n{}\n",
+                format!("Texto da seção de visão do documento {index}. ").repeat(12),
+                format!("Decisão registrada para o documento {index}. ").repeat(12)
+            ),
+        )
+        .expect("documento");
+    }
+
+    let start = Instant::now();
+    let report = discover_project(&root).expect("descoberta sintética");
+    let discover_ms = start.elapsed().as_millis();
+
+    let start = Instant::now();
+    let request = build_discovery_request(
+        &report,
+        QUESTION,
+        AiTask::IntentImplementationComparison,
+        &config(),
+    )
+    .expect("pedido deve ser montado");
+    let build_ms = start.elapsed().as_millis();
+    let serialized_bytes = serde_json::to_vec(&request).expect("serializa").len();
+
+    assert!(request.context_used_bytes <= request.max_context_bytes);
+    assert!(request.skipped_evidence > 0);
+    eprintln!(
+        "sintetico_medio: arquivos_codigo=200 documentos=120 indexacao={discover_ms}ms montagem={build_ms}ms evidencias={} ignoradas={} bytes_contexto={} bytes_pedido={serialized_bytes}",
+        request.evidence.len(),
+        request.skipped_evidence,
+        request.context_used_bytes
+    );
+
+    fs::remove_dir_all(&root).expect("diretório temporário deve ser removido");
 }
 
 #[test]

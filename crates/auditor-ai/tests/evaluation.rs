@@ -470,6 +470,57 @@ fn fixture_secret_is_absent_from_request_and_history() {
     fs::remove_file(&db_path).expect("banco temporário deve ser removido");
 }
 
+/// Working set aproximado do processo de teste, apenas para medição local.
+/// Em plataformas sem a API do Windows, devolve `None`.
+#[cfg(windows)]
+fn current_working_set_kb() -> Option<usize> {
+    #[repr(C)]
+    struct ProcessMemoryCounters {
+        cb: u32,
+        page_fault_count: u32,
+        working_set_size: usize,
+        peak_working_set_size: usize,
+        quota_paged_pool_usage: usize,
+        quota_non_paged_pool_usage: usize,
+        pagefile_usage: usize,
+        peak_pagefile_usage: usize,
+        private_usage: usize,
+        reserved: usize,
+    }
+
+    #[link(name = "psapi")]
+    unsafe extern "system" {
+        fn GetCurrentProcess() -> *mut std::ffi::c_void;
+        fn GetProcessMemoryInfo(
+            process: *mut std::ffi::c_void,
+            counters: *mut ProcessMemoryCounters,
+            cb: u32,
+        ) -> i32;
+    }
+
+    let mut counters = ProcessMemoryCounters {
+        cb: std::mem::size_of::<ProcessMemoryCounters>() as u32,
+        page_fault_count: 0,
+        working_set_size: 0,
+        peak_working_set_size: 0,
+        quota_paged_pool_usage: 0,
+        quota_non_paged_pool_usage: 0,
+        pagefile_usage: 0,
+        peak_pagefile_usage: 0,
+        private_usage: 0,
+        reserved: 0,
+    };
+    // SAFETY: usa o pseudo-handle do processo atual e informa o tamanho correto
+    // da estrutura `ProcessMemoryCounters` para a API do sistema.
+    let ok = unsafe { GetProcessMemoryInfo(GetCurrentProcess(), &mut counters, counters.cb) };
+    (ok != 0).then_some(counters.working_set_size / 1_024)
+}
+
+#[cfg(not(windows))]
+fn current_working_set_kb() -> Option<usize> {
+    None
+}
+
 #[test]
 #[ignore = "medição local sintética; executar com --ignored --nocapture"]
 fn synthetic_medium_project_measures_indexing_and_context_assembly() {
@@ -503,9 +554,11 @@ fn synthetic_medium_project_measures_indexing_and_context_assembly() {
         .expect("documento");
     }
 
+    let working_set_before_kb = current_working_set_kb();
     let start = Instant::now();
     let report = discover_project(&root).expect("descoberta sintética");
     let discover_ms = start.elapsed().as_millis();
+    let working_set_after_discover_kb = current_working_set_kb();
 
     let start = Instant::now();
     let request = build_discovery_request(
@@ -517,14 +570,20 @@ fn synthetic_medium_project_measures_indexing_and_context_assembly() {
     .expect("pedido deve ser montado");
     let build_ms = start.elapsed().as_millis();
     let serialized_bytes = serde_json::to_vec(&request).expect("serializa").len();
+    let working_set_after_build_kb = current_working_set_kb();
 
     assert!(request.context_used_bytes <= request.max_context_bytes);
     assert!(request.skipped_evidence > 0);
     eprintln!(
-        "sintetico_medio: arquivos_codigo=200 documentos=120 indexacao={discover_ms}ms montagem={build_ms}ms evidencias={} ignoradas={} bytes_contexto={} bytes_pedido={serialized_bytes}",
+        "sintetico_medio: arquivos_codigo=200 documentos=120 indexacao={discover_ms}ms montagem={build_ms}ms evidencias={} ignoradas={} bytes_contexto={} bytes_pedido={serialized_bytes} working_set_inicial_kb={:?} delta_indexacao_kb={:?} delta_montagem_kb={:?}",
         request.evidence.len(),
         request.skipped_evidence,
-        request.context_used_bytes
+        request.context_used_bytes,
+        working_set_before_kb,
+        working_set_after_discover_kb
+            .map(|ws| ws.saturating_sub(working_set_before_kb.unwrap_or(ws))),
+        working_set_after_build_kb
+            .map(|ws| ws.saturating_sub(working_set_after_discover_kb.unwrap_or(ws))),
     );
 
     fs::remove_dir_all(&root).expect("diretório temporário deve ser removido");

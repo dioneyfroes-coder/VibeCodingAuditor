@@ -84,7 +84,7 @@ O contexto é recalculado dos arquivos atuais no momento da ação e não é gra
 
 ## Análise assistida (opcional, apenas na desktop local)
 
-Na candidata local `0.6.0-rc.4` (ainda não publicada), a desktop tem uma aba separada **Análise assistida**. Ela pede a um serviço de chat em loopback na sua própria máquina uma leitura da documentação e da estrutura observada. É uma interpretação para você revisar: **não** gera achados, `rule_id`, severidade, aprovação de dependências nem contrato, e não altera o check-up, a descoberta ou a conformidade. O check-up continua disponível offline e sem IA.
+Na candidata local `0.6.0-rc.5` (ainda não publicada), a desktop tem uma aba separada **Análise assistida**. Ela pede a um serviço de chat em loopback na sua própria máquina uma leitura da documentação e da estrutura observada. É uma interpretação para você revisar: **não** gera achados, `rule_id`, severidade, aprovação de dependências nem contrato, e não altera o check-up, a descoberta ou a conformidade. O check-up continua disponível offline e sem IA.
 
 1. **Configurar o serviço local:** informe o endpoint (padrão `http://127.0.0.1:11434/v1/chat/completions`), o nome do modelo, o tempo limite (padrão 15 000 ms) e o limite de contexto (padrão 262 144 bytes). Somente `localhost`, `127.0.0.1` e `::1` via HTTP são aceitos; HTTPS, endereço remoto e chave de API são recusados. O aplicativo não inicia o serviço nem baixa modelo.
 2. **Escolher a pergunta:** resumir a documentação, reconhecer padrões com evidência ou comparar intenção documentada e estrutura observada. A pergunta pode ser editada.
@@ -159,7 +159,7 @@ A desktop usa por padrão `%APPDATA%\com.vibecodingauditor.desktop\auditor.db`. 
 
 ## Desktop e extensão VS Code
 
-A desktop mostra abas de resultados, mapa de módulos, contrato somente leitura, histórico e, na candidata local `0.6.0-rc.4`, a aba opcional **Análise assistida**. O resultado em conformidade começa pelo resumo do que foi verificado, por **Por onde começar** e pelas seções **Encontramos**, **Precisa de atenção**, **Não conseguimos verificar** e **Informações**. Cada achado traz a explicação simples primeiro; caminho, linha, regra, evidência e identificador ficam em **Detalhes técnicos**. Números de módulos, pacotes e ligações também ficam nessa área recolhida. Trocar de projeto limpa resultados, mensagens e filtros anteriores.
+A desktop mostra abas de resultados, mapa de módulos, contrato somente leitura, histórico e, na candidata local `0.6.0-rc.5`, a aba opcional **Análise assistida**. O resultado em conformidade começa pelo resumo do que foi verificado, por **Por onde começar** e pelas seções **Encontramos**, **Precisa de atenção**, **Não conseguimos verificar** e **Informações**. Cada achado traz a explicação simples primeiro; caminho, linha, regra, evidência e identificador ficam em **Detalhes técnicos**. Números de módulos, pacotes e ligações também ficam nessa área recolhida. Trocar de projeto limpa resultados, mensagens e filtros anteriores.
 
 No histórico da desktop, cada execução registrada mostra a mudança nas contagens em relação à anterior. Isso não substitui `history compare`: a desktop compara números já gravados, enquanto a CLI compara a identidade estável de cada achado.
 

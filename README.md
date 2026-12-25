@@ -16,7 +16,7 @@ Tudo acontece na sua máquina. Não há envio automático de código para servi�
 
 Não há nota geral de qualidade nem selo de “projeto saudável”. Veja [o que o Auditor verifica](docs/user/WHAT_IT_CHECKS.md) para os detalhes honestos por linguagem e por regra.
 
-A desktop da candidata local `0.6.0-rc.4` também oferece uma aba opcional de **Análise assistida**: você configura um serviço de chat apenas em loopback, revisa a lista completa de documentos e trechos que seriam enviados e autoriza cada envio separadamente. É interpretação para revisão humana, nunca regra de auditoria nem aprovação de arquitetura. Sem provedor, tudo continua funcionando offline. Antes de usar, leia [Privacidade e segurança da análise assistida](docs/user/PRIVACY_ASSISTED_ANALYSIS.md).
+A desktop da candidata local `0.6.0-rc.5` também oferece uma aba opcional de **Análise assistida**: você configura um serviço de chat apenas em loopback, revisa a lista completa de documentos e trechos que seriam enviados e autoriza cada envio separadamente. É interpretação para revisão humana, nunca regra de auditoria nem aprovação de arquitetura. Sem provedor, tudo continua funcionando offline. Antes de usar, leia [Privacidade e segurança da análise assistida](docs/user/PRIVACY_ASSISTED_ANALYSIS.md).
 
 ## O que não verifica
 
@@ -69,4 +69,4 @@ O guia completo está em [Como usar](docs/user/USER_GUIDE.md).
 
 ## Estado da versão publicada
 
-`0.6.0-rc.3` é a pré-release publicada em 07/12/2026. Ela reúne as mudanças das Etapas 8 e 9; a `0.6.0-rc.2` permanece publicada como release anterior. A candidata `0.6.0-rc.4` foi preparada localmente em 08/12/2026 e reconstruída em 09/12/2026 com correções de experiência, mantendo o número, mas não foi publicada; a análise assistida opcional da Etapa 11 existe apenas nesse estado local, não no instalador `0.6.0-rc.3` publicado. A versão estável `0.6.0` depende de nova decisão. Builds gerados localmente não são releases oficiais.
+`0.6.0-rc.3` é a pré-release publicada em 07/12/2026. Ela reúne as mudanças das Etapas 8 e 9; a `0.6.0-rc.2` permanece publicada como release anterior. A candidata `0.6.0-rc.4` foi preparada localmente em 08/12/2026 e reconstruída em 09/12/2026 com correções de experiência, mantendo o número, mas não foi publicada. A candidata local `0.6.0-rc.5` (25/12/2026) reúne as mudanças da Etapa 11 e tem instalador NSIS local assinado com certificado autoassinado, sem tag, release ou atualizador automático; a análise assistida opcional existe nesse estado local, não no instalador `0.6.0-rc.3` publicado. A versão estável `0.6.0` depende de nova decisão. Builds gerados localmente não são releases oficiais.

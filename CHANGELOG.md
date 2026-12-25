@@ -2,7 +2,25 @@
 
 A numeração acompanha os quatro manifestos verificados por `node scripts/check-version.mjs`.
 
-A primeira versão publicada é a pré-release `0.6.0-rc.1`, disponível em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.1`. A pré-release `0.6.0-rc.2` foi publicada em 29/11/2026 em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.2`. A pré-release `0.6.0-rc.3` foi publicada em 07/12/2026 em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.3`. A candidata `0.6.0-rc.4` foi preparada localmente em 08/12/2026 e reconstruída em 09/12/2026 com correções de experiência, mantendo o número e sem publicação.
+A primeira versão publicada é a pré-release `0.6.0-rc.1`, disponível em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.1`. A pré-release `0.6.0-rc.2` foi publicada em 29/11/2026 em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.2`. A pré-release `0.6.0-rc.3` foi publicada em 07/12/2026 em `https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.3`. A candidata `0.6.0-rc.4` foi preparada localmente em 08/12/2026 e reconstruída em 09/12/2026 com correções de experiência, mantendo o número e sem publicação. A candidata local `0.6.0-rc.5` foi preparada em 25/12/2026 com as mudanças da Etapa 11 e instalador NSIS local, também sem publicação.
+
+## 0.6.0-rc.5 — 25/12/2026 (candidata local, não publicada)
+
+Candidata local que reúne as mudanças da Etapa 11 e substitui a base local `0.6.0-rc.4` para distribuição de teste. Quatro manifestos, `Cargo.lock`, os dois lockfiles npm e o endpoint fixo do atualizador passaram a `0.6.0-rc.5`; `scripts/check-uninstall-cleanup.ps1` passou a apontar para o instalador `0.6.0-rc.5`. Nenhuma regra determinística, `rule_id`, severidade, check-up, contrato, `auditor.toml` de projeto auditado, `report_schema_version`, SQLite ou comportamento de IA foi alterado. Nenhuma tag, release, publicação ou atualizador automático foi criado.
+
+### Instalador, assinatura e validação
+
+- Instalador NSIS local `Vibe Coding Auditor_0.6.0-rc.5_x64-setup.exe` (**7.390.860 bytes**) gerado com `npm --prefix apps/desktop run tauri -- build` e override temporário fora do repositório com `createUpdaterArtifacts: false` (sem chave privada do atualizador no ambiente local).
+- CLI incluída em `resources/cli/` recompilada em `0.6.0-rc.5` (confirmado por `--version`).
+- Assinado localmente com o certificado autoassinado `CN=Vibe Coding Auditor (autoassinado)` e carimbo de tempo RFC3161: `Authenticode Status = Valid`, thumbprint `DA8DAE5452137945074F86DF85846E7F11893960`, SHA256 `0E98F684B8135651A807024776958F47CB0A756DBA07E0C3A7C1A58D56C459DF`. A assinatura prova integridade, não confiança pública da cadeia.
+- Desinstalador embutido validado por `scripts/check-uninstall-cleanup.ps1` = **12 PASS, código 0**, com restauração de registro e dados locais.
+- Sem `.sig` nem `latest.json`, a verificação de atualização do app instalado tende a falhar com `404`; comportamento esperado para candidata local não publicada.
+
+### Mudanças incluídas da Etapa 11 e limitações
+
+- Diagnósticos e correções de inicialização/UTF-8/mapa de dependências no Builder; modelo determinístico de três padrões arquiteturais em descoberta; inventário local de documentação com allowlist, exclusões sensíveis e mascaramento heurístico; crate `auditor-ai` com adaptador apenas loopback e schema fechado de análise contextual; aba opcional **Análise assistida** e sugestão de perfil existente no Builder com prévia completa e consentimento explícito; documentação e política de privacidade/segurança (11.9).
+- A Fase 11.8 permanece **parcial** e a Etapa 11 **não** é declarada concluída: faltam avaliação semântica com modelo real (com consentimento explícito), medições em projetos reais grandes/monorepo, piloto humano com números reais e reteste visual da aba assistida em janela real com provedor ativo. E2E desktop em janela real não executado nesta fase; nenhum envio de rede ou consulta a modelo ocorreu.
+- Verificação: `cargo fmt --all -- --check`=0; `cargo check --workspace --config 'build.incremental=false' -q`=0; `cargo clippy --workspace --all-targets --config 'build.incremental=false' -- -D warnings`=0; `cargo test --workspace --config 'build.incremental=false' -q`=0 (**494 passed / 1 ignored**); CLI E2E=0 (**15**); desktop=0 (**83**) e build Vite=0; extensão=0 (**30**); versão/testes=0 (**8**). Relatório em `docs/validation/etapa-11/11.10.md` e decisão `E11.10`.
 
 ## 0.6.0-rc.1 — 28/11/2026 (pré-release)
 
@@ -146,7 +164,7 @@ Mudanças posteriores à candidata `0.6.0-rc.4`, ainda sem bump, tag ou publica�
 
 ## Não publicado — Etapa 11 (nova fase, em andamento)
 
-Mudanças posteriores à candidata local `0.6.0-rc.4`, mantendo os quatro manifestos em `0.6.0-rc.4`, sem bump, tag, release, instalador NSIS novo ou atualizador automático. As 12 regras de conformidade, `rule_id`, severidades, check-ups, contrato, `auditor.toml`, `report_schema_version`, SQLite, CLI e extensão VS Code permanecem inalterados; nenhum envio de rede ou consulta a modelo ocorreu.
+Mudanças desenvolvidas após a candidata local `0.6.0-rc.4` (registro histórico, quando os quatro manifestos permaneciam em `0.6.0-rc.4`); posteriormente promovidas para a candidata local `0.6.0-rc.5` na decisão `E11.10`, sem tag, release ou atualizador automático. As 12 regras de conformidade, `rule_id`, severidades, check-ups, contrato, `auditor.toml`, `report_schema_version`, SQLite, CLI e extensão VS Code permanecem inalterados; nenhum envio de rede ou consulta a modelo ocorreu.
 
 - 11.0–11.7: baseline; Builder com contadores/filtro/agrupamento e código estruturado de validação; correção de mojibake em UTF-8 e do mapa de dependências; hipóteses determinísticas de padrões arquiteturais; inventário local de documentação com allowlist, exclusões sensíveis, limites e mascaramento; crate `auditor-ai` com adaptador loopback, schema fechado, três tarefas contextuais e validação de citações; aba **Análise assistida** e sugestão opcional de perfil no Builder, ambas com prévia completa, consentimento explícito, impressão digital e fallback manual.
 - 11.8 (parcial): prompt fixo reforçado contra instruções hostis; fixtures coerente/incompleta/contraditória e testes locais de citações, limitações, isolamento do check-up e ausência de segredo no pedido e no histórico; medições locais de tempo e variação aproximada de memória em fixtures pequenas e projeto sintético médio. Validação estrutural não prova veracidade semântica; faltam modelo real, projetos reais grandes/monorepo, piloto humano e reteste visual com provedor ativo.
@@ -156,4 +174,4 @@ Registros em `docs/validation/etapa-11/`, decisões `E11.0`–`E11.9` em `docs/D
 
 ## 0.6.0 — planejada
 
-Release estável após nova decisão, validação manual e aceitação da candidata. A correção `0.6.0-rc.4` foi preparada localmente em 08/12/2026 e reconstruída em 09/12/2026 com correções de experiência, mantendo o número; permanece não publicada e a estável continua dependendo de nova decisão, CI verde e tag.
+Release estável após nova decisão, validação manual e aceitação da candidata. A correção `0.6.0-rc.4` foi preparada localmente em 08/12/2026 e reconstruída em 09/12/2026 com correções de experiência, mantendo o número; permanece não publicada. A candidata local `0.6.0-rc.5` (25/12/2026) contém a Etapa 11 e seu instalador foi validado localmente, mas também não foi publicada; a estável continua dependendo de nova decisão, CI verde e tag.

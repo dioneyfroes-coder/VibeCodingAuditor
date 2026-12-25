@@ -1,6 +1,6 @@
 param(
   [string]$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path,
-  [string]$Installer = (Join-Path $RepoRoot 'target\release\bundle\nsis\Vibe Coding Auditor_0.6.0-rc.4_x64-setup.exe'),
+  [string]$Installer = (Join-Path $RepoRoot 'target\release\bundle\nsis\Vibe Coding Auditor_0.6.0-rc.5_x64-setup.exe'),
   [string]$InstallDir = (Join-Path $env:TEMP 'vca-uninstall-instalacao'),
   [string]$AppDataDir = (Join-Path $env:APPDATA 'com.vibecodingauditor.desktop')
 )

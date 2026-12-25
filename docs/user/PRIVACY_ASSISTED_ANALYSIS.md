@@ -1,6 +1,6 @@
 # Privacidade e segurança da análise assistida
 
-Este documento descreve o comportamento real da análise assistida opcional da desktop na candidata local `0.6.0-rc.4`. Ela **não** é necessária para usar o Auditor: check-up, descoberta, conformidade, Architecture Builder e contexto manual continuam funcionando offline, sem IA e sem rede.
+Este documento descreve o comportamento real da análise assistida opcional da desktop na candidata local `0.6.0-rc.5`. Ela **não** é necessária para usar o Auditor: check-up, descoberta, conformidade, Architecture Builder e contexto manual continuam funcionando offline, sem IA e sem rede.
 
 ## Resumo em linguagem simples
 
@@ -82,6 +82,6 @@ O fallback manual permanece disponível: **Copiar contexto deste achado** / **Co
 - Não há teste local de criação de link simbólico neste Windows sem privilégio (`WinError 1314`), embora o código não siga symlinks e o inventário do núcleo cubra o motivo `symlink`.
 - Cancelamento durante uma requisição já iniciada não é suportado (cancelar antes do envio, desmarcando a confirmação ou fechando a prévia, é suportado).
 - Mascaramento heurístico não é detector completo de segredos; PDF/DOCX, documentação remota e `reveal_ai_source` fora do Windows estão fora do escopo.
-- Não houve piloto humano com números reais nem reteste visual na janela real com provedor ativo; não foi gerado novo instalador NSIS, tag ou release. A aba assistida existe no código local de `0.6.0-rc.4`, não no instalador `0.6.0-rc.3` publicado.
+- Não houve piloto humano com números reais nem reteste visual na janela real com provedor ativo; não foi criada tag nem publicada release. Foi gerado o instalador NSIS local `0.6.0-rc.5`, assinado com certificado autoassinado e sem `.sig`/`latest.json` nem atualizador automático. A aba assistida existe nesse estado local, não no instalador `0.6.0-rc.3` publicado.
 
 Detalhes técnicos do modelo e do consentimento: [AI_ADAPTER_E11.md](../architecture/AI_ADAPTER_E11.md), [CONTEXTUAL_ANALYSIS_E11.md](../architecture/CONTEXTUAL_ANALYSIS_E11.md), [DOCUMENTATION_INVENTORY_E11.md](../architecture/DOCUMENTATION_INVENTORY_E11.md), [ASSISTED_ANALYSIS_UI_E11.md](../architecture/ASSISTED_ANALYSIS_UI_E11.md) e [11.8.md](../validation/etapa-11/11.8.md).

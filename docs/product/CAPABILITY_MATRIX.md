@@ -1,6 +1,6 @@
 # Matriz de capacidades
 
-Base: `0.6.0-rc.3` (pré-release publicada em 07/12/2026), inspeção do código e execução das fixtures em 01/12/2026. "Código" significa analisador de relações implementado no núcleo; ler um manifest **não** implica analisar a linguagem. A seção de análise assistida descreve o estado do código local `0.6.0-rc.4` (não publicada), com validação estrutural parcial da Fase 11.8.
+Base: `0.6.0-rc.3` (pré-release publicada em 07/12/2026), inspeção do código e execução das fixtures em 01/12/2026. "Código" significa analisador de relações implementado no núcleo; ler um manifest **não** implica analisar a linguagem. A seção de análise assistida descreve o estado do código local `0.6.0-rc.5` (não publicada), com validação estrutural parcial da Fase 11.8.
 
 ## Por regra
 
@@ -114,7 +114,7 @@ A interpretação assistida **não é regra de auditoria**, não produz `finding
 | Desktop — check-up / relatório / descoberta | "Copiar contexto" gerado pelo núcleo, revisável e copiável | Nenhum envio; decisão humana sobre destino | Fallback manual preservado, sem IA integrada |
 | CLI e extensão VS Code | Exportação de contexto sobre achado ou resumo (quando disponível) | Nenhum envio | Não oferecem análise assistida integrada |
 
-| Provedor / destino | Disponibilidade na candidata local `0.6.0-rc.4` | Restrição |
+| Provedor / destino | Disponibilidade na candidata local `0.6.0-rc.5` | Restrição |
 |---|---|---|
 | Serviço de chat em loopback HTTP (`localhost`, `127.0.0.1`, `::1`, formato de chat compatível) | Único destino implementado na desktop; exige nome de modelo e confirmação explícita por envio | Padrão `http://127.0.0.1:11434/v1/chat/completions`, timeout 15 000 ms (1 000–300 000), limite 262 144 bytes (1 024–1 048 576); sem campo de credencial/`api_key`; nenhum serviço iniciado, modelo escolhido ou testado |
 | Endpoint remoto ou HTTPS | Recusado por `AiProviderConfig::validate` antes de montar ou enviar o pedido | Sem exceções no MVP; sem autenticação externa |

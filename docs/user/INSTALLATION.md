@@ -1,6 +1,6 @@
 # Instalação
 
-A distribuição atual é Windows 11 x64. A versão publicada é a pré-release `0.6.0-rc.3`, em [GitHub Releases](https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.3). A versão estável `0.6.0` ainda não foi publicada. A candidata `0.6.0-rc.4` foi preparada localmente em 08/12/2026 e reconstruída em 09/12/2026 com correções de experiência, mantendo o número, mas não foi publicada; use-a apenas para teste local.
+A distribuição atual é Windows 11 x64. A versão publicada é a pré-release `0.6.0-rc.3`, em [GitHub Releases](https://github.com/dioneyfroes-coder/VibeCodingAuditor/releases/tag/v0.6.0-rc.3). A versão estável `0.6.0` ainda não foi publicada. A candidata `0.6.0-rc.4` foi preparada localmente em 08/12/2026 e reconstruída em 09/12/2026 com correções de experiência, mantendo o número, mas não foi publicada. A candidata local `0.6.0-rc.5` (25/12/2026) inclui as mudanças da Etapa 11, inclusive a aba opcional de análise assistida, e possui instalador NSIS local assinado com certificado autoassinado, sem `.sig`/`latest.json`, tag ou release; use-a apenas para teste local.
 
 ## Baixar e conferir
 

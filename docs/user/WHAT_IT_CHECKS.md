@@ -64,7 +64,7 @@ Observação nunca vira violação sem contrato aprovado. Sugestão nunca vira a
 
 ## Interpretação assistida (opcional)
 
-Disponível somente na aba **Análise assistida** da desktop local `0.6.0-rc.4` e como sugestão de perfil na primeira etapa do Architecture Builder. Ela combina um subconjunto limitado de documentação textual (allowlist `.md`/`.markdown`/`.txt`, exclusões sensíveis e limites de arquivos/trechos, com mascaramento heurístico) e fatos determinísticos já calculados, e envia o pedido **somente** após prévia revisada e confirmação explícita para um serviço de chat em loopback (`localhost`, `127.0.0.1` ou `::1`, HTTP).
+Disponível somente na aba **Análise assistida** da desktop local `0.6.0-rc.5` e como sugestão de perfil na primeira etapa do Architecture Builder. Ela combina um subconjunto limitado de documentação textual (allowlist `.md`/`.markdown`/`.txt`, exclusões sensíveis e limites de arquivos/trechos, com mascaramento heurístico) e fatos determinísticos já calculados, e envia o pedido **somente** após prévia revisada e confirmação explícita para um serviço de chat em loopback (`localhost`, `127.0.0.1` ou `::1`, HTTP).
 
 - O resultado separa declaração documental, fato observado, hipótese e “não foi possível determinar”, com próximos passos, perguntas em aberto e fontes citadas por `evidence_id`, tipo, trecho literal, caminho e linhas.
 - A validação é **estrutural e local**: confere que cada citação existe no pedido revisado, com `quote`, `kind`, `path` e `lines` compatíveis, e rejeita schema desconhecido ou afirmação factual sem sustentação. Ela **não prova veracidade semântica** nem detecta contradição lógica entre a citação e a conclusão.

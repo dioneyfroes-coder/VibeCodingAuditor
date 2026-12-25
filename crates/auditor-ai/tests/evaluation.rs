@@ -589,6 +589,73 @@ fn synthetic_medium_project_measures_indexing_and_context_assembly() {
     fs::remove_dir_all(&root).expect("diretório temporário deve ser removido");
 }
 
+/// Medição local, somente leitura, em um projeto real informado por
+/// `VCA_MEASURE_PROJECT`. Não registra conteúdo de arquivos nem faz requisições;
+/// os números servem apenas para avaliar tempo e memória de indexação/montagem
+/// em projetos maiores que as fixtures e o projeto sintético.
+#[test]
+#[ignore = "medição em projeto real; executar com --ignored --nocapture e VCA_MEASURE_PROJECT"]
+fn real_project_measures_indexing_and_context_assembly() {
+    let Ok(path) = std::env::var("VCA_MEASURE_PROJECT") else {
+        eprintln!("real_project: VCA_MEASURE_PROJECT não definido");
+        return;
+    };
+    let root = PathBuf::from(path);
+    assert!(root.is_dir(), "VCA_MEASURE_PROJECT deve ser um diretório");
+
+    // Limite padrão da desktop, para refletir o uso real do pedido.
+    let cfg = AiProviderConfig {
+        model: "modelo-local".to_owned(),
+        ..AiProviderConfig::default()
+    };
+    cfg.validate().expect("configuração local válida");
+
+    let working_set_before_kb = current_working_set_kb();
+    let start = Instant::now();
+    let report = discover_project(&root).expect("descoberta do projeto real");
+    let discover_ms = start.elapsed().as_millis();
+    let working_set_after_discover_kb = current_working_set_kb();
+
+    let start = Instant::now();
+    let request = build_discovery_request(
+        &report,
+        QUESTION,
+        AiTask::IntentImplementationComparison,
+        &cfg,
+    )
+    .expect("pedido deve ser montado");
+    let build_ms = start.elapsed().as_millis();
+    let serialized_bytes = serde_json::to_vec(&request).expect("serializa").len();
+    let working_set_after_build_kb = current_working_set_kb();
+
+    let repeated = build_discovery_request(
+        &report,
+        QUESTION,
+        AiTask::IntentImplementationComparison,
+        &cfg,
+    )
+    .expect("pedido deve ser montado novamente");
+
+    assert!(request.context_used_bytes <= request.max_context_bytes);
+    assert_eq!(request.fingerprint(), repeated.fingerprint());
+    eprintln!(
+        "real_project: arquivos_inventario={} documentos={} trechos={} ignorados_doc={} indexacao={discover_ms}ms montagem={build_ms}ms evidencias={} evidencias_ignoradas={} bytes_contexto={} limite_contexto={} bytes_pedido={serialized_bytes} working_set_inicial_kb={:?} delta_indexacao_kb={:?} delta_montagem_kb={:?}",
+        report.inventory.files.len(),
+        report.candidates.documentation.files.len(),
+        report.candidates.documentation.chunks.len(),
+        report.candidates.documentation.skipped.len(),
+        request.evidence.len(),
+        request.skipped_evidence,
+        request.context_used_bytes,
+        request.max_context_bytes,
+        working_set_before_kb,
+        working_set_after_discover_kb
+            .map(|ws| ws.saturating_sub(working_set_before_kb.unwrap_or(ws))),
+        working_set_after_build_kb
+            .map(|ws| ws.saturating_sub(working_set_after_discover_kb.unwrap_or(ws))),
+    );
+}
+
 #[test]
 fn deterministic_checkup_is_unaffected_by_ai_authorization_or_contextual_response() {
     let root = fixture_root("ai_evaluation_contradictory");

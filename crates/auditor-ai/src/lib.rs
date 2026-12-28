@@ -16,8 +16,8 @@ pub use builder_suggestion::{
 };
 pub use config::{AiConfigError, AiProviderConfig};
 pub use request::{
-    AI_SCHEMA_VERSION, AiBuildError, AiEvidence, AiEvidenceKind, AiRequest, AiTask,
-    BUILDER_SUGGESTION_SCHEMA_INSTRUCTION, CONTEXTUAL_SCHEMA_INSTRUCTION, SYSTEM_PROMPT,
+    AI_PROMPT_VERSION, AI_SCHEMA_VERSION, AiBuildError, AiEvidence, AiEvidenceKind, AiRequest,
+    AiTask, BUILDER_SUGGESTION_SCHEMA_INSTRUCTION, CONTEXTUAL_SCHEMA_INSTRUCTION, SYSTEM_PROMPT,
     build_checkup_request, build_discovery_request, build_request,
 };
 pub use response::{AiCitation, AiConfidence, AiResponse, AiValidationError, parse_and_validate};

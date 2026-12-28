@@ -2,10 +2,15 @@
 
 Data: 28/12/2026. Relacionado à Fase 11.8 (`docs/validation/etapa-11/11.8.md`) e à decisão `E11.12`.
 
-**Status: PROPOSTA NÃO APLICADA NO CÓDIGO DO PROJETO.**
-Por escolha explícita do usuário (“Propor ajuste versionado de prompt”), esta mudança foi apenas **preparada, revisada e testada em isolamento**, aguardando **aprovação explícita do texto/diff** antes de ser aplicada em `crates/auditor-ai/src/`.
+**Status ATUAL (atualizado em `E11.14`, 28/12/2026): APROVADA PELO USUÁRIO E APLICADA NO CÓDIGO-FONTE (`main`, commit `69fdf10`), AINDA NÃO MEDIDA NO MODELO.**
+O usuário revisou a pergunta de decisão com o link deste arquivo e respondeu **“Aprovar o diff exato como proposto”**. O diff da seção 3 abaixo foi extraído deste próprio Markdown, conferido como idêntico (`True`) ao patch testado e aplicado com `git apply` **sem nenhuma alteração manual**, resultando no commit **`69fdf1014b708de7f8d49941de8aad25de67b116`** (`prompt(ai): version system prompt formatting instructions (E11.14)`), que contém **somente** `crates/auditor-ai/src/lib.rs` e `crates/auditor-ai/src/request.rs` (`git diff` antes do commit conferido idêntico ao patch aprovado). A Etapa A do plano da seção 5 foi executada e passou integralmente (ver `E11.14` em `DECISIONS.md` e `11.8.md`).
 
-Contra-provas de que nada foi aplicado no `main` (`81a3e2e`):
+**O que continua pendente mesmo depois da aplicação do código:**
+1. **Nenhuma chamada foi feita a modelo de IA com `prompt v2` até este registro** (Etapa B da seção 5 ainda não executada). A medição real no Gemma 4 E2B depende de **revisão da prévia atualizada** (com o novo `system_prompt` completo de 4 304 caracteres) e **consentimento explícito de envio em loopback** pelo usuário.
+2. **O app instalado localmente e o NSIS local continuam com `prompt v1`:** a reinstalação de `E11.13` ocorreu antes deste commit e não foi refeita para `prompt v2`. A mudança está no código-fonte de `main` (`69fdf10`) e em builds/testes locais subsequentes compilados desse commit, não no binário instalado (`SHA256 50B8487A…`).
+
+Histórico da etapa anterior (`E11.13`, quando ainda era proposta não aplicada):
+Por escolha explícita do usuário (“Propor ajuste versionado de prompt”), esta mudança havia sido apenas preparada, revisada e testada em isolamento. Contra-provas registradas na época de que nada havia sido aplicado no `main` de então (`81a3e2e`):
 - O `prompt v2` foi testado num *worktree* git temporário fora do repositório principal (sobre `81a3e2e`), já removido ao final da verificação.
 - Após remover o *worktree*, `cargo test -p auditor-ai --config build.incremental=false` no repositório principal passou com **53 passed** (44 unitários atuais + 6 avaliação + 3 `loopback_http`), e **não** com 55 (44 + 2 testes novos do prompt v2). `git status --short` não mostra nenhuma alteração em `crates/`.
 - Nenhuma chamada foi feita a modelo de IA com o prompt v2. Toda medição real futura exige, além da aprovação do prompt, consentimento explícito de envio em loopback.

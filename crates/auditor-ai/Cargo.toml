@@ -12,5 +12,13 @@ reqwest = { version = "0.13.5", default-features = false, features = [
     "blocking",
     "json",
 ] }
+# Exigido porque o builder do `reqwest` entra em panic se outro crate do binário
+# unificar a feature `rustls-no-provider` sem provedor instalado (ex.: updater
+# do Tauri na desktop). O `ring` já é compilado nessa árvore; o adaptador segue
+# usando somente HTTP simples em loopback e não habilita TLS no `reqwest`.
+rustls = { version = "0.23", default-features = false, features = [
+    "ring",
+    "std",
+] }
 serde = { workspace = true }
 serde_json = { workspace = true }

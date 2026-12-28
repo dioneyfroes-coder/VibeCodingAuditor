@@ -1,10 +1,13 @@
 //! Conjunto local de avaliação mecânica da análise assistida (Fase 11.8).
 //!
 //! Usa fixtures com arquitetura conhecida e documentação coerente, incompleta ou
-//! contraditória. Nenhum modelo é consultado e nenhum dado sai da máquina: as
-//! respostas são sintéticas e servem apenas para verificar citações, limitações,
-//! distinção entre documentação/fato e recusa de afirmações sem sustentação.
-//! Validação estrutural não prova veracidade semântica.
+//! contraditória. Por padrão nenhum modelo é consultado e nenhum dado sai da
+//! máquina: as respostas são sintéticas e servem apenas para verificar citações,
+//! limitações, distinção entre documentação/fato e recusa de afirmações sem
+//! sustentação. Os únicos testes que abrem conexão (`real_model_*`) ficam
+//! `#[ignore]` e exigem opt-in explícito por variáveis de ambiente, somente em
+//! loopback e com consentimento humano prévio. Validação estrutural não prova
+//! veracidade semântica.
 
 use std::fs;
 use std::path::PathBuf;
@@ -678,4 +681,123 @@ fn deterministic_checkup_is_unaffected_by_ai_authorization_or_contextual_respons
     let after = serde_json::to_string(&checkup_project(&root).expect("check-up"))
         .expect("serializa check-up");
     assert_eq!(before, after);
+}
+
+/// Prévia revisável e avaliação opcional com modelo real em loopback (Fase 11.8).
+///
+/// Sem `VCA_REAL_MODEL_EVAL=1`, apenas imprime a lista exata de documentos,
+/// trechos e evidências que seriam enviados, sem abrir conexão. Com
+/// `VCA_REAL_MODEL_EVAL=1` e consentimento explícito prévio, exige
+/// `VCA_EVAL_ENDPOINT` e `VCA_EVAL_MODEL` explícitos (por exemplo, LM Studio
+/// Bionic em `http://127.0.0.1:1235/v1/chat/completions`), envia somente essas
+/// três fixtures sintéticas pelo `LocalChatAdapter` e registra o resultado da
+/// validação mecânica, sem alterar schema nem critérios do validador.
+#[test]
+#[ignore = "prévia/avaliação local com modelo real; executar com --ignored --nocapture"]
+fn real_model_preview_and_evaluation_on_fixtures() {
+    let send = std::env::var("VCA_REAL_MODEL_EVAL").as_deref() == Ok("1");
+    let endpoint = std::env::var("VCA_EVAL_ENDPOINT").ok();
+    let model = std::env::var("VCA_EVAL_MODEL").ok();
+    assert!(
+        !send || (endpoint.is_some() && model.is_some()),
+        "envio real exige VCA_EVAL_ENDPOINT e VCA_EVAL_MODEL explícitos"
+    );
+    let cfg = AiProviderConfig {
+        endpoint: endpoint
+            .unwrap_or_else(|| "http://127.0.0.1:1235/v1/chat/completions".to_owned()),
+        model: model.unwrap_or_else(|| "modelo-local-preview".to_owned()),
+        timeout_ms: 120_000,
+        ..AiProviderConfig::default()
+    };
+    cfg.validate().expect("configuração loopback válida");
+    let adapter = LocalChatAdapter::new(cfg.clone()).expect("adaptador local válido");
+
+    eprintln!(
+        "real_model: send={send} endpoint={} model={} max_context_bytes={}",
+        cfg.endpoint, cfg.model, cfg.max_context_bytes
+    );
+
+    for name in [
+        "ai_evaluation_coherent",
+        "ai_evaluation_incomplete",
+        "ai_evaluation_contradictory",
+    ] {
+        let root = fixture_root(name);
+        let report = discover_project(&root).expect("descoberta da fixture");
+        let request = build_discovery_request(
+            &report,
+            QUESTION,
+            AiTask::IntentImplementationComparison,
+            &cfg,
+        )
+        .expect("pedido da fixture");
+
+        assert!(request.context_used_bytes <= request.max_context_bytes);
+        let serialized = serde_json::to_string(&request).expect("serializa pedido");
+        assert!(
+            !serialized.contains("password ="),
+            "segredo não deve aparecer no pedido"
+        );
+
+        eprintln!(
+            "real_model_preview: fixture={name} fingerprint={} docs={} chunks={} skipped_docs={} evidence={} skipped_evidence={} context_bytes={}",
+            request.fingerprint(),
+            report.candidates.documentation.files.len(),
+            report.candidates.documentation.chunks.len(),
+            report.candidates.documentation.skipped.len(),
+            request.evidence.len(),
+            request.skipped_evidence,
+            request.context_used_bytes,
+        );
+        for evidence in &request.evidence {
+            eprintln!(
+                "real_model_preview_item: fixture={name} id={} kind={:?} path={:?} lines={:?}",
+                evidence.id, evidence.kind, evidence.path, evidence.lines
+            );
+        }
+
+        if !send {
+            continue;
+        }
+        let start = Instant::now();
+        let result = adapter.analyze_contextual(&request, SendAuthorization::explicit());
+        let elapsed_ms = start.elapsed().as_millis();
+        match result {
+            Ok(analysis) => {
+                let a = &analysis.analysis;
+                eprintln!(
+                    "real_model_result: fixture={name} ok=true elapsed_ms={elapsed_ms} confidence={:?} sources={} limitations={} declared={} observed={} compatibilities={} divergences={} hypotheses={} risks={} next_steps={} open_questions={}",
+                    a.confidence,
+                    a.sources.len(),
+                    a.limitations.len(),
+                    a.declared_architecture.len(),
+                    a.observed_structure.len(),
+                    a.compatibilities.len(),
+                    a.divergences.len(),
+                    a.hypotheses.len(),
+                    a.risks.len(),
+                    a.next_steps.len(),
+                    a.open_questions.len(),
+                );
+                eprintln!(
+                    "real_model_claims: fixture={name} {}",
+                    serde_json::json!({
+                        "project_summary": a.project_summary,
+                        "declared_architecture": a.declared_architecture,
+                        "observed_structure": a.observed_structure,
+                        "compatibilities": a.compatibilities,
+                        "divergences": a.divergences,
+                        "hypotheses": a.hypotheses,
+                        "risks": a.risks,
+                        "limitations": a.limitations,
+                    })
+                );
+            }
+            Err(error) => {
+                eprintln!(
+                    "real_model_result: fixture={name} ok=false elapsed_ms={elapsed_ms} error={error}"
+                );
+            }
+        }
+    }
 }

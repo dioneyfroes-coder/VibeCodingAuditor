@@ -113,11 +113,16 @@ pub(crate) trait ChatTransport: fmt::Debug {
 }
 
 /// Transporte HTTP usado em produção; endpoint restrito a loopback.
+///
+/// Envia o pedido no formato OpenAI de `/v1/chat/completions` e devolve somente
+/// o texto de `choices[0].message.content`, que é o conteúdo validado contra o
+/// schema solicitado. Os validadores nunca recebem o envelope HTTP inteiro.
 #[derive(Debug, Default)]
 pub(crate) struct LoopbackTransport;
 
 impl ChatTransport for LoopbackTransport {
     fn send(&self, endpoint: &str, timeout_ms: u64, body: &str) -> Result<String, AiError> {
+        ensure_rustls_crypto_provider();
         let client = reqwest::blocking::Client::builder()
             .timeout(Duration::from_millis(timeout_ms))
             .build()
@@ -135,8 +140,54 @@ impl ChatTransport for LoopbackTransport {
         if !(200..300).contains(&status) {
             return Err(classify_status(status, &text));
         }
-        Ok(text)
+        extract_chat_message_content(&text)
     }
+}
+
+/// Instala o provedor padrão do `rustls` quando o binário que unificou as
+/// features do `reqwest` exige TLS mas ainda não configurou provedor.
+///
+/// O `tauri-plugin-updater` ativa `reqwest/rustls-no-provider` na desktop; sem
+/// este passo `Client::builder().build()` entra em panic na thread interna do
+/// `reqwest` e derruba o processo inteiro da aplicação. Respeita provedor já
+/// instalado pelo processo e é seguro em chamadas concorrentes.
+fn ensure_rustls_crypto_provider() {
+    if rustls::crypto::CryptoProvider::get_default().is_none() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    }
+}
+
+/// Extrai `choices[0].message.content` de uma resposta de chat compatível com
+/// OpenAI, recusando envelope incompleto ou sem texto antes da validação.
+fn extract_chat_message_content(text: &str) -> Result<String, AiError> {
+    #[derive(serde::Deserialize)]
+    struct ChatCompletionEnvelope {
+        choices: Vec<ChatCompletionChoice>,
+    }
+    #[derive(serde::Deserialize)]
+    struct ChatCompletionChoice {
+        message: ChatCompletionMessage,
+    }
+    #[derive(serde::Deserialize)]
+    struct ChatCompletionMessage {
+        content: Option<String>,
+    }
+
+    let envelope: ChatCompletionEnvelope = serde_json::from_str(text).map_err(|error| {
+        AiError::InvalidResponse(AiValidationError::InvalidJson(safe_excerpt(
+            &error.to_string(),
+        )))
+    })?;
+    envelope
+        .choices
+        .into_iter()
+        .next()
+        .and_then(|choice| choice.message.content)
+        .ok_or_else(|| {
+            AiError::InvalidResponse(AiValidationError::InvalidJson(
+                "resposta do provedor sem choices[0].message.content em texto".to_owned(),
+            ))
+        })
 }
 
 /// Adaptador com configuração já validada e transporte interno.
@@ -330,7 +381,10 @@ mod tests {
 
     use auditor_core::audit::discover_project;
 
-    use super::{AiError, ChatTransport, LocalChatAdapter, SendAuthorization, classify_status};
+    use super::{
+        AiError, ChatTransport, LocalChatAdapter, SendAuthorization, classify_status,
+        extract_chat_message_content,
+    };
     use crate::analysis::AiAnalysisValidationError;
     use crate::config::AiConfigError;
     use crate::request::{AiRequest, AiTask, build_request};
@@ -599,6 +653,30 @@ mod tests {
             LocalChatAdapter::with_transport(config, CapturingTransport::new(String::new())).err(),
             Some(AiError::Config(AiConfigError::NonLoopbackEndpoint))
         );
+    }
+
+    #[test]
+    fn chat_envelope_content_is_extracted_and_envelope_errors_are_masked() {
+        let extracted = extract_chat_message_content(
+            r#"{"id":"chatcmpl-1","object":"chat.completion","usage":{"total_tokens":10},"choices":[{"index":0,"message":{"role":"assistant","content":"{\"schema_version\":1}"}}]}"#,
+        )
+        .expect("envelope válido");
+        assert_eq!(extracted, "{\"schema_version\":1}");
+
+        assert!(matches!(
+            extract_chat_message_content(r#"{"id":"x","choices":[]}"#),
+            Err(AiError::InvalidResponse(_))
+        ));
+        assert!(matches!(
+            extract_chat_message_content(r#"{"choices":[{"message":{"content":null}}]}"#),
+            Err(AiError::InvalidResponse(_))
+        ));
+
+        let long_error =
+            extract_chat_message_content("corpo invalido password = segredo-super-secreto")
+                .expect_err("corpo fora do protocolo deve falhar");
+        assert!(matches!(long_error, AiError::InvalidResponse(_)));
+        assert!(!format!("{long_error:?}").contains("segredo-super-secreto"));
     }
 
     #[test]

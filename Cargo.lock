@@ -132,6 +132,7 @@ version = "0.6.0-rc.5"
 dependencies = [
  "auditor-core",
  "reqwest",
+ "rustls",
  "serde",
  "serde_json",
 ]

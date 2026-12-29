@@ -150,6 +150,11 @@ fn loopback_http_transport_unwraps_chat_completion_envelope() {
         .expect("servidor deve ter recebido o corpo");
     let sent_json: Value = serde_json::from_str(&sent_body).expect("corpo enviado é JSON");
     assert_eq!(sent_json["model"], "modelo-teste");
+    assert_eq!(sent_json["response_format"]["type"], "json_schema");
+    assert_eq!(
+        sent_json["response_format"]["json_schema"]["schema"]["properties"]["task"]["const"],
+        "intent_implementation_comparison"
+    );
     assert_eq!(sent_json["stream"], false);
     assert_eq!(
         sent_json["messages"].as_array().map(Vec::len),

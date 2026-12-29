@@ -30,6 +30,8 @@ struct ChatBody {
     messages: Vec<ChatMessage>,
     temperature: f32,
     stream: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    response_format: Option<serde_json::Value>,
 }
 
 /// Autorização explícita para um único envio.
@@ -233,14 +235,14 @@ impl LocalChatAdapter {
     ///
     /// O cancelamento durante uma requisição já iniciada não é suportado nesta
     /// fase; a interface deve bloquear novos envios enquanto uma execução está
-    /// em andamento.
+    /// em andamento. O formato legado não envia `response_format`.
     pub fn analyze_with<C: FnMut() -> bool>(
         &self,
         request: &AiRequest,
         authorization: SendAuthorization,
         cancelled: C,
     ) -> Result<AiResponse, AiError> {
-        let raw = self.send_prepared(request, authorization, cancelled)?;
+        let raw = self.send_prepared(request, authorization, None, cancelled)?;
         parse_and_validate(&raw, request).map_err(AiError::InvalidResponse)
     }
 
@@ -254,7 +256,12 @@ impl LocalChatAdapter {
         if request.task == AiTask::BuilderProfileSuggestion {
             return Err(AiError::RequestMismatch);
         }
-        let raw = self.send_prepared(request, authorization, || false)?;
+        let raw = self.send_prepared(
+            request,
+            authorization,
+            Some(contextual_response_format(request.task)),
+            || false,
+        )?;
         let analysis = parse_and_validate_analysis(&raw, request, request.task)
             .map_err(AiError::InvalidContextualResponse)?;
         Ok(AssistedAnalysis::local(
@@ -273,7 +280,12 @@ impl LocalChatAdapter {
         if request.task != AiTask::BuilderProfileSuggestion {
             return Err(AiError::RequestMismatch);
         }
-        let raw = self.send_prepared(request, authorization, || false)?;
+        let raw = self.send_prepared(
+            request,
+            authorization,
+            Some(builder_response_format()),
+            || false,
+        )?;
         let suggestion = parse_and_validate_builder_suggestion(&raw, request)
             .map_err(AiError::InvalidContextualResponse)?;
         Ok(AssistedBuilderSuggestion::local(
@@ -287,6 +299,7 @@ impl LocalChatAdapter {
         &self,
         request: &AiRequest,
         authorization: SendAuthorization,
+        response_format: Option<serde_json::Value>,
         mut cancelled: C,
     ) -> Result<String, AiError> {
         if !authorization.is_confirmed() {
@@ -303,14 +316,21 @@ impl LocalChatAdapter {
             return Err(AiError::RequestMismatch);
         }
 
-        let body = chat_body(request)?;
+        let body = chat_body(request, response_format)?;
         self.transport
             .send(&self.config.endpoint, self.config.timeout_ms, &body)
     }
 }
 
 /// Monta o corpo compatível com API de chat sem incluir credenciais.
-fn chat_body(request: &AiRequest) -> Result<String, AiError> {
+///
+/// `response_format` (quando presente) pede saída `json_schema`, que o servidor
+/// local converte em gramática GBNF na decodificação. Ele não altera mensagens,
+/// `Schema: v1` nem temperatura, e nunca substitui os validadores locais.
+fn chat_body(
+    request: &AiRequest,
+    response_format: Option<serde_json::Value>,
+) -> Result<String, AiError> {
     let evidence = serde_json::to_string(&request.evidence)
         .map_err(|error| AiError::Transport(safe_excerpt(&error.to_string())))?;
     let user_content = format!(
@@ -334,9 +354,179 @@ fn chat_body(request: &AiRequest) -> Result<String, AiError> {
         ],
         temperature: 0.1,
         stream: false,
+        response_format,
     };
     serde_json::to_string(&body)
         .map_err(|error| AiError::Transport(safe_excerpt(&error.to_string())))
+}
+
+/// Nome serializado de `AiTask`, espelhando `serde(rename_all = "snake_case")`.
+fn task_name(task: AiTask) -> &'static str {
+    match task {
+        AiTask::DocumentSummary => "document_summary",
+        AiTask::PatternRecognition => "pattern_recognition",
+        AiTask::IntentImplementationComparison => "intent_implementation_comparison",
+        AiTask::BuilderProfileSuggestion => "builder_profile_suggestion",
+    }
+}
+
+/// Schema JSON de `AiClaim` com as três chaves exigidas pelo `prompt v2`.
+///
+/// Continuam a cargo do validador local: existência de `evidence_ids` no pedido,
+/// evidência mínima em afirmação factual e regra de `hypothesis` em `hypotheses`.
+fn claim_schema() -> serde_json::Value {
+    serde_json::json!({
+        "type": "object",
+        "properties": {
+            "text": { "type": "string", "minLength": 1 },
+            "evidence_ids": {
+                "type": "array",
+                "items": { "type": "string" }
+            },
+            "hypothesis": { "type": "boolean" }
+        },
+        "required": ["text", "evidence_ids", "hypothesis"],
+        "additionalProperties": false
+    })
+}
+
+/// Lista possivelmente vazia de afirmações (`AiClaim`).
+fn claim_array_schema() -> serde_json::Value {
+    serde_json::json!({
+        "type": "array",
+        "items": claim_schema()
+    })
+}
+
+/// Lista de textos não vazios que admite lista vazia (`next_steps`, `open_questions`).
+fn text_array_schema() -> serde_json::Value {
+    serde_json::json!({
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 }
+    })
+}
+
+/// `limitations` com ao menos um texto não vazio, como exige o validador local.
+fn limitations_schema() -> serde_json::Value {
+    serde_json::json!({
+        "type": "array",
+        "minItems": 1,
+        "items": { "type": "string", "minLength": 1 }
+    })
+}
+
+/// `response_format` (`json_schema`) para a análise contextual de 14 chaves.
+///
+/// `sources` omite `path` e `lines` de propósito: o `prompt v2` manda omiti-los e
+/// o validador local só confere esses campos quando presentes. As chaves saem em
+/// ordem alfabética (o `serde_json` do workspace não ativa `preserve_order`), o
+/// que é válido para o `serde` e não viola o prompt.
+fn contextual_response_format(task: AiTask) -> serde_json::Value {
+    serde_json::json!({
+        "type": "json_schema",
+        "json_schema": {
+            "name": "ai_contextual_analysis",
+            "strict": true,
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "schema_version": { "const": 1 },
+                    "task": { "const": task_name(task) },
+                    "project_summary": claim_array_schema(),
+                    "declared_architecture": claim_array_schema(),
+                    "observed_structure": claim_array_schema(),
+                    "compatibilities": claim_array_schema(),
+                    "divergences": claim_array_schema(),
+                    "hypotheses": claim_array_schema(),
+                    "risks": claim_array_schema(),
+                    "next_steps": text_array_schema(),
+                    "open_questions": text_array_schema(),
+                    "sources": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "evidence_id": { "type": "string" },
+                                "kind": {
+                                    "type": "string",
+                                    "enum": ["documentation", "deterministic_fact"]
+                                },
+                                "quote": { "type": "string", "minLength": 1 }
+                            },
+                            "required": ["evidence_id", "kind", "quote"],
+                            "additionalProperties": false
+                        }
+                    },
+                    "limitations": limitations_schema(),
+                    "confidence": {
+                        "type": "string",
+                        "enum": ["low", "medium", "high"]
+                    }
+                },
+                "required": [
+                    "schema_version",
+                    "task",
+                    "project_summary",
+                    "declared_architecture",
+                    "observed_structure",
+                    "compatibilities",
+                    "divergences",
+                    "hypotheses",
+                    "risks",
+                    "next_steps",
+                    "open_questions",
+                    "sources",
+                    "limitations",
+                    "confidence"
+                ],
+                "additionalProperties": false
+            }
+        }
+    })
+}
+
+/// `response_format` (`json_schema`) para a sugestão de perfil do Builder (5 chaves).
+///
+/// `profile` aceita somente `BUILDER_PROFILES` ou `null`, e `rationale` tem ao
+/// menos um item. O acoplamento entre `profile` e `rationale` (`hypothesis`,
+/// `evidence_ids` ou texto de desconhecimento) continua só no validador local.
+fn builder_response_format() -> serde_json::Value {
+    serde_json::json!({
+        "type": "json_schema",
+        "json_schema": {
+            "name": "ai_builder_suggestion",
+            "strict": true,
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "schema_version": { "const": 1 },
+                    "task": { "const": "builder_profile_suggestion" },
+                    "profile": {
+                        "enum": [
+                            "modular_monolith",
+                            "layered_monolith",
+                            "clean_hexagonal",
+                            null
+                        ]
+                    },
+                    "rationale": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": claim_schema()
+                    },
+                    "limitations": limitations_schema()
+                },
+                "required": [
+                    "schema_version",
+                    "task",
+                    "profile",
+                    "rationale",
+                    "limitations"
+                ],
+                "additionalProperties": false
+            }
+        }
+    })
 }
 
 /// Classifica falhas do cliente HTTP sem revelar o corpo da requisição.
@@ -383,11 +573,12 @@ mod tests {
 
     use super::{
         AiError, ChatTransport, LocalChatAdapter, SendAuthorization, classify_status,
-        extract_chat_message_content,
+        extract_chat_message_content, task_name,
     };
-    use crate::analysis::AiAnalysisValidationError;
+    use crate::analysis::{AI_ANALYSIS_SCHEMA_VERSION, AiAnalysisValidationError};
+    use crate::builder_suggestion::BUILDER_PROFILES;
     use crate::config::AiConfigError;
-    use crate::request::{AiRequest, AiTask, build_request};
+    use crate::request::{AI_PROMPT_VERSION, AI_SCHEMA_VERSION, AiRequest, AiTask, build_request};
     use crate::response::AiConfidence;
 
     #[derive(Debug)]
@@ -623,6 +814,288 @@ mod tests {
                 .expect("corpo capturado")
                 .contains("Schema: v1")
         );
+    }
+
+    #[test]
+    fn contextual_response_format_is_sent_without_changing_prompt_or_fingerprint() {
+        let request = request();
+        let fingerprint_before = request.fingerprint();
+        let transport = CapturingTransport::new(contextual_reply(&request));
+        let captured = transport.handle();
+        let adapter =
+            LocalChatAdapter::with_transport(config(), transport).expect("configuração válida");
+        adapter
+            .analyze_contextual(&request, SendAuthorization::explicit())
+            .expect("análise válida");
+
+        let body = captured.borrow();
+        let sent: serde_json::Value =
+            serde_json::from_str(body.as_deref().expect("corpo capturado"))
+                .expect("corpo enviado é JSON");
+
+        assert_eq!(AI_PROMPT_VERSION, 2);
+        assert_eq!(AI_SCHEMA_VERSION, 1);
+        assert_eq!(AI_ANALYSIS_SCHEMA_VERSION, 1);
+        assert_eq!(request.fingerprint(), fingerprint_before);
+        assert_eq!(sent["temperature"], serde_json::json!(0.1));
+        assert_eq!(sent["stream"], serde_json::json!(false));
+        assert_eq!(sent["messages"].as_array().map(Vec::len), Some(2));
+        assert_eq!(
+            sent["messages"][0]["content"],
+            serde_json::json!(request.system_prompt)
+        );
+        let user_text = sent["messages"][1]["content"]
+            .as_str()
+            .expect("mensagem de usuário em texto");
+        assert!(user_text.starts_with("Schema: v1\n"));
+        assert!(!user_text.contains("response_format"));
+
+        assert_eq!(
+            sent["response_format"]["type"],
+            serde_json::json!("json_schema")
+        );
+        let wrapper = &sent["response_format"]["json_schema"];
+        assert_eq!(wrapper["name"], serde_json::json!("ai_contextual_analysis"));
+        assert_eq!(wrapper["strict"], serde_json::json!(true));
+
+        let schema = &wrapper["schema"];
+        assert_eq!(schema["type"], serde_json::json!("object"));
+        assert_eq!(schema["additionalProperties"], serde_json::json!(false));
+        let props = schema["properties"].as_object().expect("properties objeto");
+        let required = schema["required"].as_array().expect("required array");
+        assert_eq!(props.len(), 14);
+        assert_eq!(required.len(), 14);
+        for key in [
+            "schema_version",
+            "task",
+            "project_summary",
+            "declared_architecture",
+            "observed_structure",
+            "compatibilities",
+            "divergences",
+            "hypotheses",
+            "risks",
+            "next_steps",
+            "open_questions",
+            "sources",
+            "limitations",
+            "confidence",
+        ] {
+            assert!(props.contains_key(key), "propriedade ausente: {key}");
+            assert!(
+                required.contains(&serde_json::json!(key)),
+                "required ausente: {key}"
+            );
+        }
+
+        assert_eq!(props["schema_version"], serde_json::json!({"const": 1}));
+        assert_eq!(
+            props["task"],
+            serde_json::json!({"const": "intent_implementation_comparison"})
+        );
+        assert_eq!(
+            props["confidence"]["enum"],
+            serde_json::json!(["low", "medium", "high"])
+        );
+        assert_eq!(props["limitations"]["minItems"], serde_json::json!(1));
+        assert!(props["next_steps"].get("minItems").is_none());
+        assert!(props["open_questions"].get("minItems").is_none());
+
+        for field in [
+            "project_summary",
+            "declared_architecture",
+            "observed_structure",
+            "compatibilities",
+            "divergences",
+            "hypotheses",
+            "risks",
+        ] {
+            let item = &props[field]["items"];
+            assert_eq!(props[field]["type"], serde_json::json!("array"));
+            assert!(props[field].get("minItems").is_none());
+            assert_eq!(item["additionalProperties"], serde_json::json!(false));
+            assert_eq!(item["properties"].as_object().map(|m| m.len()), Some(3));
+            assert_eq!(
+                item["required"],
+                serde_json::json!(["text", "evidence_ids", "hypothesis"])
+            );
+            assert_eq!(
+                item["properties"]["hypothesis"]["type"],
+                serde_json::json!("boolean")
+            );
+            assert_eq!(
+                item["properties"]["evidence_ids"]["type"],
+                serde_json::json!("array")
+            );
+        }
+
+        let source_item = &props["sources"]["items"];
+        assert_eq!(
+            source_item["additionalProperties"],
+            serde_json::json!(false)
+        );
+        assert_eq!(
+            source_item["properties"].as_object().map(|m| m.len()),
+            Some(3)
+        );
+        assert_eq!(
+            source_item["required"],
+            serde_json::json!(["evidence_id", "kind", "quote"])
+        );
+        assert!(source_item["properties"].get("path").is_none());
+        assert!(source_item["properties"].get("lines").is_none());
+        assert_eq!(
+            source_item["properties"]["kind"]["enum"],
+            serde_json::json!(["documentation", "deterministic_fact"])
+        );
+    }
+
+    #[test]
+    fn builder_response_format_matches_profiles_and_strict_local_rules() {
+        let request = {
+            let mut request = request();
+            request.task = AiTask::BuilderProfileSuggestion;
+            request
+        };
+        let raw = r#"{
+            "schema_version": 1,
+            "task": "builder_profile_suggestion",
+            "profile": null,
+            "rationale": [{"text":"Não foi possível determinar o perfil.","evidence_ids":[],"hypothesis":true}],
+            "limitations": ["Sugestão assistida; confirmar manualmente."]
+        }"#
+        .to_owned();
+        let transport = CapturingTransport::new(raw);
+        let captured = transport.handle();
+        let adapter =
+            LocalChatAdapter::with_transport(config(), transport).expect("configuração válida");
+        adapter
+            .analyze_builder_suggestion(&request, SendAuthorization::explicit())
+            .expect("sugestão com profile null válida");
+
+        let body = captured.borrow();
+        let sent: serde_json::Value =
+            serde_json::from_str(body.as_deref().expect("corpo capturado"))
+                .expect("corpo enviado é JSON");
+        assert_eq!(
+            sent["response_format"]["type"],
+            serde_json::json!("json_schema")
+        );
+        assert_eq!(
+            sent["response_format"]["json_schema"]["name"],
+            serde_json::json!("ai_builder_suggestion")
+        );
+        let schema = &sent["response_format"]["json_schema"]["schema"];
+        assert_eq!(schema["additionalProperties"], serde_json::json!(false));
+        let props = schema["properties"].as_object().expect("properties objeto");
+        assert_eq!(props.len(), 5);
+        assert_eq!(schema["required"].as_array().map(Vec::len), Some(5));
+        assert_eq!(props["schema_version"], serde_json::json!({"const": 1}));
+        assert_eq!(
+            props["task"],
+            serde_json::json!({"const": "builder_profile_suggestion"})
+        );
+
+        let profile_enum = props["profile"]["enum"]
+            .as_array()
+            .expect("enum de profile array");
+        assert_eq!(profile_enum.len(), BUILDER_PROFILES.len() + 1);
+        assert!(profile_enum.contains(&serde_json::Value::Null));
+        for profile in BUILDER_PROFILES {
+            assert!(profile_enum.contains(&serde_json::json!(profile)));
+        }
+
+        assert_eq!(props["rationale"]["type"], serde_json::json!("array"));
+        assert_eq!(props["rationale"]["minItems"], serde_json::json!(1));
+        assert_eq!(
+            props["rationale"]["items"]["additionalProperties"],
+            serde_json::json!(false)
+        );
+        assert_eq!(props["limitations"]["minItems"], serde_json::json!(1));
+    }
+
+    #[test]
+    fn legacy_analyze_does_not_send_response_format() {
+        let request = request();
+        let transport = CapturingTransport::new(reply(&request));
+        let captured = transport.handle();
+        let adapter =
+            LocalChatAdapter::with_transport(config(), transport).expect("configuração válida");
+        adapter
+            .analyze(&request, SendAuthorization::explicit())
+            .expect("resposta legada válida");
+
+        let body = captured.borrow();
+        let sent: serde_json::Value =
+            serde_json::from_str(body.as_deref().expect("corpo capturado"))
+                .expect("corpo enviado é JSON");
+        assert!(sent.get("response_format").is_none());
+        assert_eq!(sent["temperature"], serde_json::json!(0.1));
+        assert_eq!(sent["stream"], serde_json::json!(false));
+    }
+
+    #[test]
+    fn task_name_matches_serde_task_serialization() {
+        for task in [
+            AiTask::DocumentSummary,
+            AiTask::PatternRecognition,
+            AiTask::IntentImplementationComparison,
+            AiTask::BuilderProfileSuggestion,
+        ] {
+            assert_eq!(
+                serde_json::to_value(task).expect("task serializável"),
+                serde_json::json!(task_name(task))
+            );
+        }
+    }
+
+    #[test]
+    fn response_format_does_not_replace_strict_local_semantic_validation() {
+        let request = request();
+
+        let mut bad_quote: serde_json::Value =
+            serde_json::from_str(&contextual_reply(&request)).expect("json válido");
+        bad_quote["sources"][0]["quote"] =
+            serde_json::json!("trecho que nao existe em nenhuma evidencia");
+        let transport =
+            CapturingTransport::new(serde_json::to_string(&bad_quote).expect("serializar json"));
+        let captured = transport.handle();
+        let adapter =
+            LocalChatAdapter::with_transport(config(), transport).expect("configuração válida");
+        let quote_error = adapter
+            .analyze_contextual(&request, SendAuthorization::explicit())
+            .expect_err("quote fora da evidência deve continuar reprovado");
+        assert!(matches!(
+            quote_error,
+            AiError::InvalidContextualResponse(AiAnalysisValidationError::QuoteNotInEvidence(_))
+        ));
+        {
+            let body = captured.borrow();
+            let sent: serde_json::Value =
+                serde_json::from_str(body.as_deref().expect("corpo capturado"))
+                    .expect("corpo enviado é JSON");
+            assert_eq!(
+                sent["response_format"]["type"],
+                serde_json::json!("json_schema")
+            );
+        }
+
+        let mut no_evidence: serde_json::Value =
+            serde_json::from_str(&contextual_reply(&request)).expect("json válido");
+        no_evidence["project_summary"][0]["evidence_ids"] = serde_json::json!([]);
+        let transport =
+            CapturingTransport::new(serde_json::to_string(&no_evidence).expect("serializar json"));
+        let adapter =
+            LocalChatAdapter::with_transport(config(), transport).expect("configuração válida");
+        let evidence_error = adapter
+            .analyze_contextual(&request, SendAuthorization::explicit())
+            .expect_err("fato sem evidência deve continuar reprovado");
+        assert!(matches!(
+            evidence_error,
+            AiError::InvalidContextualResponse(AiAnalysisValidationError::MissingEvidence(
+                "project_summary"
+            ))
+        ));
     }
 
     #[test]

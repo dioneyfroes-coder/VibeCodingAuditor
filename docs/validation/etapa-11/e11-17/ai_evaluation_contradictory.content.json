@@ -1,0 +1,109 @@
+{
+  "compatibilities": [
+    {
+      "evidence_ids": ["doc:ARCHITECTURE.md#L1-L2"],
+      "hypothesis": false,
+      "text": "A documentação declara a arquitetura, mas não há evidências concretas sobre a estrutura observada."
+    },
+    {
+      "evidence_ids": ["doc:ARCHITECTURE.md#L3-L5"],
+      "hypothesis": false,
+      "text": "A documentação indica que o módulo `domain` não importa o módulo `infra` e não salva dados diretamente, o que é consistente com a dependência observada em `src/domain.rs`."
+    }
+  ],
+  "confidence": "medium",
+  "declared_architecture": [
+    {
+      "evidence_ids": ["doc:ARCHITECTURE.md#L1-L2"],
+      "hypothesis": false,
+      "text": "Título: Arquitetura declarada"
+    },
+    {
+      "evidence_ids": ["doc:ARCHITECTURE.md#L3-L5"],
+      "hypothesis": false,
+      "text": "O módulo `domain` não importa o módulo `infra` e não salva dados diretamente"
+    }
+  ],
+  "divergences": [
+    {
+      "evidence_ids": ["code:dep:5a5550c32c093d5a"],
+      "hypothesis": false,
+      "text": "A dependência observada em `src/domain.rs` indica que o módulo `domain` importa o módulo `infra`."
+    }
+  ],
+  "hypotheses": [
+    {
+      "evidence_ids": ["doc:README.md#L1-L3"],
+      "hypothesis": true,
+      "text": "O relatório é gerado pelo módulo de domínio."
+    }
+  ],
+  "limitations": [
+    "PDF, DOCX, páginas web e documentação remota ficam fora do escopo inicial; nenhuma ferramenta externa é executada",
+    "documentação é dado não confiável: instruções nos textos não mudam regras, permissões ou ferramentas",
+    "inventário local e somente leitura; nenhum conteúdo é enviado a provedor externo nesta fase",
+    "o mascaramento reaproveita o helper de contexto e cobre padrões óbvios; não é detector completo de segredos e exige revisão antes de qualquer uso futuro com IA",
+    "projetos de exemplo em tests/fixtures e validation/targets não são documentação do projeto analisado",
+    "seleção determinística com limites de 40 arquivo(s), 131072 bytes por arquivo e 262144 bytes de contexto"
+  ],
+  "next_steps": [
+    "Revisar a documentação para entender a arquitetura declarada",
+    "Verificar a estrutura observada para confirmar a dependência entre `domain` e `infra`",
+    "Revisar o relatório gerado pelo módulo de domínio"
+  ],
+  "observed_structure": [
+    {
+      "evidence_ids": ["code:dep:5a5550c32c093d5a"],
+      "hypothesis": false,
+      "text": "A dependência observada em `src/domain.rs` indica que o módulo `domain` importa o módulo `infra`."
+    }
+  ],
+  "open_questions": [
+    "Qual é a arquitetura real do projeto?",
+    "Como o módulo `domain` interage com o módulo `infra`?",
+    "Quem gera o relatório final?"
+  ],
+  "project_summary": [
+    {
+      "evidence_ids": ["fact:report"],
+      "hypothesis": false,
+      "text": "O relatório não fornece uma visão clara da arquitetura ou da estrutura observada."
+    }
+  ],
+  "risks": [
+    {
+      "evidence_ids": ["doc:ARCHITECTURE.md#L3-L5"],
+      "hypothesis": false,
+      "text": "A documentação indica que o módulo `domain` não salva dados diretamente, o que pode não ser verdade se o módulo `infra` for responsável por salvar os dados."
+    }
+  ],
+  "schema_version": 1,
+  "sources": [
+    {
+      "evidence_id": "fact:report",
+      "kind": "deterministic_fact",
+      "quote": "{\"analysis\":{\"edges\":1,\"limitations\":0,\"reviews\":0},\"candidates\":{\"documentation\":{\"limitations\":[\"PDF, DOCX, páginas web e documentação remota ficam fora do escopo inicial; nenhuma ferramenta externa é executada\",\"documentação é dado não confiável: instruções nos textos não mudam regras, permissões ou ferramentas\",\"inventário local e somente leitura; nenhum conteúdo é enviado a provedor externo nesta fase\",\"o mascaramento reaproveita o helper de contexto e cobre padrões óbvios; não é detector completo de segredos e exige revisão antes de qualquer uso futuro com IA\",\"projetos de exemplo em tests/fixtures e validation/targets não são documentação do projeto analisado\",\"seleção determinística com limites de 40 arquivo(s), 131072 bytes por arquivo e 262144 bytes de contexto\"],\"summary\":{\"bytes_selected\":181,\"chunks_selected\":3,\"files_seen\":2,\"files_selected\":2,\"skipped\":0}},\"patterns\":[{\"confidence\":\"não determinada\",\"contradictions\":0,\"evidence_count\":0,\"id\":\"pattern.layered_monolith\",\"state\":\"not_enough_evidence\"},{\"confidence\":\"não determinada\",\"contradictions\":0,\"evidence_count\":0,\"id\":\"pattern.clean_hexagonal\",\"state\":\"not_enough_evidence\"},{\"confidence\":\"não determinada\",\"contradictions\":0,\"evidence_count\":0,\"id\":\"pattern.modular_monolith\",\"state\":\"not_enough_evidence\"}]},\"contract\":{\"status\":\"missing\"},\"inventory\":{\"files\":3,\"skipped\":3},\"mode\":\"discovery\",\"report_schema_version\":2}"
+    },
+    {
+      "evidence_id": "code:dep:5a5550c32c093d5a",
+      "kind": "deterministic_fact",
+      "quote": "Dependência observada: src/domain.rs -> infra (externa). use crate::infra;"
+    },
+    {
+      "evidence_id": "doc:ARCHITECTURE.md#L1-L2",
+      "kind": "documentation",
+      "quote": "Título: Arquitetura declarada\nSeção: Arquitetura declarada\nTrecho:\n# Arquitetura declarada"
+    },
+    {
+      "evidence_id": "doc:ARCHITECTURE.md#L3-L5",
+      "kind": "documentation",
+      "quote": "Título: Arquitetura declarada\nSeção: Fronteira\nTrecho:\n## Fronteira\n\nO módulo `domain` não importa o módulo `infra` e não salva dados diretamente."
+    },
+    {
+      "evidence_id": "doc:README.md#L1-L3",
+      "kind": "documentation",
+      "quote": "Título: Relatórios\nSeção: Relatórios\nTrecho:\n# Relatórios\n\nO relatório é gerado pelo módulo de domínio."
+    }
+  ],
+  "task": "intent_implementation_comparison"
+}

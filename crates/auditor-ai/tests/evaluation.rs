@@ -706,7 +706,7 @@ fn real_model_preview_and_evaluation_on_fixtures() {
         endpoint: endpoint
             .unwrap_or_else(|| "http://127.0.0.1:1235/v1/chat/completions".to_owned()),
         model: model.unwrap_or_else(|| "modelo-local-preview".to_owned()),
-        timeout_ms: 120_000,
+        timeout_ms: 300_000,
         ..AiProviderConfig::default()
     };
     cfg.validate().expect("configuração loopback válida");

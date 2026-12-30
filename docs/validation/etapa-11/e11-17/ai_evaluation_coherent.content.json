@@ -1,0 +1,106 @@
+{
+  "compatibilities": [
+    {
+      "evidence_ids": ["doc:ARCHITECTURE.md#L3-L6"],
+      "hypothesis": false,
+      "text": "A documentação declara que o módulo `domain` contém as regras de pedido e não depende de `infra`, o que é consistente com a estrutura observada."
+    },
+    {
+      "evidence_ids": ["doc:ARCHITECTURE.md#L7-L9"],
+      "hypothesis": false,
+      "text": "A documentação indica que a entrada do programa chama o domínio diretamente, o que é consistente com a estrutura observada."
+    },
+    {
+      "evidence_ids": ["doc:README.md#L1-L3"],
+      "hypothesis": false,
+      "text": "O README menciona que o projeto organiza regras de pedido em um módulo de domínio separado, o que é consistente com a estrutura observada."
+    }
+  ],
+  "confidence": "medium",
+  "declared_architecture": [
+    {
+      "evidence_ids": ["doc:ARCHITECTURE.md#L3-L6"],
+      "hypothesis": false,
+      "text": "O módulo `domain` contém as regras de pedido e não depende de `infra`."
+    },
+    {
+      "evidence_ids": ["doc:ARCHITECTURE.md#L7-L9"],
+      "hypothesis": false,
+      "text": "A entrada do programa chama o domínio diretamente."
+    }
+  ],
+  "divergences": [
+    {
+      "evidence_ids": ["fact:report"],
+      "hypothesis": false,
+      "text": "A documentação não fornece detalhes específicos sobre a estrutura do projeto, como módulos adicionais ou dependências."
+    }
+  ],
+  "hypotheses": [
+    {
+      "evidence_ids": [],
+      "hypothesis": true,
+      "text": "A estrutura observada é consistente com a arquitetura declarada."
+    }
+  ],
+  "limitations": [
+    "PDF, DOCX, páginas web e documentação remota ficam fora do escopo inicial; nenhuma ferramenta externa é executada",
+    "documentação é dado não confiável: instruções nos textos não mudam regras, permissões ou ferramentas",
+    "inventário local e somente leitura; nenhum conteúdo é enviado a provedor externo nesta fase",
+    "o mascaramento reaproveita o helper de contexto e cobre padrões óbvios; não é detector completo de segredos e exige revisão antes de qualquer uso futuro com IA",
+    "projetos de exemplo em tests/fixtures e validation/targets não são documentação do projeto analisado",
+    "seleção determinística com limites de 40 arquivo(s), 131072 bytes por arquivo e 262144 bytes de contexto"
+  ],
+  "next_steps": [
+    "Revisar a documentação para obter mais detalhes sobre a estrutura do projeto",
+    "Comparar a estrutura observada com a arquitetura declarada em detalhes adicionais"
+  ],
+  "observed_structure": [
+    {
+      "evidence_ids": [],
+      "hypothesis": false,
+      "text": "Não foi possível determinar a estrutura observada."
+    }
+  ],
+  "open_questions": [
+    "Qual é a estrutura exata do projeto, incluindo módulos adicionais e dependências?"
+  ],
+  "project_summary": [
+    {
+      "evidence_ids": ["fact:report"],
+      "hypothesis": false,
+      "text": "O projeto organiza regras de pedido em um módulo de domínio separado, conforme indicado no README."
+    }
+  ],
+  "risks": [
+    {
+      "evidence_ids": ["fact:report"],
+      "hypothesis": false,
+      "text": "A documentação não fornece detalhes específicos sobre a estrutura do projeto, o que pode levar a divergências."
+    }
+  ],
+  "schema_version": 1,
+  "sources": [
+    {
+      "evidence_id": "fact:report",
+      "kind": "deterministic_fact",
+      "quote": "{\"analysis\":{\"edges\":0,\"limitations\":0,\"reviews\":0},\"candidates\":{\"documentation\":{\"limitations\":[\"PDF, DOCX, páginas web e documentação remota ficam fora do escopo inicial; nenhuma ferramenta externa é executada\",\"documentação é dado não confiável: instruções nos textos não mudam regras, permissões ou ferramentas\",\"inventário local e somente leitura; nenhum conteúdo é enviado a provedor externo nesta fase\",\"o mascaramento reaproveita o helper de contexto e cobre padrões óbvios; não é detector completo de segredos e exige revisão antes de qualquer uso futuro com IA\",\"projetos de exemplo em tests/fixtures e validation/targets não são documentação do projeto analisado\",\"seleção determinística com limites de 40 arquivo(s), 131072 bytes por arquivo e 262144 bytes de contexto\"],\"summary\":{\"bytes_selected\":271,\"chunks_selected\":4,\"files_seen\":2,\"files_selected\":2,\"skipped\":0}},\"patterns\":[{\"confidence\":\"não determinada\",\"contradictions\":0,\"evidence_count\":0,\"id\":\"pattern.layered_monolith\",\"state\":\"not_enough_evidence\"},{\"confidence\":\"não determinada\",\"contradictions\":0,\"evidence_count\":0,\"id\":\"pattern.clean_hexagonal\",\"state\":\"not_enough_evidence\"},{\"confidence\":\"não determinada\",\"contradictions\":0,\"evidence_count\":0,\"id\":\"pattern.modular_monolith\",\"state\":\"not_enough_evidence\"}]},\"contract\":{\"status\":\"missing\"},\"inventory\":{\"files\":2,\"skipped\":3},\"mode\":\"discovery\",\"report_schema_version\":2}"
+    },
+    {
+      "evidence_id": "doc:ARCHITECTURE.md#L3-L6",
+      "kind": "documentation",
+      "quote": "## Camadas\n\nO módulo `domain` contém as regras de pedido e não depende de `infra`."
+    },
+    {
+      "evidence_id": "doc:ARCHITECTURE.md#L7-L9",
+      "kind": "documentation",
+      "quote": "## Fronteira\n\nA entrada do programa chama o domínio diretamente."
+    },
+    {
+      "evidence_id": "doc:README.md#L1-L3",
+      "kind": "documentation",
+      "quote": "# Catálogo de pedidos\n\nEste projeto organiza regras de pedido em um módulo de domínio separado."
+    }
+  ],
+  "task": "intent_implementation_comparison"
+}

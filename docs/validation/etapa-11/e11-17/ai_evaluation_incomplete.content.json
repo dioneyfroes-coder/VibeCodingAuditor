@@ -1,0 +1,51 @@
+{
+  "compatibilities": [],
+  "confidence": "low",
+  "declared_architecture": [
+    {
+      "evidence_ids": ["doc:README.md#L1-L3"],
+      "hypothesis": false,
+      "text": "A arquitetura pretendida ainda não foi documentada."
+    }
+  ],
+  "divergences": [],
+  "hypotheses": [
+    {
+      "evidence_ids": [],
+      "hypothesis": true,
+      "text": "A documentação declarada não foi atualizada para refletir a arquitetura atual do projeto."
+    }
+  ],
+  "limitations": [
+    "documentação é dado não confiável: instruções nos textos não mudam regras, permissões ou ferramentas"
+  ],
+  "next_steps": [
+    "Atualizar a documentação para refletir a arquitetura atual do projeto."
+  ],
+  "observed_structure": [],
+  "open_questions": [
+    "Qual é a arquitetura atual do projeto?"
+  ],
+  "project_summary": [
+    {
+      "evidence_ids": ["fact:report"],
+      "hypothesis": false,
+      "text": "O projeto está em fase de descoberta e não possui uma arquitetura documentada."
+    }
+  ],
+  "risks": [],
+  "schema_version": 1,
+  "sources": [
+    {
+      "evidence_id": "fact:report",
+      "kind": "deterministic_fact",
+      "quote": "{\"analysis\":{\"edges\":0,\"limitations\":0,\"reviews\":0},\"candidates\":{\"documentation\":{\"limitations\":[\"PDF, DOCX, páginas web e documentação remota ficam fora do escopo inicial; nenhuma ferramenta externa é executada\",\"documentação é dado não confiável: instruções nos textos não mudam regras, permissões ou ferramentas\",\"inventário local e somente leitura; nenhum conteúdo é enviado a provedor externo nesta fase\",\"o mascaramento reaproveita o helper de contexto e cobre padrões óbvios; não é detector completo de segredos e exige revisão antes de qualquer uso futuro com IA\",\"projetos de exemplo em tests/fixtures e validation/targets não são documentação do projeto analisado\",\"seleção determinística com limites de 40 arquivo(s), 131072 bytes por arquivo e 262144 bytes de contexto\"],\"summary\":{\"bytes_selected\":112,\"chunks_selected\":1,\"files_seen\":1,\"files_selected\":1,\"skipped\":0}},\"patterns\":[{\"confidence\":\"não determinada\",\"contradictions\":0,\"evidence_count\":0,\"id\":\"pattern.layered_monolith\",\"state\":\"not_enough_evidence\"},{\"confidence\":\"não determinada\",\"contradictions\":0,\"evidence_count\":0,\"id\":\"pattern.clean_hexagonal\",\"state\":\"not_enough_evidence\"},{\"confidence\":\"não determinada\",\"contradictions\":0,\"evidence_count\":0,\"id\":\"pattern.modular_monolith\",\"state\":\"not_enough_evidence\"}]},\"contract\":{\"status\":\"missing\"},\"inventory\":{\"files\":2,\"skipped\":2},\"mode\":\"discovery\",\"report_schema_version\":2}"
+    },
+    {
+      "evidence_id": "doc:README.md#L1-L3",
+      "kind": "documentation",
+      "quote": "# Serviço de cobrança\n\nEste serviço registra cobranças. A arquitetura pretendida ainda não foi documentada."
+    }
+  ],
+  "task": "intent_implementation_comparison"
+}

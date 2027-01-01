@@ -1151,3 +1151,10 @@ Esta seção será atualizada somente com evidência de testes e comportamentos 
 - [ ] Limitação: ordenação não mede impacto real; documento de detalhes da extensão é temporário e depende da última execução; Paleta rápida do novo comando não foi exercitada em host real; E2E da desktop em janela real e piloto com iniciantes da 8.7 permanecem pendentes.
 
 
+
+### Etapa 12 - Analise historica, evolucao arquitetural e prevencao de deriva - Em andamento (gate bloqueado)
+
+- [x] 12.0 concluida em 31/12/2026 (E12.0): baseline registrada (HEAD 4c7c655, 0.6.0-rc.5, main=origin/main, repo nao-shallow, working tree sujo por 3 arquivos do plano/exclusoes pre-existentes), inventario de fontes para snapshot e lacunas confirmado, sem mudanca de producao/contrato/schema/build/release. Relatorio em docs/validation/etapa-12/12.0.md.
+- [x] Verificacao da 12.0: node scripts/check-version.mjs=0 (0.6.0-rc.5); node --test tests/version.test.mjs tests/updateManifest.test.mjs=0 (8 passed); cargo fmt --all -- --check=0; cargo test --workspace --config "build.incremental=false"=0 (505 passed / 0 failed / 3 ignored); cargo clippy --workspace --all-targets --config "build.incremental=false" -- -D warnings=0.
+- [ ] Gate da Etapa 11 bloqueia a 12.1: pendencias da secao 2.1/11.8 continuam abertas (revisao semantica humana das 3 respostas E11.17; evidencias code:* ausentes em 2 fixtures; rotulo (externa) sob investigacao; response_format/prompt fora da identidade de fingerprint/previa; UI instalada sem codigo atual; timeout UI 15000 ms vs medicoes reais; ai_analyze sincrono sem cancelamento em voo; piloto humano e monorepo grande pendentes). Nenhum adiamento formal nomeado nesta sessao.
+- [ ] Proximo (apos decisao humana): resolver ou adiar formalmente o gate da Etapa 11; so entao iniciar 12.1 (modelo de snapshot estrutural).

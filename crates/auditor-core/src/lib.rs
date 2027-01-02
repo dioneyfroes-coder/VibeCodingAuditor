@@ -18,6 +18,7 @@ pub mod history;
 pub mod report;
 pub mod resolution;
 pub mod rules;
+pub mod snapshot;
 
 /// Identificador estável do núcleo, usado em metadados e mensagens.
 pub const CORE_NAME: &str = "auditor-core";

@@ -695,7 +695,7 @@ fn language_coverage(inventory: &Inventory) -> Vec<LanguageCoverage> {
 }
 
 /// Analisador disponível para uma extensão, quando houver.
-pub(super) fn analyzer_for(extension: &str) -> Option<&'static str> {
+pub(crate) fn analyzer_for(extension: &str) -> Option<&'static str> {
     match extension {
         "rs" => Some("rust"),
         "ts" | "tsx" | "js" | "jsx" => Some("typescript_javascript"),

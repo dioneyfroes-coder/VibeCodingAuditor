@@ -999,7 +999,10 @@ fn module_without_files_findings(contract: &Contract, inventory: &Inventory) -> 
 }
 
 /// Constrói adjacência ordenada entre módulos, ignorando destinos não resolvidos.
-fn build_adjacency(analysis: &Analysis) -> BTreeMap<String, BTreeSet<String>> {
+///
+/// Compartilhada com `snapshot` para que `module_cycles` use exatamente o mesmo
+/// grafo de `dep.cycle`.
+pub(crate) fn build_adjacency(analysis: &Analysis) -> BTreeMap<String, BTreeSet<String>> {
     let mut adjacency: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for edge in &analysis.edges {
         if !matches!(
@@ -1044,7 +1047,10 @@ fn neighbors(node: &str, adjacency: &BTreeMap<String, BTreeSet<String>>) -> Vec<
 ///
 /// A pilha explícita evita estouro em grafos profundos; a ordem dos vértices e
 /// das arestas vem de `BTreeMap`/`BTreeSet`, tornando o resultado estável.
-fn find_cyclic_components(adjacency: &BTreeMap<String, BTreeSet<String>>) -> Vec<Vec<String>> {
+/// Compartilhado com `snapshot` para ciclos de arquivos, módulos e componentes.
+pub(crate) fn find_cyclic_components(
+    adjacency: &BTreeMap<String, BTreeSet<String>>,
+) -> Vec<Vec<String>> {
     let mut nodes: BTreeSet<String> = adjacency.keys().cloned().collect();
     for targets in adjacency.values() {
         nodes.extend(targets.iter().cloned());
